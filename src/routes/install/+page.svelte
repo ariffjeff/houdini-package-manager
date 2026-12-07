@@ -5,16 +5,16 @@
 </script>
 
 <svelte:head>
-	<title>HPM / Install Plugin</title>
+	<title>HPM / Configure Plugin</title>
 	<meta
 		name="description"
-		content="Install a Houdini plugin and review its package manifest before installation."
+		content="Configure a Houdini plugin package and review its manifest before installation."
 	/>
 </svelte:head>
 
 <div class="page-shell px-3.5 pb-4 sm:px-6 lg:px-10">
 	<Tooltip />
-	<AppHeader activeSection="install" />
+	<AppHeader activeSection="configure" />
 
 	<main class="page-main">
 		<PluginDiscoveryPage mode="install" />

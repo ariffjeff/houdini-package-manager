@@ -2,8 +2,15 @@ import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { libraryNavigationState, resetLibraryDiscoveryCache } from '../library-state.svelte';
+import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
 import Page from '../../routes/+page.svelte';
 import DiscoverPage from '../../routes/discover/+page.svelte';
+
+const navigationMocks = vi.hoisted(() => ({
+	goto: vi.fn()
+}));
+
+vi.mock('$app/navigation', () => ({ goto: navigationMocks.goto }));
 
 let scanRequests: Array<{ stage: string; pluginIds?: string[] }> = [];
 let installRequests: Array<{
@@ -198,6 +205,7 @@ const pluginDiscoveryCandidate = {
 };
 
 beforeEach(() => {
+	navigationMocks.goto.mockReset().mockResolvedValue(undefined);
 	window.addEventListener('error', ignoreResizeObserverError, true);
 });
 
@@ -1273,7 +1281,11 @@ describe('activation workspace', () => {
 			.element(page.getByText('No valid Houdini package manifest was found.', { exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Add to Installer', exact: true }).click();
-		await page.getByRole('link', { name: 'Install', exact: true }).click();
+		await expect
+			.element(page.getByRole('link', { name: 'Configure', exact: true }))
+			.toHaveAttribute('href', '/install');
+		await cleanup();
+		await render(PluginDiscoveryPage, { mode: 'install' });
 		await expect
 			.element(page.getByRole('heading', { name: 'Install Houdini Tools', exact: true }))
 			.toBeInTheDocument();
@@ -1283,7 +1295,7 @@ describe('activation workspace', () => {
 		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
 		await expect
 			.poll(() => installRequests.at(-1))
-			.toEqual({
+			.toMatchObject({
 				repositoryUrl: pluginDiscoveryCandidate.repositoryUrl,
 				packageFile: pluginDiscoveryCandidate.packageFile,
 				version: 'v1.2.0',

@@ -1,0 +1,30 @@
+import { page } from 'vitest/browser';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import AppHeader from './AppHeader.svelte';
+
+afterEach(() => {
+	cleanup();
+});
+
+describe('AppHeader.svelte', () => {
+	it('labels the configuration route Configure and links Installs to its route', async () => {
+		render(AppHeader, { activeSection: 'configure' });
+
+		const configureLink = page.getByRole('link', { name: 'Configure' });
+		const installsLink = page.getByRole('link', { name: 'Installs' });
+		await expect.element(configureLink).toHaveAttribute('href', '/install');
+		await expect.element(configureLink).toHaveClass('active');
+		await expect.element(installsLink).toHaveAttribute('href', '/installs');
+		await expect.element(installsLink).not.toHaveClass('active');
+		await expect
+			.element(page.getByRole('link', { name: 'Install', exact: true }))
+			.not.toBeInTheDocument();
+	});
+
+	it('marks the Installs route as active', async () => {
+		render(AppHeader, { activeSection: 'installs' });
+
+		await expect.element(page.getByRole('link', { name: 'Installs' })).toHaveClass('active');
+	});
+});

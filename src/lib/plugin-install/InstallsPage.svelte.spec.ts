@@ -1,0 +1,144 @@
+import { page } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import InstallsPage from './InstallsPage.svelte';
+
+const jobsMock = vi.hoisted(() => ({
+	jobs: [] as Array<{
+		id: string;
+		pluginId: string;
+		pluginName: string;
+		version: string;
+		installLabels: string[];
+		status: 'working' | 'success' | 'error' | 'cancelled';
+		stage: 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
+		message: string;
+		startedAt: string;
+		finishedAt?: string;
+	}>,
+	cancelInstallJob: vi.fn()
+}));
+
+vi.mock('./install-jobs.svelte', () => ({
+	installJobsState: {
+		get jobs() {
+			return jobsMock.jobs;
+		}
+	},
+	cancelInstallJob: jobsMock.cancelInstallJob
+}));
+
+afterEach(() => {
+	cleanup();
+	jobsMock.jobs = [];
+	vi.clearAllMocks();
+});
+
+describe('InstallsPage.svelte', () => {
+	it('shows newest jobs first and only offers indeterminate progress and cancellation while working', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'older',
+				pluginId: 'old-plugin',
+				pluginName: 'Completed Plugin',
+				version: 'v1.0.0',
+				installLabels: ['Houdini 20.5'],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'newer',
+				pluginId: 'new-plugin',
+				pluginName: 'Running Plugin',
+				version: 'v2.0.0',
+				installLabels: ['Houdini 21.0'],
+				status: 'working',
+				stage: 'finalizing',
+				message: 'Installer response received. Finalizing installation…',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect
+			.element(page.getByRole('heading', { level: 2 }).nth(0))
+			.toHaveTextContent('Running Plugin');
+		await expect
+			.element(page.getByRole('heading', { level: 2 }).nth(1))
+			.toHaveTextContent('Completed Plugin');
+		await expect.element(page.getByText('Finalizing installation', { exact: true })).toBeVisible();
+		await expect
+			.element(page.getByRole('progressbar', { name: 'Installation progress for Running Plugin' }))
+			.not.toHaveAttribute('value');
+		await expect
+			.element(
+				page.getByRole('progressbar', { name: 'Installation progress for Completed Plugin' })
+			)
+			.not.toBeInTheDocument();
+
+		await page.getByRole('button', { name: 'Cancel Running Plugin installation' }).click();
+		expect(jobsMock.cancelInstallJob).toHaveBeenCalledWith('newer');
+		await expect
+			.element(page.getByRole('button', { name: 'Cancel Completed Plugin installation' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('explains when there are no installation jobs', async () => {
+		render(InstallsPage);
+
+		await expect.element(page.getByRole('status')).toHaveTextContent('No installation jobs yet.');
+		await expect
+			.element(page.getByRole('link', { name: 'Configure an installation' }))
+			.toHaveAttribute('href', '/install');
+	});
+
+	it('shows clear terminal outcomes without progress controls', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'successful',
+				pluginId: 'successful-plugin',
+				pluginName: 'Successful Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'failed',
+				pluginId: 'failed-plugin',
+				pluginName: 'Failed Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'error',
+				stage: 'error',
+				message: 'The installer returned an error.',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			},
+			{
+				id: 'cancelled',
+				pluginId: 'cancelled-plugin',
+				pluginName: 'Cancelled Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'cancelled',
+				stage: 'cancelled',
+				message: 'Installation cancelled.',
+				startedAt: '2026-10-03T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect.element(page.getByText('Installation completed', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('Installation failed', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('Installation cancelled', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('The installer returned an error.')).toBeVisible();
+		await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: /Cancel .* installation/ }))
+			.not.toBeInTheDocument();
+	});
+});

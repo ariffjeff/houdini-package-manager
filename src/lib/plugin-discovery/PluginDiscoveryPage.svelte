@@ -17,7 +17,11 @@
 		InstallDialogSelection,
 		InstallVersionOption
 	} from '$lib/plugin-install/types';
-	import { runPluginInstall } from '$lib/plugin-install/install-workflow';
+	import {
+		runPluginInstall,
+		type InstallWorkflowCallbacks
+	} from '$lib/plugin-install/install-workflow';
+	import { startInstallJob } from '$lib/plugin-install/install-jobs.svelte';
 	import PluginDiscoverySection from './PluginDiscoverySection.svelte';
 	import {
 		cancelDiscoveryInstall,
@@ -166,6 +170,30 @@
 		if (mode === 'install') void goto(resolve('/discover'));
 	}
 
+	function handoffInstallCandidate(candidate: PluginDiscoveryCandidate) {
+		const submittedKey = installKey(candidate);
+		const submittedIndex = pluginDiscoveryState.installQueue.findIndex(
+			(queuedCandidate) => installKey(queuedCandidate) === submittedKey
+		);
+		const remaining = [...pluginDiscoveryState.installQueue];
+		if (submittedIndex !== -1) remaining.splice(submittedIndex, 1);
+		pluginDiscoveryState.installQueue = remaining;
+		pluginDiscoveryState.installState = 'idle';
+		pluginDiscoveryState.installMessage = '';
+
+		if (remaining.length) {
+			const nextCandidate = remaining[0];
+			pluginDiscoveryState.installDialogOpen = true;
+			pluginDiscoveryState.activeInstallKey = installKey(nextCandidate);
+			pluginDiscoveryState.installCandidate = nextCandidate;
+		} else {
+			pluginDiscoveryState.installDialogOpen = false;
+			pluginDiscoveryState.activeInstallKey = '';
+			pluginDiscoveryState.installCandidate = null;
+		}
+		persistInstallQueue();
+	}
+
 	async function installCandidate(
 		selection: InstallDialogSelection,
 		options: InstallDialogOptions
@@ -185,47 +213,69 @@
 		const workflowPlugin = installPlugin;
 		if (!workflowPlugin) return;
 
+		const applyDiscovery: NonNullable<InstallWorkflowCallbacks['applyDiscovery']> = (response) =>
+			setDiscoveryState(response.installs, response.plugins, response.targets);
+		const postInstallActions: NonNullable<InstallWorkflowCallbacks['postInstallActions']> = async (
+			request,
+			postInstallOptions,
+			response
+		) => {
+			const messages: string[] = [];
+			if (postInstallOptions.openInstalledFolder) {
+				try {
+					await runHoudiniPluginAction({
+						action: 'open-path',
+						installId: request.installIds[0],
+						path: request.destinationPath
+					});
+				} catch (error) {
+					messages.push(error instanceof Error ? error.message : String(error));
+				}
+			}
+			if (postInstallOptions.openInstalledConfig) {
+				try {
+					const installedPlugin = response.plugins.find((plugin) =>
+						sameRepositoryUrl(plugin.repositoryUrl, request.repositoryUrl)
+					);
+					if (!installedPlugin) throw new Error('The installed package config was not found.');
+					await runHoudiniPluginAction({
+						pluginId: installedPlugin.id,
+						action: 'open-config',
+						installId: request.installIds[0]
+					});
+				} catch (error) {
+					messages.push(error instanceof Error ? error.message : String(error));
+				}
+			}
+			return messages;
+		};
+
+		if (mode === 'install') {
+			startInstallJob({
+				plugin: workflowPlugin,
+				selection,
+				options,
+				installs,
+				identity: { repositoryUrl: candidate.repositoryUrl, packageFile: selection.packageFile },
+				applyDiscovery,
+				postInstallActions
+			});
+			handoffInstallCandidate(candidate);
+			void goto(resolve('/installs'));
+			return;
+		}
+
 		await runPluginInstall(
 			workflowPlugin,
 			selection,
 			options,
 			installs,
 			{
-				applyDiscovery: (response) =>
-					setDiscoveryState(response.installs, response.plugins, response.targets),
+				applyDiscovery,
 				setState: (state) => (pluginDiscoveryState.installState = state),
 				setMessage: (message) => (pluginDiscoveryState.installMessage = message),
 				setController: setDiscoveryInstallController,
-				postInstallActions: async (request, postInstallOptions, response) => {
-					const messages: string[] = [];
-					if (postInstallOptions.openInstalledFolder) {
-						try {
-							await runHoudiniPluginAction({
-								action: 'open-path',
-								installId: request.installIds[0],
-								path: request.destinationPath
-							});
-						} catch (error) {
-							messages.push(error instanceof Error ? error.message : String(error));
-						}
-					}
-					if (postInstallOptions.openInstalledConfig) {
-						try {
-							const installedPlugin = response.plugins.find((plugin) =>
-								sameRepositoryUrl(plugin.repositoryUrl, request.repositoryUrl)
-							);
-							if (!installedPlugin) throw new Error('The installed package config was not found.');
-							await runHoudiniPluginAction({
-								pluginId: installedPlugin.id,
-								action: 'open-config',
-								installId: request.installIds[0]
-							});
-						} catch (error) {
-							messages.push(error instanceof Error ? error.message : String(error));
-						}
-					}
-					return messages;
-				},
+				postInstallActions,
 				onSuccess: () => {
 					const completedKey = installKey(candidate);
 					const remaining = pluginDiscoveryState.installQueue.filter(

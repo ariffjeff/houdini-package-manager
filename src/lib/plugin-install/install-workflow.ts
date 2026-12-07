@@ -17,6 +17,7 @@ export type InstallWorkflowCallbacks = {
 	setState: (state: InstallDialogState) => void;
 	setMessage: (message: string) => void;
 	setController: (controller: AbortController | null) => void;
+	onStage?: (stage: InstallWorkflowStage) => void;
 	recordActivity?: (event: {
 		kind: 'install';
 		status: ActivityEventStatus;
@@ -31,6 +32,8 @@ export type InstallWorkflowCallbacks = {
 	) => Promise<string[]>;
 	onSuccess?: (message: string) => void;
 };
+
+export type InstallWorkflowStage = 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
 
 type InstallRequestIdentity = Pick<
 	InstallPluginRequest,
@@ -72,15 +75,18 @@ export async function runPluginInstall(
 	callbacks.setState('working');
 	callbacks.setMessage('');
 	callbacks.setController(controller);
+	callbacks.onStage?.('installing');
 	try {
 		const result = await installHoudiniPlugin(request, controller.signal);
 		callbacks.applyDiscovery(result.discovery);
+		callbacks.onStage?.('finalizing');
 		callbacks.setState('success');
 		const postInstallMessages = callbacks.postInstallActions
 			? await callbacks.postInstallActions(request, options, result.discovery)
 			: await runDefaultPostInstallActions(plugin, request, options, getErrorMessage);
 		const message = [result.message, ...postInstallMessages].join(' ');
 		callbacks.setMessage(message);
+		callbacks.onStage?.('complete');
 		callbacks.recordActivity?.({
 			kind: 'install',
 			status: 'success',
@@ -93,6 +99,7 @@ export async function runPluginInstall(
 			controller.signal.aborted ||
 			(error instanceof DOMException && error.name === 'AbortError')
 		) {
+			callbacks.onStage?.('cancelled');
 			callbacks.setState('idle');
 			callbacks.setMessage('Installation cancelled.');
 			callbacks.recordActivity?.({
@@ -103,6 +110,7 @@ export async function runPluginInstall(
 			});
 		} else {
 			const message = getErrorMessage(error);
+			callbacks.onStage?.('error');
 			callbacks.setState('error');
 			callbacks.setMessage(message);
 			callbacks.recordActivity?.({
