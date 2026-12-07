@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { scanHoudiniWorkspace } from './discovery.js';
 import { applyPackageConfigFixes } from '../../houdini/package-config-fixes.js';
@@ -13,6 +13,7 @@ export async function runPluginAction(
 	request: Exclude<HoudiniPluginAction, { action: 'migrate-configs' | 'run-hconfig' }>
 ): Promise<HoudiniPluginActionResponse> {
 	if (request.action === 'open-path') return openInstallPath(request);
+	if (request.action === 'open-hpm-plugin-folder') return openHpmPluginFolder(request);
 	if (!request || typeof request.pluginId !== 'string' || !request.pluginId.trim()) {
 		throw new Error('A plugin id is required.');
 	}
@@ -203,6 +204,56 @@ async function openInstallPath(
 		: request.path;
 	await openPath(pathToOpen);
 	return { message: `Opened ${path.basename(pathToOpen)}.` };
+}
+
+async function openHpmPluginFolder(
+	request: Extract<HoudiniPluginAction, { action: 'open-hpm-plugin-folder' }>
+): Promise<HoudiniPluginActionResponse> {
+	if (typeof request.pluginId !== 'string' || !request.pluginId.trim())
+		throw new Error('A plugin id is required.');
+	if (typeof request.installId !== 'string' || !request.installId.trim())
+		throw new Error('An install id is required.');
+
+	const pluginIdParts = request.pluginId.trim().split(':');
+	let pluginSlug: string | undefined;
+	if (pluginIdParts.length === 2 && pluginIdParts[0] === 'package') {
+		const packageSlug = pluginIdParts[1];
+		if (/^[a-z0-9-]+$/.test(packageSlug)) pluginSlug = packageSlug;
+	} else if (pluginIdParts.length === 2 && pluginIdParts[0] === 'github') {
+		const repositoryParts = pluginIdParts[1].split('/');
+		if (
+			repositoryParts.length === 2 &&
+			repositoryParts.every((part) => /^[a-z0-9_.-]+$/i.test(part) && part !== '.' && part !== '..')
+		) {
+			pluginSlug = repositoryParts[1]
+				.toLowerCase()
+				.replace(/[^a-z0-9._-]+/g, '-');
+		}
+	}
+	if (
+		!pluginSlug ||
+		pluginSlug === '.' ||
+		pluginSlug === '..' ||
+		/[\\/:*?"<>|\0]/.test(pluginSlug)
+	) {
+		throw new Error('The plugin id cannot be used as an HPM folder name.');
+	}
+
+	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const install = current.installs.find((candidate) => candidate.id === request.installId);
+	if (!install) throw new Error('The Houdini install was not found.');
+	if (!install.userPreferences || !path.isAbsolute(install.userPreferences)) {
+		throw new Error('The Houdini install has no valid user preferences folder.');
+	}
+
+	const pluginsDirectory = path.join(path.dirname(install.userPreferences), 'HPM', 'plugins');
+	await mkdir(pluginsDirectory, { recursive: true });
+	const pluginDirectory = path.join(pluginsDirectory, pluginSlug);
+	const target = (await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory;
+	await openPath(target);
+	return {
+		message: target === pluginDirectory ? 'Opened HPM plugin folder.' : 'Opened HPM plugins folder.'
+	};
 }
 
 function validHpath(value: string | undefined): value is string {

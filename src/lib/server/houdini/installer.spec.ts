@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdir, readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -139,6 +139,85 @@ it('opens an existing discovered source folder', async () => {
 			: [path.normalize(sourcePath)],
 		{ stdio: 'ignore', windowsHide: true }
 	);
+});
+
+it.each([
+	{ pluginId: 'package:mops', pluginSlug: 'mops' },
+	{ pluginId: 'github:example/houdini-tools', pluginSlug: 'houdini-tools' }
+])('opens the HPM plugin folder for $pluginId', async ({ pluginId, pluginSlug }) => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-plugin-destination-'));
+	temporaryDirectories.push(root);
+	const installId = 'install:21.0';
+	const userPreferences = path.join(root, 'Documents', 'houdini21.0');
+	const pluginDirectory = path.join(root, 'Documents', 'HPM', 'plugins', pluginSlug);
+	await mkdir(pluginDirectory, { recursive: true });
+
+	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+		installs: [{ id: installId, userPreferences }]
+	} as unknown as HoudiniDiscoveryResponse);
+	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+	child.unref = vi.fn();
+	childProcessMocks.spawn.mockImplementation(() => child);
+
+	const result = await runHoudiniPluginAction({
+		action: 'open-hpm-plugin-folder',
+		pluginId,
+		installId
+	});
+
+	expect(result.message).toBe('Opened HPM plugin folder.');
+	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({ stage: 'installs' });
+	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
+		process.platform === 'win32'
+			? ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(pluginDirectory)]
+			: [path.normalize(pluginDirectory)],
+		{ stdio: 'ignore', windowsHide: true }
+	);
+});
+
+it('opens the HPM plugins directory when the selected plugin folder is not created yet', async () => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-new-plugin-destination-'));
+	temporaryDirectories.push(root);
+	const installId = 'install:21.0';
+	const userPreferences = path.join(root, 'Documents', 'houdini21.0');
+	const pluginsDirectory = path.join(root, 'Documents', 'HPM', 'plugins');
+
+	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+		installs: [{ id: installId, userPreferences }]
+	} as unknown as HoudiniDiscoveryResponse);
+	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+	child.unref = vi.fn();
+	childProcessMocks.spawn.mockImplementation(() => child);
+
+	const result = await runHoudiniPluginAction({
+		action: 'open-hpm-plugin-folder',
+		pluginId: 'package:ajtools',
+		installId
+	});
+
+	expect(result.message).toBe('Opened HPM plugins folder.');
+	expect(await stat(pluginsDirectory).then((details) => details.isDirectory())).toBe(true);
+	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
+		process.platform === 'win32'
+			? ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(pluginsDirectory)]
+			: [path.normalize(pluginsDirectory)],
+		{ stdio: 'ignore', windowsHide: true }
+	);
+});
+
+it('rejects HPM folder ids that could escape the derived plugin folder', async () => {
+	await expect(
+		runHoudiniPluginAction({
+			action: 'open-hpm-plugin-folder',
+			pluginId: 'package:../outside',
+			installId: 'install:21.0'
+		})
+	).rejects.toThrow('The plugin id cannot be used as an HPM folder name.');
+
+	expect(discoveryMocks.scanHoudiniWorkspace).not.toHaveBeenCalled();
+	expect(childProcessMocks.spawn).not.toHaveBeenCalled();
 });
 
 it('runs hconfig for the selected install and returns its output', async () => {

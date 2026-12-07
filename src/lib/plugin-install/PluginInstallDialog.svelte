@@ -5,6 +5,7 @@
 	import { compareVersionLabels } from '$lib/activation-map/plugin-detail';
 	import {
 		FileCheck2,
+		FolderOpen,
 		GitCommitHorizontal,
 		RotateCcw,
 		ShieldCheck,
@@ -13,6 +14,7 @@
 	} from '@lucide/svelte';
 	import type { ActivationTarget } from '$lib/activation-map/types';
 	import type { HoudiniInstall, PackageManifestPreflight } from '$lib/houdini/types';
+	import { runHoudiniPluginAction } from '$lib/houdini/client';
 	import ConfigFixesPanel from '$lib/live-json-editor/ConfigFixesPanel.svelte';
 	import PackageConfigControls from '$lib/live-json-editor/PackageConfigControls.svelte';
 	import ConfigPreviewPanel from '$lib/live-json-editor/ConfigPreviewPanel.svelte';
@@ -97,6 +99,8 @@
 	let hoveredConfigController = $state<string | null>(null);
 	let includeHpmMetadata = $state(true);
 	let hpmMetadataChanged = $state(false);
+	let hpmFolderActionState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
+	let hpmFolderActionMessage = $state('');
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let packageFiles = $derived(
@@ -435,6 +439,26 @@
 		draft.customDestination = manifestDestination;
 	}
 
+	async function openHpmPluginFolder() {
+		const installId = installs[0]?.id;
+		if (!installId || hpmFolderActionState === 'working') return;
+
+		hpmFolderActionState = 'working';
+		hpmFolderActionMessage = '';
+		try {
+			const request = {
+				action: 'open-hpm-plugin-folder',
+				pluginId: plugin.id,
+				installId
+			} satisfies Parameters<typeof runHoudiniPluginAction>[0];
+			await runHoudiniPluginAction(request);
+			hpmFolderActionState = 'success';
+		} catch (error) {
+			hpmFolderActionState = 'error';
+			hpmFolderActionMessage = error instanceof Error ? error.message : String(error);
+		}
+	}
+
 	function targetForInstall(installId: string) {
 		return targets.find(
 			(target: ActivationTarget) => target.pluginId === plugin.id && target.installId === installId
@@ -760,25 +784,53 @@
 							<p>Git will clone or update the remote source at this exact folder.</p>
 						</div>
 						{#each remoteSourceOptions as sourcePath (sourcePath)}
-							<label class="install-destination-card">
-								<span class="install-manifest-control-rail install-manifest-control-rail-radio">
-									<input
-										class="install-destination-radio"
-										type="radio"
-										name="install-destination"
-										checked={draft.destinationChoice === sourcePath}
-										disabled={installState === 'working'}
-										onchange={() => (draft.destinationChoice = sourcePath)}
-									/>
-									<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-								</span>
-								<span class="install-destination-content">
-									<strong
-										>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
+							<div class="install-destination-row">
+								<label class="install-destination-card">
+									<span class="install-manifest-control-rail install-manifest-control-rail-radio">
+										<input
+											class="install-destination-radio"
+											type="radio"
+											name="install-destination"
+											checked={draft.destinationChoice === sourcePath}
+											disabled={installState === 'working'}
+											onchange={() => (draft.destinationChoice = sourcePath)}
+										/>
+										<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
+									</span>
+									<span class="install-destination-content">
+										<strong
+											>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
+										>
+										<small>{sourcePath}</small>
+									</span>
+								</label>
+								{#if sourcePath === hpmPluginDestination}
+									<button
+										type="button"
+										class="install-destination-open-hpm"
+										title="Open HPM plugin folder"
+										aria-label="Open HPM plugin folder"
+										disabled={installState === 'working' ||
+											hpmFolderActionState === 'working' ||
+											!installs[0]}
+										onclick={openHpmPluginFolder}
 									>
-									<small>{sourcePath}</small>
-								</span>
-							</label>
+										<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
+									</button>
+								{/if}
+							</div>
+							{#if sourcePath === hpmPluginDestination && hpmFolderActionMessage}
+								<p
+									class={[
+										'install-hpm-folder-message',
+										{ 'is-error': hpmFolderActionState === 'error' }
+									]}
+									role={hpmFolderActionState === 'error' ? 'alert' : 'status'}
+									aria-live={hpmFolderActionState === 'error' ? 'assertive' : 'polite'}
+								>
+									{hpmFolderActionMessage}
+								</p>
+							{/if}
 						{/each}
 						<label class="install-destination-card">
 							<span class="install-manifest-control-rail install-manifest-control-rail-radio">
@@ -1882,9 +1934,62 @@
 		cursor: pointer;
 	}
 
+	.install-destination-row {
+		display: flex;
+		min-width: 0;
+		align-items: center;
+		gap: 6px;
+		margin-top: 6px;
+	}
+
+	.install-destination-row > .install-destination-card {
+		min-width: 0;
+		flex: 1 1 0;
+		margin-top: 0;
+	}
+
 	.install-destination-card:hover {
 		border-color: var(--line-strong);
 		background: rgba(255, 255, 255, 0.04);
+	}
+
+	.install-destination-open-hpm {
+		display: inline-flex;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		width: 30px;
+		height: 30px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.install-destination-open-hpm:hover,
+	.install-destination-open-hpm:focus-visible {
+		border-color: rgba(57, 155, 130, 0.55);
+		background: rgba(57, 155, 130, 0.1);
+		color: var(--text);
+		outline: none;
+	}
+
+	.install-destination-open-hpm:disabled {
+		cursor: wait;
+		opacity: 0.5;
+	}
+
+	.install-hpm-folder-message {
+		margin: 3px 0 0;
+		color: var(--text-muted);
+		font-size: 11px;
+		overflow-wrap: anywhere;
+	}
+
+	.install-hpm-folder-message.is-error {
+		color: #f08a24;
 	}
 
 	.install-destination-radio {
