@@ -1,12 +1,13 @@
 import { browser } from '$app/environment';
+import { SvelteDate, SvelteMap } from 'svelte/reactivity';
 import type {
 	HoudiniDiscoveryResponse,
 	HoudiniInstall,
 	InstallProgress,
 	InstallPluginRequest
 } from '$lib/houdini/types';
-import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
-import { readActivityEvents, writeActivityEvents } from '$lib/activity/activity-history';
+import type { ActivityEventStatus } from '$lib/activity/types';
+import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
 import {
 	getActivityHistoryRetention,
 	initializeActivitySettings
@@ -57,10 +58,10 @@ export const installJobsState = $state({
 });
 
 let jobSequence = 0;
-const controllers = new Map<string, AbortController>();
+const controllers = new SvelteMap<string, AbortController>();
 
 export function startInstallJob(options: StartInstallJobOptions): InstallJob {
-	const now = new Date();
+	const now = new SvelteDate();
 	const id = `${now.getTime()}-${jobSequence++}`;
 	const installLabels = options.selection.installIds.map(
 		(installId) => options.installs.find((install) => install.id === installId)?.label ?? installId
@@ -99,7 +100,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		setState: (state: InstallDialogState) => {
 			if (state === 'working') updateJob({ status: 'working' });
 			if (state === 'error') {
-				updateJob({ status: 'error', stage: 'error', finishedAt: new Date().toISOString() });
+				updateJob({ status: 'error', stage: 'error', finishedAt: new SvelteDate().toISOString() });
 			}
 		},
 		setMessage: (message) => updateJob({ message }),
@@ -126,7 +127,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 				stage,
 				status,
 				...(status === 'success' || status === 'error' || status === 'cancelled'
-					? { finishedAt: new Date().toISOString() }
+					? { finishedAt: new SvelteDate().toISOString() }
 					: {})
 			});
 			if (stage === 'finalizing') {
@@ -167,19 +168,5 @@ function recordInstallActivity(event: {
 	if (!browser) return;
 
 	initializeActivitySettings();
-	const retention = getActivityHistoryRetention();
-	if (retention <= 0) return;
-
-	try {
-		const timestamp = new Date().toISOString();
-		const history = readActivityEvents(localStorage, retention);
-		const activity: ActivityEvent = {
-			...event,
-			id: `${timestamp}-install-${jobSequence++}`,
-			timestamp
-		};
-		writeActivityEvents(localStorage, [activity, ...history], retention);
-	} catch {
-		// Installation should finish even when activity history storage is unavailable.
-	}
+	recordActivityEvent(event, getActivityHistoryRetention());
 }

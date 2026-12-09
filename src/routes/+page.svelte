@@ -1,16 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import ActivityConsole from '$lib/activity/ActivityConsole.svelte';
-	import { readActivityEvents, writeActivityEvents } from '$lib/activity/activity-history';
+	import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
 	import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
 	import ActivationWorkspace from '$lib/activation-map/ActivationWorkspace.svelte';
 	import ActivationDialogs from '$lib/activation-map/ActivationDialogs.svelte';
 	import type { TargetIssueDetails } from '$lib/activation-map/target-issue-dialog';
-	import {
-		getActivityHistoryRetention,
-		initializeActivitySettings
-	} from '$lib/settings/activity-settings.svelte';
+	import { getActivityHistoryRetention } from '$lib/settings/activity-settings.svelte';
 	import {
 		createActivationGraph,
 		isOfficialPlugin,
@@ -118,9 +114,6 @@
 	let groupIssueBuilds = $state(false);
 	let targetIssueDetails = $state<TargetIssueDetails | null>(null);
 	let liveJsonEditorContext = $state<LiveJsonEditorContext | null>(null);
-	let activityEvents = $state<ActivityEvent[]>([]);
-	let activitySequence = 0;
-
 	let activationGraph = $derived(
 		createActivationGraph(activationPlugins, activationInstalls, activationTargets)
 	);
@@ -559,36 +552,7 @@
 	}
 
 	function recordActivity(event: Omit<ActivityEvent, 'id' | 'timestamp'>) {
-		const timestamp = new Date().toISOString();
-		activityEvents = [
-			{
-				...event,
-				id: `${timestamp}-${activitySequence++}`,
-				timestamp
-			},
-			...activityEvents
-		];
-		persistActivityEvents();
-	}
-
-	function restoreActivityEvents() {
-		try {
-			activityEvents = readActivityEvents(localStorage, getActivityHistoryRetention());
-		} catch {
-			activityEvents = [];
-		}
-	}
-
-	function persistActivityEvents() {
-		try {
-			activityEvents = writeActivityEvents(
-				localStorage,
-				activityEvents,
-				getActivityHistoryRetention()
-			);
-		} catch {
-			return;
-		}
+		recordActivityEvent(event, getActivityHistoryRetention());
 	}
 
 	function selectNode(id: string | null) {
@@ -939,10 +903,8 @@
 	const runGlobalScan = scanOrchestrator.runGlobalScan;
 
 	onMount(() => {
-		initializeActivitySettings();
 		restoreSelectedNode();
 		restorePinnedPluginUpdates();
-		restoreActivityEvents();
 		void loadInitialDiscovery();
 	});
 </script>
@@ -1044,7 +1006,6 @@
 				});
 			}}
 		/>
-		<ActivityConsole events={activityEvents} />
 	</main>
 	<ActivationDialogs
 		{installDialogOpen}
@@ -1100,6 +1061,10 @@
 		min-height: 0;
 		flex-direction: column;
 		overflow: hidden;
+	}
+
+	:global(.app-shell.has-activity-footer) .page-shell {
+		height: calc(100dvh - var(--activity-footer-height));
 	}
 
 	.page-main {

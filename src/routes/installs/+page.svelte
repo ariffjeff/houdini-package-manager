@@ -27,6 +27,10 @@
 		overflow-x: hidden;
 	}
 
+	:global(.app-shell.has-activity-footer) .page-shell {
+		min-height: calc(100dvh - var(--activity-footer-height));
+	}
+
 	.page-main {
 		width: 100%;
 	}

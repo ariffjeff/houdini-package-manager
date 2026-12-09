@@ -2,6 +2,7 @@ import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { libraryNavigationState, resetLibraryDiscoveryCache } from '../library-state.svelte';
+import { activityHistoryState } from '../activity/activity-history.svelte';
 import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
 import Page from '../../routes/+page.svelte';
 import DiscoverPage from '../../routes/discover/+page.svelte';
@@ -206,6 +207,8 @@ const pluginDiscoveryCandidate = {
 
 beforeEach(() => {
 	navigationMocks.goto.mockReset().mockResolvedValue(undefined);
+	activityHistoryState.events = [];
+	activityHistoryState.initialized = false;
 	window.addEventListener('error', ignoreResizeObserverError, true);
 });
 
@@ -841,16 +844,10 @@ it('hydrates a saved snapshot without running automatic scans', async () => {
 		.element(page.getByRole('status', { name: 'Houdini Installs: Saved', exact: true }))
 		.toBeInTheDocument();
 	await expect
-		.element(page.getByRole('button', { name: /Discovery snapshot restored/ }))
-		.toBeInTheDocument();
-	await page.getByRole('button', { name: /Discovery snapshot restored/ }).click();
-	await expect
-		.element(page.getByRole('heading', { name: 'Activity history', exact: true }))
-		.toBeInTheDocument();
-	await expect
-		.element(page.getByText('Saved workspace snapshot', { exact: true }))
-		.toBeInTheDocument();
-	await page.getByRole('dialog').getByRole('button', { name: 'Close activity history' }).click();
+		.poll(() =>
+			activityHistoryState.events.some((event) => event.title === 'Discovery snapshot restored')
+		)
+		.toBe(true);
 	await expect.poll(() => scanRequests).toEqual([]);
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini installs: Saved' }))
@@ -870,7 +867,7 @@ it('does not select a plugin when a scan completes without a saved selection', a
 		.not.toBeInTheDocument();
 });
 
-it('restores activity history across page loads', async () => {
+it('preserves restored activity history when the home page records an event', async () => {
 	localStorage.setItem(
 		'hpm:activity-history',
 		JSON.stringify([
@@ -888,16 +885,11 @@ it('restores activity history across page loads', async () => {
 	await render(Page);
 
 	await expect
-		.element(page.getByRole('button', { name: /Discovery snapshot restored/ }))
-		.toBeInTheDocument();
-	await page.getByRole('button', { name: /Discovery snapshot restored/ }).click();
-	const activityDialog = page.getByRole('dialog');
-	await expect
-		.element(activityDialog.getByText('Enabled MOPS', { exact: true }))
-		.toBeInTheDocument();
-	await expect
-		.element(activityDialog.getByText('Houdini 21.0', { exact: true }))
-		.toBeInTheDocument();
+		.poll(() => activityHistoryState.events.some((event) => event.id === 'stored-event'))
+		.toBe(true);
+	expect(JSON.parse(localStorage.getItem('hpm:activity-history') ?? '[]')).toContainEqual(
+		expect.objectContaining({ id: 'stored-event', title: 'Enabled MOPS' })
+	);
 });
 
 it('restores the last selected node from local storage', async () => {
