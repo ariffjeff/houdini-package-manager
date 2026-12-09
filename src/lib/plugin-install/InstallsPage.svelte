@@ -2,27 +2,58 @@
 	import { resolve } from '$app/paths';
 	import { cancelInstallJob, installJobsState, type InstallJob } from './install-jobs.svelte';
 
+	type InstallDisplayStage = InstallJob['stage'];
+
 	let jobs = $derived(
 		[...installJobsState.jobs].sort(
 			(left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt)
 		)
 	);
 
+	const stageProgressRanges: Partial<Record<InstallDisplayStage, { start: number; end: number }>> =
+		{
+			preparing: { start: 0, end: 5 },
+			downloading: { start: 5, end: 45 },
+			resolving: { start: 45, end: 55 },
+			'checking-out': { start: 55, end: 75 },
+			installing: { start: 75, end: 95 },
+			finalizing: { start: 95, end: 99 },
+			complete: { start: 100, end: 100 }
+		};
+
+	function overallProgress(job: InstallJob): number {
+		if (job.status === 'success') return 100;
+
+		const stage = job.stage as InstallDisplayStage;
+		const range = stageProgressRanges[stage];
+		if (!range) return 0;
+
+		const stagePercentage = Math.min(100, Math.max(0, job.percentage ?? 0));
+		return Math.round(range.start + ((range.end - range.start) * stagePercentage) / 100);
+	}
+
 	function stageLabel(job: InstallJob): string {
 		if (job.status === 'success') return 'Installation completed';
 		if (job.status === 'error') return 'Installation failed';
 		if (job.status === 'cancelled') return 'Installation cancelled';
-		switch (job.stage) {
+		const stage = job.stage as InstallDisplayStage;
+		switch (stage) {
+			case 'preparing':
+				return 'Preparing installation';
 			case 'downloading':
 				return `Downloading plugin${job.percentage !== undefined ? ` · ${job.percentage}%` : ''}`;
 			case 'resolving':
 				return `Resolving Git objects${job.percentage !== undefined ? ` · ${job.percentage}%` : ''}`;
 			case 'checking-out':
 				return `Checking out files${job.percentage !== undefined ? ` · ${job.percentage}%` : ''}`;
+			case 'installing':
+				return 'Installing plugin';
 			case 'finalizing':
 				return 'Finalizing installation';
+			case 'complete':
+				return 'Installation completed';
 			default:
-				return 'Installing';
+				return 'Installation in progress';
 		}
 	}
 
@@ -42,8 +73,10 @@
 			<h1 id="installs-heading">Installs</h1>
 		</div>
 		<p class="progress-note">
-			Git reports object-count progress for transfer and checkout, not exact network bytes or a
-			whole-install percentage. Other install steps use an indeterminate bar.
+			Overall progress is an estimate: Git's separate stage percentages are not a common
+			whole-install unit. The second bar reports the current Git-process percentage or object
+			counts, not whole-install progress or exact network bytes; steps without Git percentages use
+			an indeterminate bar.
 		</p>
 	</header>
 
@@ -68,6 +101,19 @@
 					{/if}
 
 					<p class="job-stage" aria-live="polite">{stageLabel(job)}</p>
+					{#if job.status === 'working'}
+						<div class="overall-progress">
+							<div class="overall-progress-label">
+								<span>Estimated overall progress</span>
+								<span>{overallProgress(job)}%</span>
+							</div>
+							<progress
+								value={overallProgress(job)}
+								max="100"
+								aria-label={`Overall installation estimate for ${job.pluginName}`}
+							></progress>
+						</div>
+					{/if}
 					{#if job.status === 'working'}
 						{#if job.percentage !== undefined}
 							<progress
@@ -231,6 +277,17 @@
 		color: var(--text);
 		font-size: 12px;
 		font-weight: 600;
+	}
+
+	.overall-progress {
+		margin-top: 6px;
+	}
+
+	.overall-progress-label {
+		display: flex;
+		justify-content: space-between;
+		color: var(--text-muted);
+		font-size: 10px;
 	}
 
 	progress {

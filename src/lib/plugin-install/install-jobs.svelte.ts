@@ -22,7 +22,7 @@ import type {
 
 export type InstallJobStatus = 'working' | 'success' | 'error' | 'cancelled';
 export type InstallJobStage =
-	InstallProgress['stage'] | 'finalizing' | 'complete' | 'cancelled' | 'error';
+	InstallProgress['stage'] | 'preparing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
 
 export type InstallJob = {
 	id: string;
@@ -72,7 +72,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		version: options.selection.version,
 		installLabels,
 		status: 'working',
-		stage: 'installing',
+		stage: 'preparing',
 		message: 'Preparing Git checkout…',
 		startedAt: now.toISOString()
 	};

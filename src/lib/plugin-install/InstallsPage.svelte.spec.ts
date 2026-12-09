@@ -12,6 +12,7 @@ const jobsMock = vi.hoisted(() => ({
 		installLabels: string[];
 		status: 'working' | 'success' | 'error' | 'cancelled';
 		stage:
+			| 'preparing'
 			| 'downloading'
 			| 'resolving'
 			| 'checking-out'
@@ -44,7 +45,7 @@ afterEach(() => {
 });
 
 describe('InstallsPage.svelte', () => {
-	it('shows newest jobs first and only offers indeterminate progress and cancellation while working', async () => {
+	it('shows newest jobs first and both progress bars only while working', async () => {
 		jobsMock.jobs = [
 			{
 				id: 'older',
@@ -79,11 +80,20 @@ describe('InstallsPage.svelte', () => {
 			.toHaveTextContent('Completed Plugin');
 		await expect.element(page.getByText('Finalizing installation', { exact: true })).toBeVisible();
 		await expect
+			.element(
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Running Plugin'
+				})
+			)
+			.toHaveAttribute('value', '95');
+		await expect
 			.element(page.getByRole('progressbar', { name: 'Installation progress for Running Plugin' }))
 			.not.toHaveAttribute('value');
 		await expect
 			.element(
-				page.getByRole('progressbar', { name: 'Installation progress for Completed Plugin' })
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Completed Plugin'
+				})
 			)
 			.not.toBeInTheDocument();
 
@@ -123,12 +133,113 @@ describe('InstallsPage.svelte', () => {
 		await expect.element(page.getByText('Downloading plugin · 47%', { exact: true })).toBeVisible();
 		await expect
 			.element(
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Downloading Plugin'
+				})
+			)
+			.toHaveAttribute('value', '24');
+		await expect
+			.element(
 				page.getByRole('progressbar', { name: 'Installation progress for Downloading Plugin' })
 			)
 			.toHaveAttribute('value', '47');
 		await expect
 			.element(page.getByText('Receiving objects: 47% (47/100), 12.5 MiB | 2.4 MiB/s'))
 			.toBeVisible();
+	});
+
+	it('shows preparing progress before Git reports a current-process percentage', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'preparing',
+				pluginId: 'preparing-plugin',
+				pluginName: 'Preparing Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'preparing',
+				message: 'Preparing Git checkout…',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect.element(page.getByText('Preparing installation', { exact: true })).toBeVisible();
+		await expect
+			.element(
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Preparing Plugin'
+				})
+			)
+			.toHaveAttribute('value', '0');
+		await expect
+			.element(
+				page.getByRole('progressbar', { name: 'Installation progress for Preparing Plugin' })
+			)
+			.not.toHaveAttribute('value');
+	});
+
+	it('maps representative Git stages to estimated whole-install values', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'resolving',
+				pluginId: 'resolving-plugin',
+				pluginName: 'Resolving Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'resolving',
+				percentage: 50,
+				message: 'Resolving deltas: 50%',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'checking-out',
+				pluginId: 'checking-out-plugin',
+				pluginName: 'Checkout Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'checking-out',
+				percentage: 50,
+				message: 'Checking out files: 50%',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			},
+			{
+				id: 'installing',
+				pluginId: 'installing-plugin',
+				pluginName: 'Installing Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Writing package configuration…',
+				startedAt: '2026-10-03T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect
+			.element(
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Resolving Plugin'
+				})
+			)
+			.toHaveAttribute('value', '50');
+		await expect
+			.element(
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Checkout Plugin'
+				})
+			)
+			.toHaveAttribute('value', '65');
+		await expect
+			.element(
+				page.getByRole('progressbar', {
+					name: 'Overall installation estimate for Installing Plugin'
+				})
+			)
+			.toHaveAttribute('value', '75');
 	});
 
 	it('shows clear terminal outcomes without progress controls', async () => {
