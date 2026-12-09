@@ -93,7 +93,13 @@
 							<h2>{job.pluginName}</h2>
 							<p>Version {job.version}</p>
 						</div>
-						<span class={`job-status ${job.status}`}>{job.status}</span>
+						<span class={`job-status ${job.status}`}>
+							{#if job.status === 'working'}
+								<span class="install-spinner" aria-hidden="true" data-testid="install-spinner"
+								></span>
+							{/if}
+							{job.status}
+						</span>
 					</div>
 
 					{#if job.installLabels.length}
@@ -261,8 +267,32 @@
 	}
 
 	.job-status.working {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 		border-color: rgba(228, 110, 88, 0.55);
 		color: #ffb09f;
+	}
+
+	.install-spinner {
+		width: 10px;
+		height: 10px;
+		border: 1px solid currentColor;
+		border-top-color: transparent;
+		border-radius: 50%;
+		animation: install-spinner-rotation 0.8s linear infinite;
+	}
+
+	@keyframes install-spinner-rotation {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.install-spinner {
+			animation: none;
+		}
 	}
 
 	.job-status.success {

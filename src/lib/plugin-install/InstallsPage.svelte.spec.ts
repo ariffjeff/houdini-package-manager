@@ -104,6 +104,90 @@ describe('InstallsPage.svelte', () => {
 			.not.toBeInTheDocument();
 	});
 
+	it('shows an accessible spinner only on working install cards', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'working',
+				pluginId: 'working-plugin',
+				pluginName: 'Working Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'successful',
+				pluginId: 'successful-plugin',
+				pluginName: 'Successful Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			},
+			{
+				id: 'failed',
+				pluginId: 'failed-plugin',
+				pluginName: 'Failed Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'error',
+				stage: 'error',
+				message: 'The installer returned an error.',
+				startedAt: '2026-10-03T10:00:00.000Z'
+			},
+			{
+				id: 'cancelled',
+				pluginId: 'cancelled-plugin',
+				pluginName: 'Cancelled Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'cancelled',
+				stage: 'cancelled',
+				message: 'Installation cancelled.',
+				startedAt: '2026-10-04T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect.element(page.getByText('working', { exact: true })).toBeVisible();
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Working Plugin' })
+					.getByTestId('install-spinner')
+			)
+			.toHaveAttribute('aria-hidden', 'true');
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Successful Plugin' })
+					.getByTestId('install-spinner')
+			)
+			.not.toBeInTheDocument();
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Failed Plugin' })
+					.getByTestId('install-spinner')
+			)
+			.not.toBeInTheDocument();
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Cancelled Plugin' })
+					.getByTestId('install-spinner')
+			)
+			.not.toBeInTheDocument();
+	});
+
 	it('explains when there are no installation jobs', async () => {
 		render(InstallsPage);
 
