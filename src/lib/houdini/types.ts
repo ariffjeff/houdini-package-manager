@@ -176,6 +176,12 @@ export type InstallPluginResponse = {
 	discovery: HoudiniDiscoveryResponse;
 };
 
+export type InstallProgress = {
+	stage: 'downloading' | 'resolving' | 'checking-out' | 'installing';
+	percentage?: number;
+	message: string;
+};
+
 export type HoudiniPluginMigrationRequest = {
 	action: 'migrate-configs';
 	destinationInstallId: string;

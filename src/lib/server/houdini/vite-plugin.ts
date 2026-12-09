@@ -13,12 +13,14 @@ import {
 	scanHoudiniWorkspace
 } from './discovery.js';
 import { installHoudiniPlugin, runHoudiniPluginAction } from './installer.js';
+import type { InstallProgress } from '../../houdini/types.js';
 
 const endpoint = '/__hpm/houdini/installs';
 const snapshotEndpoint = '/__hpm/houdini/snapshot';
 const clearCacheEndpoint = '/__hpm/houdini/clear-cache';
 const scanEndpoint = '/__hpm/houdini/scan';
 const installEndpoint = '/__hpm/houdini/install';
+const installProgressEndpoint = '/__hpm/houdini/install-progress';
 const pluginActionEndpoint = '/__hpm/houdini/plugin-action';
 
 export function houdiniDiscoveryPlugin(): Plugin {
@@ -28,6 +30,11 @@ export function houdiniDiscoveryPlugin(): Plugin {
 		next: (error?: unknown) => void
 	) => {
 		const url = new URL(request.url ?? '/', 'http://localhost');
+		if (request.method === 'POST' && url.pathname === installProgressEndpoint) {
+			await handleInstallProgressRequest(request, response);
+			return;
+		}
+
 		const isDiscoveryRequest = request.method === 'GET' && url.pathname === endpoint;
 		const isSnapshotRequest = request.method === 'GET' && url.pathname === snapshotEndpoint;
 		const isClearCacheRequest = request.method === 'POST' && url.pathname === clearCacheEndpoint;
@@ -94,4 +101,65 @@ export function houdiniDiscoveryPlugin(): Plugin {
 			server.middlewares.use(handleRequest);
 		}
 	};
+}
+
+async function handleInstallProgressRequest(
+	request: IncomingMessage,
+	response: ServerResponse
+): Promise<void> {
+	try {
+		const installRequest = await readJsonObject<InstallPluginRequest>(request, 'Install');
+		const abortController = new AbortController();
+		const abortInstall = () => {
+			if (!response.writableEnded) abortController.abort();
+		};
+		request.once('aborted', abortInstall);
+		response.once('close', abortInstall);
+		response.writeHead(200, {
+			'content-type': 'application/x-ndjson; charset=utf-8',
+			'cache-control': 'no-store',
+			'x-accel-buffering': 'no'
+		});
+		response.flushHeaders();
+		const writeEvent = (
+			event:
+				| { type: 'progress'; progress: InstallProgress }
+				| {
+						type: 'complete';
+						result: Awaited<ReturnType<typeof installHoudiniPlugin>>;
+				  }
+				| { type: 'error'; error: string }
+		) => {
+			if (response.destroyed || response.writableEnded) return;
+			response.write(`${JSON.stringify(event)}\n`);
+		};
+
+		try {
+			const result = await installHoudiniPlugin(
+				installRequest,
+				abortController.signal,
+				(progress) => writeEvent({ type: 'progress', progress })
+			);
+			writeEvent({ type: 'complete', result });
+		} catch (error) {
+			writeEvent({
+				type: 'error',
+				error: error instanceof Error ? error.message : String(error)
+			});
+		}
+		if (!response.destroyed && !response.writableEnded) response.end();
+	} catch (error) {
+		if (!response.headersSent) {
+			sendJson(response, 500, {
+				error: error instanceof Error ? error.message : String(error)
+			});
+		} else if (!response.destroyed && !response.writableEnded) {
+			response.end(
+				`${JSON.stringify({
+					type: 'error',
+					error: error instanceof Error ? error.message : String(error)
+				})}\n`
+			);
+		}
+	}
 }

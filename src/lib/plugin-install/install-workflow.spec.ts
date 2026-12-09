@@ -43,15 +43,26 @@ describe('runPluginInstall', () => {
 	});
 
 	it('uses the discovered plugin identity and records a successful install', async () => {
-		mockedInstall.mockResolvedValue(response);
+		const progress = {
+			stage: 'downloading' as const,
+			percentage: 47,
+			message: 'Receiving objects: 47% (47/100)'
+		};
+		mockedInstall.mockImplementation(async (_request, _signal, onProgress) => {
+			onProgress?.(progress);
+			return response;
+		});
 		const callbacks = createCallbacks();
+		callbacks.onProgress = vi.fn();
 
 		await runPluginInstall(plugin, selection, options, [], callbacks);
 
 		expect(mockedInstall).toHaveBeenCalledWith(
 			expect.objectContaining({ pluginId: plugin.id, version: selection.version }),
-			expect.any(AbortSignal)
+			expect.any(AbortSignal),
+			expect.any(Function)
 		);
+		expect(callbacks.onProgress).toHaveBeenCalledWith(progress);
 		expect(callbacks.applyDiscovery).toHaveBeenCalledWith(discovery);
 		expect(callbacks.setState).toHaveBeenNthCalledWith(1, 'working');
 		expect(callbacks.setState).toHaveBeenNthCalledWith(2, 'success');
@@ -64,6 +75,7 @@ describe('runPluginInstall', () => {
 	it('supports repository installs and route-specific completion hooks', async () => {
 		mockedInstall.mockResolvedValue(response);
 		const callbacks = createCallbacks();
+		callbacks.onProgress = vi.fn();
 		callbacks.postInstallActions = vi.fn().mockResolvedValue(['Opened destination.']);
 		callbacks.onSuccess = vi.fn();
 
@@ -77,7 +89,8 @@ describe('runPluginInstall', () => {
 				repositoryUrl: 'https://github.com/example/demo',
 				packageFile: selection.packageFile
 			}),
-			expect.any(AbortSignal)
+			expect.any(AbortSignal),
+			expect.any(Function)
 		);
 		expect(callbacks.postInstallActions).toHaveBeenCalledWith(
 			expect.objectContaining({ repositoryUrl: 'https://github.com/example/demo' }),

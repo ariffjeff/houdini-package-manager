@@ -2,6 +2,7 @@ import { browser } from '$app/environment';
 import type {
 	HoudiniDiscoveryResponse,
 	HoudiniInstall,
+	InstallProgress,
 	InstallPluginRequest
 } from '$lib/houdini/types';
 import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
@@ -20,7 +21,8 @@ import type {
 } from './types';
 
 export type InstallJobStatus = 'working' | 'success' | 'error' | 'cancelled';
-export type InstallJobStage = 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
+export type InstallJobStage =
+	InstallProgress['stage'] | 'finalizing' | 'complete' | 'cancelled' | 'error';
 
 export type InstallJob = {
 	id: string;
@@ -30,6 +32,7 @@ export type InstallJob = {
 	installLabels: string[];
 	status: InstallJobStatus;
 	stage: InstallJobStage;
+	percentage?: number;
 	message: string;
 	startedAt: string;
 	finishedAt?: string;
@@ -70,7 +73,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		installLabels,
 		status: 'working',
 		stage: 'installing',
-		message: 'Waiting for the installer to finish. No percentage progress is reported.',
+		message: 'Preparing Git checkout…',
 		startedAt: now.toISOString()
 	};
 
@@ -100,6 +103,12 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 			}
 		},
 		setMessage: (message) => updateJob({ message }),
+		onProgress: (progress) =>
+			updateJob({
+				stage: progress.stage,
+				percentage: progress.percentage,
+				message: progress.message
+			}),
 		setController: (controller) => {
 			if (controller) controllers.set(id, controller);
 			else controllers.delete(id);
@@ -121,7 +130,10 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 					: {})
 			});
 			if (stage === 'finalizing') {
-				updateJob({ message: 'Installer response received. Finalizing installation…' });
+				updateJob({
+					message: 'Installer response received. Finalizing installation…',
+					percentage: undefined
+				});
 			}
 		},
 		recordActivity: recordInstallActivity,

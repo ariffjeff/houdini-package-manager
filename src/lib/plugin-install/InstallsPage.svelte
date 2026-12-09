@@ -12,7 +12,18 @@
 		if (job.status === 'success') return 'Installation completed';
 		if (job.status === 'error') return 'Installation failed';
 		if (job.status === 'cancelled') return 'Installation cancelled';
-		return job.stage === 'finalizing' ? 'Finalizing installation' : 'Installing';
+		switch (job.stage) {
+			case 'downloading':
+				return `Downloading plugin${job.percentage !== undefined ? ` · ${job.percentage}%` : ''}`;
+			case 'resolving':
+				return `Resolving Git objects${job.percentage !== undefined ? ` · ${job.percentage}%` : ''}`;
+			case 'checking-out':
+				return `Checking out files${job.percentage !== undefined ? ` · ${job.percentage}%` : ''}`;
+			case 'finalizing':
+				return 'Finalizing installation';
+			default:
+				return 'Installing';
+		}
 	}
 
 	function jobMessage(job: InstallJob): string {
@@ -31,8 +42,8 @@
 			<h1 id="installs-heading">Installs</h1>
 		</div>
 		<p class="progress-note">
-			The installer only reports completion or error; it does not report percentage progress. Active
-			installations therefore show indeterminate progress.
+			Git reports object-count progress for transfer and checkout, not exact network bytes or a
+			whole-install percentage. Other install steps use an indeterminate bar.
 		</p>
 	</header>
 
@@ -58,7 +69,15 @@
 
 					<p class="job-stage" aria-live="polite">{stageLabel(job)}</p>
 					{#if job.status === 'working'}
-						<progress aria-label={`Installation progress for ${job.pluginName}`}></progress>
+						{#if job.percentage !== undefined}
+							<progress
+								value={job.percentage}
+								max="100"
+								aria-label={`Installation progress for ${job.pluginName}`}
+							></progress>
+						{:else}
+							<progress aria-label={`Installation progress for ${job.pluginName}`}></progress>
+						{/if}
 					{/if}
 					<p class="job-message" role={job.status === 'error' ? 'alert' : 'status'}>
 						{jobMessage(job)}

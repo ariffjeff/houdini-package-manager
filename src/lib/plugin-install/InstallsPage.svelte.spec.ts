@@ -11,7 +11,16 @@ const jobsMock = vi.hoisted(() => ({
 		version: string;
 		installLabels: string[];
 		status: 'working' | 'success' | 'error' | 'cancelled';
-		stage: 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
+		stage:
+			| 'downloading'
+			| 'resolving'
+			| 'checking-out'
+			| 'installing'
+			| 'finalizing'
+			| 'complete'
+			| 'cancelled'
+			| 'error';
+		percentage?: number;
 		message: string;
 		startedAt: string;
 		finishedAt?: string;
@@ -92,6 +101,34 @@ describe('InstallsPage.svelte', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Configure an installation' }))
 			.toHaveAttribute('href', '/install');
+	});
+
+	it('shows Git download progress as a determinate percentage', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'downloading',
+				pluginId: 'downloading-plugin',
+				pluginName: 'Downloading Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'downloading',
+				percentage: 47,
+				message: 'Receiving objects: 47% (47/100), 12.5 MiB | 2.4 MiB/s',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect.element(page.getByText('Downloading plugin · 47%', { exact: true })).toBeVisible();
+		await expect
+			.element(
+				page.getByRole('progressbar', { name: 'Installation progress for Downloading Plugin' })
+			)
+			.toHaveAttribute('value', '47');
+		await expect
+			.element(page.getByText('Receiving objects: 47% (47/100), 12.5 MiB | 2.4 MiB/s'))
+			.toBeVisible();
 	});
 
 	it('shows clear terminal outcomes without progress controls', async () => {

@@ -17,6 +17,7 @@ import type {
 	HoudiniPluginAction,
 	HoudiniPluginActionResponse
 } from '../../houdini/types.js';
+import type { InstallProgress } from '../../houdini/types.js';
 
 type InstallablePlugin = Pick<PluginRecord, 'id' | 'name' | 'packageFile' | 'repositoryUrl'> & {
 	availableVersions?: string[];
@@ -29,7 +30,8 @@ export { expandWindowsShortPaths } from './hconfig.js';
 
 export async function installHoudiniPlugin(
 	request: InstallPluginRequest,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	onProgress?: (progress: InstallProgress) => void
 ): Promise<InstallPluginResponse> {
 	validateInstallPluginRequest(request);
 	throwIfAborted(signal);
@@ -57,7 +59,8 @@ export async function installHoudiniPlugin(
 		signal,
 		plugin.pinnedCommit,
 		plugin.manifestBlobSha,
-		plugin.packageFile
+		plugin.packageFile,
+		onProgress
 	);
 	const manifestText =
 		request.correctedConfigText ??

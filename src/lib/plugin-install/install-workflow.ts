@@ -1,6 +1,7 @@
 import type {
 	HoudiniDiscoveryResponse,
 	HoudiniInstall,
+	InstallProgress,
 	InstallPluginRequest
 } from '$lib/houdini/types';
 import { installHoudiniPlugin, runHoudiniPluginAction } from '$lib/houdini/client';
@@ -18,6 +19,7 @@ export type InstallWorkflowCallbacks = {
 	setMessage: (message: string) => void;
 	setController: (controller: AbortController | null) => void;
 	onStage?: (stage: InstallWorkflowStage) => void;
+	onProgress?: (progress: InstallProgress) => void;
 	recordActivity?: (event: {
 		kind: 'install';
 		status: ActivityEventStatus;
@@ -77,7 +79,7 @@ export async function runPluginInstall(
 	callbacks.setController(controller);
 	callbacks.onStage?.('installing');
 	try {
-		const result = await installHoudiniPlugin(request, controller.signal);
+		const result = await installHoudiniPlugin(request, controller.signal, callbacks.onProgress);
 		callbacks.applyDiscovery(result.discovery);
 		callbacks.onStage?.('finalizing');
 		callbacks.setState('success');

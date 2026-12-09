@@ -344,7 +344,10 @@ function stubDiscovery(
 					{ status: 200, headers: { 'content-type': 'application/json' } }
 				);
 			}
-			if (requestPath === '/__hpm/houdini/install') {
+			if (
+				requestPath === '/__hpm/houdini/install' ||
+				requestPath === '/__hpm/houdini/install-progress'
+			) {
 				const request = JSON.parse(String(init?.body)) as {
 					pluginId?: string;
 					repositoryUrl?: string;
