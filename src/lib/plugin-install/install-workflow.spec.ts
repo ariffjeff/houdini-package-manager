@@ -54,6 +54,7 @@ describe('runPluginInstall', () => {
 		});
 		const callbacks = createCallbacks();
 		callbacks.onProgress = vi.fn();
+		callbacks.onStage = vi.fn();
 
 		await runPluginInstall(plugin, selection, options, [], callbacks);
 
@@ -63,9 +64,13 @@ describe('runPluginInstall', () => {
 			expect.any(Function)
 		);
 		expect(callbacks.onProgress).toHaveBeenCalledWith(progress);
+		expect(callbacks.onStage).toHaveBeenNthCalledWith(1, 'preparing');
+		expect(callbacks.onStage).toHaveBeenNthCalledWith(2, 'finalizing');
+		expect(callbacks.onStage).toHaveBeenLastCalledWith('complete');
 		expect(callbacks.applyDiscovery).toHaveBeenCalledWith(discovery);
 		expect(callbacks.setState).toHaveBeenNthCalledWith(1, 'working');
 		expect(callbacks.setState).toHaveBeenNthCalledWith(2, 'success');
+		expect(callbacks.setMessage).toHaveBeenNthCalledWith(1, 'Preparing Git checkout…');
 		expect(callbacks.setMessage).toHaveBeenLastCalledWith(response.message);
 		expect(callbacks.recordActivity).toHaveBeenCalledWith(
 			expect.objectContaining({ status: 'success', title: 'Installed Demo' })

@@ -35,7 +35,8 @@ export type InstallWorkflowCallbacks = {
 	onSuccess?: (message: string) => void;
 };
 
-export type InstallWorkflowStage = 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
+export type InstallWorkflowStage =
+	'preparing' | 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
 
 type InstallRequestIdentity = Pick<
 	InstallPluginRequest,
@@ -75,9 +76,9 @@ export async function runPluginInstall(
 	const getErrorMessage = callbacks.getErrorMessage ?? defaultErrorMessage;
 
 	callbacks.setState('working');
-	callbacks.setMessage('');
+	callbacks.setMessage('Preparing Git checkout…');
 	callbacks.setController(controller);
-	callbacks.onStage?.('installing');
+	callbacks.onStage?.('preparing');
 	try {
 		const result = await installHoudiniPlugin(request, controller.signal, callbacks.onProgress);
 		callbacks.applyDiscovery(result.discovery);

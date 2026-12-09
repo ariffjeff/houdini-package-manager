@@ -176,7 +176,8 @@ describe('InstallsPage.svelte', () => {
 			.element(
 				page.getByRole('progressbar', { name: 'Installation progress for Preparing Plugin' })
 			)
-			.not.toHaveAttribute('value');
+			.toHaveAttribute('value', '0');
+		await expect.element(page.getByText('Preparing Git checkout…')).toBeVisible();
 	});
 
 	it('maps representative Git stages to estimated whole-install values', async () => {

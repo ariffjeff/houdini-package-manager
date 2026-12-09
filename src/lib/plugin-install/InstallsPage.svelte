@@ -121,6 +121,12 @@
 								max="100"
 								aria-label={`Installation progress for ${job.pluginName}`}
 							></progress>
+						{:else if job.stage === 'preparing'}
+							<progress
+								value={0}
+								max="100"
+								aria-label={`Installation progress for ${job.pluginName}`}
+							></progress>
 						{:else}
 							<progress aria-label={`Installation progress for ${job.pluginName}`}></progress>
 						{/if}
