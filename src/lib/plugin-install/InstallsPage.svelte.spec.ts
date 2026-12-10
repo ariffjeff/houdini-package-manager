@@ -28,7 +28,8 @@ const jobsMock = vi.hoisted(() => ({
 		startedAt: string;
 		finishedAt?: string;
 	}>,
-	cancelInstallJob: vi.fn()
+	cancelInstallJob: vi.fn(),
+	retryInstallJob: vi.fn()
 }));
 
 const actionMock = vi.hoisted(() => ({
@@ -41,7 +42,8 @@ vi.mock('./install-jobs.svelte', () => ({
 			return jobsMock.jobs;
 		}
 	},
-	cancelInstallJob: jobsMock.cancelInstallJob
+	cancelInstallJob: jobsMock.cancelInstallJob,
+	retryInstallJob: jobsMock.retryInstallJob
 }));
 
 vi.mock('$lib/houdini/client', () => ({
@@ -492,6 +494,77 @@ describe('InstallsPage.svelte', () => {
 		await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('button', { name: /Cancel .* installation/ }))
+			.not.toBeInTheDocument();
+	});
+
+	it('offers accessible Retry and Reinstall actions only for failed and successful jobs', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'successful',
+				pluginId: 'successful-plugin',
+				pluginName: 'Successful Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'failed',
+				pluginId: 'failed-plugin',
+				pluginName: 'Failed Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'error',
+				stage: 'error',
+				message: 'The installer returned an error.',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			},
+			{
+				id: 'working',
+				pluginId: 'working-plugin',
+				pluginName: 'Working Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-03T10:00:00.000Z'
+			},
+			{
+				id: 'cancelled',
+				pluginId: 'cancelled-plugin',
+				pluginName: 'Cancelled Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'cancelled',
+				stage: 'cancelled',
+				message: 'Installation cancelled.',
+				startedAt: '2026-10-04T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await page.getByRole('button', { name: 'Retry' }).click();
+		await page.getByRole('button', { name: 'Reinstall' }).click();
+		expect(jobsMock.retryInstallJob).toHaveBeenNthCalledWith(1, 'failed');
+		expect(jobsMock.retryInstallJob).toHaveBeenNthCalledWith(2, 'successful');
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Working Plugin' })
+					.getByRole('button', { name: 'Retry' })
+			)
+			.not.toBeInTheDocument();
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Cancelled Plugin' })
+					.getByRole('button', { name: 'Reinstall' })
+			)
 			.not.toBeInTheDocument();
 	});
 });

@@ -45,12 +45,19 @@ export type StartInstallJobOptions = {
 	plugin: InstallDialogPlugin;
 	selection: InstallDialogSelection;
 	options: InstallDialogOptions;
-	installs: HoudiniInstall[];
+	installs: Array<Pick<HoudiniInstall, 'id' | 'label'>>;
 	identity?: Pick<InstallPluginRequest, 'pluginId' | 'repositoryUrl' | 'packageFile'>;
 	applyDiscovery?: (response: HoudiniDiscoveryResponse) => void;
 	postInstallActions?: InstallWorkflowCallbacks['postInstallActions'];
 	onSuccess?: (message: string) => void;
 	getErrorMessage?: (error: unknown) => string;
+};
+
+type InstallJobRecipe = Pick<
+	StartInstallJobOptions,
+	'plugin' | 'selection' | 'options' | 'installs'
+> & {
+	identity: NonNullable<StartInstallJobOptions['identity']>;
 };
 
 const retainedCompletedJobLimit = 25;
@@ -61,10 +68,12 @@ export const installJobsState = $state({
 
 let jobSequence = 0;
 const controllers = new SvelteMap<string, AbortController>();
+const jobRecipes = new Map<string, InstallJobRecipe>();
 
 export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 	const now = new SvelteDate();
 	const id = `${now.getTime()}-${jobSequence++}`;
+	jobRecipes.set(id, snapshotRecipe(options));
 	const installLabels = options.selection.installIds.map(
 		(installId) => options.installs.find((install) => install.id === installId)?.label ?? installId
 	);
@@ -85,6 +94,9 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 	const existingJobs = installJobsState.jobs;
 	const activeJobs = existingJobs.filter((candidate) => candidate.status === 'working');
 	const completedJobs = existingJobs.filter((candidate) => candidate.status !== 'working');
+	for (const evictedJob of completedJobs.slice(retainedCompletedJobLimit)) {
+		jobRecipes.delete(evictedJob.id);
+	}
 	installJobsState.jobs = [
 		job,
 		...activeJobs,
@@ -159,8 +171,57 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 	return job;
 }
 
+export function retryInstallJob(id: string): InstallJob | undefined {
+	const previousJob = installJobsState.jobs.find((job) => job.id === id);
+	if (!previousJob || (previousJob.status !== 'error' && previousJob.status !== 'success')) {
+		return undefined;
+	}
+
+	const recipe = jobRecipes.get(id);
+	if (!recipe) return undefined;
+
+	return startInstallJob({
+		plugin: recipe.plugin,
+		selection: recipe.selection,
+		options: recipe.options,
+		installs: recipe.installs,
+		identity: recipe.identity
+	});
+}
+
 export function cancelInstallJob(id: string): void {
 	controllers.get(id)?.abort();
+}
+
+function snapshotRecipe(options: StartInstallJobOptions): InstallJobRecipe {
+	const plugin = options.plugin;
+	const selection = options.selection;
+	return {
+		plugin: {
+			...plugin,
+			...(plugin.packageFiles ? { packageFiles: [...plugin.packageFiles] } : {}),
+			...(plugin.manifestPreflight
+				? {
+						manifestPreflight: Object.fromEntries(
+							Object.entries(plugin.manifestPreflight).map(([packageFile, preflight]) => [
+								packageFile,
+								{
+									...preflight,
+									issues: preflight.issues.map((issue) => ({ ...issue }))
+								}
+							])
+						)
+					}
+				: {})
+		},
+		selection: { ...selection, installIds: [...selection.installIds] },
+		options: { ...options.options },
+		installs: selection.installIds.flatMap((installId) => {
+			const install = options.installs.find((candidate) => candidate.id === installId);
+			return install ? [{ id: install.id, label: install.label }] : [];
+		}),
+		identity: { ...(options.identity ?? { pluginId: plugin.id }) }
+	};
 }
 
 function recordInstallActivity(event: {

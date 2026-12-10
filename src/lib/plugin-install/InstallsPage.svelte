@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { runHoudiniPluginAction } from '$lib/houdini/client';
-	import { cancelInstallJob, installJobsState, type InstallJob } from './install-jobs.svelte';
+	import {
+		cancelInstallJob,
+		installJobsState,
+		retryInstallJob,
+		type InstallJob
+	} from './install-jobs.svelte';
 
 	type InstallDisplayStage = InstallJob['stage'];
 
@@ -198,6 +203,10 @@
 									onclick={() => cancelInstallJob(job.id)}
 								>
 									Cancel {job.pluginName} installation
+								</button>
+							{:else if job.status === 'error' || job.status === 'success'}
+								<button type="button" class="retry-button" onclick={() => retryInstallJob(job.id)}>
+									{job.status === 'error' ? 'Retry' : 'Reinstall'}
 								</button>
 							{/if}
 						</div>
@@ -411,7 +420,8 @@
 	}
 
 	.folder-button,
-	.cancel-button {
+	.cancel-button,
+	.retry-button {
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		background: transparent;
@@ -438,6 +448,10 @@
 		padding: 6px 9px;
 	}
 
+	.retry-button {
+		padding: 6px 9px;
+	}
+
 	.job-action-error {
 		margin: 8px 0 0;
 		color: #ffb09f;
@@ -448,7 +462,9 @@
 	.folder-button:hover,
 	.folder-button:focus-visible,
 	.cancel-button:hover,
-	.cancel-button:focus-visible {
+	.cancel-button:focus-visible,
+	.retry-button:hover,
+	.retry-button:focus-visible {
 		border-color: rgba(228, 110, 88, 0.6);
 		color: #ffb09f;
 		outline: none;

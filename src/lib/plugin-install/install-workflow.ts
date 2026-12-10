@@ -64,7 +64,7 @@ export async function runPluginInstall(
 	plugin: InstallDialogPlugin,
 	selection: InstallDialogSelection,
 	options: InstallDialogOptions,
-	installs: HoudiniInstall[],
+	installs: Array<Pick<HoudiniInstall, 'id' | 'label'>>,
 	callbacks: InstallWorkflowCallbacks,
 	identity: InstallRequestIdentity = { pluginId: plugin.id }
 ): Promise<void> {
