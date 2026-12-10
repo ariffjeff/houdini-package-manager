@@ -194,12 +194,22 @@ describe('InstallsPage.svelte', () => {
 		];
 		render(InstallsPage);
 
+		const activeJobs = page.getByRole('list', { name: 'Installation jobs in progress' });
+		const history = page.getByRole('list', { name: 'Installation history' });
 		await expect
 			.element(page.getByRole('heading', { level: 2 }).nth(0))
 			.toHaveTextContent('Running Plugin');
 		await expect
-			.element(page.getByRole('heading', { level: 2 }).nth(1))
+			.element(history.getByRole('heading', { name: 'Completed Plugin' }))
 			.toHaveTextContent('Completed Plugin');
+		await expect
+			.element(activeJobs.getByRole('listitem').nth(0))
+			.toHaveTextContent('Running Plugin');
+		await expect.element(activeJobs.getByRole('listitem').nth(1)).not.toBeInTheDocument();
+		await expect
+			.element(history.getByRole('listitem').nth(0))
+			.toHaveTextContent('Completed Plugin');
+		await expect.element(history.getByRole('listitem').nth(1)).not.toBeInTheDocument();
 		await expect.element(page.getByText('Finalizing installation', { exact: true })).toBeVisible();
 		await expect
 			.element(
@@ -224,6 +234,89 @@ describe('InstallsPage.svelte', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Cancel Completed Plugin installation' }))
 			.not.toBeInTheDocument();
+	});
+
+	it('separates working progress cards from compact, newest-first terminal history', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'successful',
+				pluginId: 'successful-plugin',
+				pluginName: 'Successful Plugin',
+				version: 'v1.0.0',
+				installLabels: ['Houdini 20.5', 'Houdini 21.0'],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'working',
+				pluginId: 'working-plugin',
+				pluginName: 'Working Plugin',
+				version: 'v2.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing plugin files…',
+				startedAt: '2026-10-04T10:00:00.000Z'
+			},
+			{
+				id: 'cancelled',
+				pluginId: 'cancelled-plugin',
+				pluginName: 'Cancelled Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'cancelled',
+				stage: 'cancelled',
+				message: 'Installation cancelled.',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			},
+			{
+				id: 'failed',
+				pluginId: 'failed-plugin',
+				pluginName: 'Failed Plugin',
+				version: 'v3.0.0',
+				installLabels: ['Houdini 19.5'],
+				status: 'error',
+				stage: 'error',
+				message: 'The installer returned an error.',
+				startedAt: '2026-10-03T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		const activeJobs = page.getByRole('list', { name: 'Installation jobs in progress' });
+		const historyRegion = page.getByRole('region', { name: 'Installation history' });
+		const history = historyRegion.getByRole('list', { name: 'Installation history' });
+
+		await expect
+			.element(activeJobs.getByRole('listitem').nth(0))
+			.toHaveTextContent('Working Plugin');
+		await expect.element(activeJobs.getByRole('listitem').nth(1)).not.toBeInTheDocument();
+		await expect.element(activeJobs.getByRole('heading', { name: 'Working Plugin' })).toBeVisible();
+		await expect.element(history.getByRole('listitem').nth(3)).not.toBeInTheDocument();
+		await expect.element(history.getByRole('heading', { name: 'Failed Plugin' })).toBeVisible();
+		await expect.element(history.getByRole('heading', { name: 'Cancelled Plugin' })).toBeVisible();
+		await expect.element(history.getByRole('heading', { name: 'Successful Plugin' })).toBeVisible();
+		await expect.element(history.getByRole('heading').nth(0)).toHaveTextContent('Failed Plugin');
+		await expect.element(history.getByRole('heading').nth(1)).toHaveTextContent('Cancelled Plugin');
+		await expect
+			.element(history.getByRole('heading').nth(2))
+			.toHaveTextContent('Successful Plugin');
+
+		const successItem = history.getByRole('listitem').filter({ hasText: 'Successful Plugin' });
+		const errorItem = history.getByRole('listitem').filter({ hasText: 'Failed Plugin' });
+		await expect.element(successItem).toHaveClass('history-item');
+		await expect.element(successItem).not.toHaveClass('job-card');
+		await expect.element(successItem).toHaveTextContent('Version v1.0.0');
+		await expect
+			.element(successItem)
+			.toHaveTextContent('Houdini installations: Houdini 20.5, Houdini 21.0');
+		await expect.element(successItem).toHaveTextContent('Started 2026-10-01T10:00:00.000Z');
+		await expect
+			.element(errorItem.getByRole('alert'))
+			.toHaveTextContent('The installer returned an error.');
+		await expect.element(history.getByRole('progressbar')).not.toBeInTheDocument();
 	});
 
 	it('shows an accessible spinner only on working install cards', async () => {
@@ -317,6 +410,66 @@ describe('InstallsPage.svelte', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Configure an installation' }))
 			.toHaveAttribute('href', '/install');
+		await expect
+			.element(page.getByRole('region', { name: 'Installation history' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('omits the history section when there are only working jobs', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'working',
+				pluginId: 'working-plugin',
+				pluginName: 'Working Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect
+			.element(page.getByRole('list', { name: 'Installation jobs in progress' }))
+			.toBeVisible();
+		await expect
+			.element(page.getByRole('region', { name: 'Installation history' }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('list', { name: 'Installation history' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('shows terminal history when there are no working jobs', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'successful',
+				pluginId: 'successful-plugin',
+				pluginName: 'Successful Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await expect
+			.element(page.getByRole('list', { name: 'Installation jobs in progress' }))
+			.not.toBeInTheDocument();
+		await expect.element(page.getByRole('region', { name: 'Installation history' })).toBeVisible();
+		await expect
+			.element(
+				page
+					.getByRole('list', { name: 'Installation history' })
+					.getByRole('listitem')
+					.filter({ hasText: 'Successful Plugin' })
+			)
+			.toBeVisible();
 	});
 
 	it('shows Git download progress as a determinate percentage', async () => {
@@ -504,6 +657,8 @@ describe('InstallsPage.svelte', () => {
 				pluginId: 'successful-plugin',
 				pluginName: 'Successful Plugin',
 				version: 'v1.0.0',
+				installIds: ['install:20.5'],
+				destinationPath: 'C:/HPM/plugins/SuccessfulPlugin',
 				installLabels: [],
 				status: 'success',
 				stage: 'complete',
@@ -546,10 +701,18 @@ describe('InstallsPage.svelte', () => {
 		];
 		render(InstallsPage);
 
+		await page.getByRole('button', { name: 'Reveal Successful Plugin plugin folder' }).click();
 		await page.getByRole('button', { name: 'Retry' }).click();
 		await page.getByRole('button', { name: 'Reinstall' }).click();
 		expect(jobsMock.retryInstallJob).toHaveBeenNthCalledWith(1, 'failed');
 		expect(jobsMock.retryInstallJob).toHaveBeenNthCalledWith(2, 'successful');
+		expect(actionMock.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'open-install-destination',
+			pluginId: 'successful-plugin',
+			installId: 'install:20.5',
+			destinationPath: 'C:/HPM/plugins/SuccessfulPlugin',
+			mode: 'reveal'
+		});
 		await expect
 			.element(
 				page
@@ -564,6 +727,22 @@ describe('InstallsPage.svelte', () => {
 					.getByRole('listitem')
 					.filter({ hasText: 'Cancelled Plugin' })
 					.getByRole('button', { name: 'Reinstall' })
+			)
+			.not.toBeInTheDocument();
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Cancelled Plugin' })
+					.getByRole('button', { name: 'Retry' })
+			)
+			.not.toBeInTheDocument();
+		await expect
+			.element(
+				page
+					.getByRole('listitem')
+					.filter({ hasText: 'Cancelled Plugin' })
+					.getByRole('button', { name: /plugin folder/ })
 			)
 			.not.toBeInTheDocument();
 	});
