@@ -36,3 +36,20 @@ export type InstallDialogPlugin = {
 	pinnedCommit?: string;
 	manifestBlobSha?: string;
 };
+
+/**
+ * Serializable data needed to repeat an installation after the in-memory job
+ * state has been lost. Keep callbacks and runtime-only values out of this type.
+ */
+export type InstallJobRecipe = {
+	plugin: Pick<InstallDialogPlugin, 'id' | 'name'> &
+		Partial<Pick<InstallDialogPlugin, 'repositoryUrl' | 'packageFile' | 'packageFiles'>>;
+	selection: InstallDialogSelection;
+	options: InstallDialogOptions;
+	installs: Array<{ id: string; label: string }>;
+	identity: {
+		pluginId: string;
+		repositoryUrl?: string;
+		packageFile?: string;
+	};
+};

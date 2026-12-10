@@ -6,8 +6,8 @@ import type {
 	InstallProgress,
 	InstallPluginRequest
 } from '$lib/houdini/types';
-import type { ActivityEventStatus } from '$lib/activity/types';
-import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
+import type { ActivityEventStatus, InstallActivityMetadata } from '$lib/activity/types';
+import { activityHistoryState, recordActivityEvent } from '$lib/activity/activity-history.svelte';
 import {
 	getActivityHistoryRetention,
 	initializeActivitySettings
@@ -18,7 +18,8 @@ import type {
 	InstallDialogOptions,
 	InstallDialogPlugin,
 	InstallDialogSelection,
-	InstallDialogState
+	InstallDialogState,
+	InstallJobRecipe
 } from './types';
 
 export type InstallJobStatus = 'working' | 'success' | 'error' | 'cancelled';
@@ -39,6 +40,7 @@ export type InstallJob = {
 	message: string;
 	startedAt: string;
 	finishedAt?: string;
+	recipe?: InstallJobRecipe;
 };
 
 export type StartInstallJobOptions = {
@@ -53,13 +55,6 @@ export type StartInstallJobOptions = {
 	getErrorMessage?: (error: unknown) => string;
 };
 
-type InstallJobRecipe = Pick<
-	StartInstallJobOptions,
-	'plugin' | 'selection' | 'options' | 'installs'
-> & {
-	identity: NonNullable<StartInstallJobOptions['identity']>;
-};
-
 const retainedCompletedJobLimit = 25;
 
 export const installJobsState = $state({
@@ -68,12 +63,13 @@ export const installJobsState = $state({
 
 let jobSequence = 0;
 const controllers = new SvelteMap<string, AbortController>();
-const jobRecipes = new Map<string, InstallJobRecipe>();
+const jobRecipes = new SvelteMap<string, InstallJobRecipe>();
 
 export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 	const now = new SvelteDate();
 	const id = `${now.getTime()}-${jobSequence++}`;
-	jobRecipes.set(id, snapshotRecipe(options));
+	const recipe = snapshotRecipe(options);
+	jobRecipes.set(id, recipe);
 	const installLabels = options.selection.installIds.map(
 		(installId) => options.installs.find((install) => install.id === installId)?.label ?? installId
 	);
@@ -88,7 +84,8 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		status: 'working',
 		stage: 'preparing',
 		message: 'Preparing Git checkout…',
-		startedAt: now.toISOString()
+		startedAt: now.toISOString(),
+		recipe
 	};
 
 	const existingJobs = installJobsState.jobs;
@@ -153,7 +150,17 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 				});
 			}
 		},
-		recordActivity: recordInstallActivity,
+		recordActivity: (event) => {
+			const message =
+				installJobsState.jobs.find((candidate) => candidate.id === id)?.message ?? event.detail;
+			recordInstallActivity(event, {
+				jobId: id,
+				startedAt: job.startedAt,
+				installLabels,
+				message,
+				recipe
+			});
+		},
 		...(options.postInstallActions ? { postInstallActions: options.postInstallActions } : {}),
 		...(options.onSuccess ? { onSuccess: options.onSuccess } : {}),
 		...(options.getErrorMessage ? { getErrorMessage: options.getErrorMessage } : {})
@@ -173,11 +180,15 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 
 export function retryInstallJob(id: string): InstallJob | undefined {
 	const previousJob = installJobsState.jobs.find((job) => job.id === id);
-	if (!previousJob || (previousJob.status !== 'error' && previousJob.status !== 'success')) {
+	const historicalEvent = activityHistoryState.events.find(
+		(event) => event.kind === 'install' && event.install?.jobId === id
+	);
+	const status = previousJob?.status ?? historicalEvent?.status;
+	if (status !== 'error' && status !== 'success') {
 		return undefined;
 	}
 
-	const recipe = jobRecipes.get(id);
+	const recipe = jobRecipes.get(id) ?? previousJob?.recipe ?? historicalEvent?.install?.recipe;
 	if (!recipe) return undefined;
 
 	return startInstallJob({
@@ -198,21 +209,11 @@ function snapshotRecipe(options: StartInstallJobOptions): InstallJobRecipe {
 	const selection = options.selection;
 	return {
 		plugin: {
-			...plugin,
-			...(plugin.packageFiles ? { packageFiles: [...plugin.packageFiles] } : {}),
-			...(plugin.manifestPreflight
-				? {
-						manifestPreflight: Object.fromEntries(
-							Object.entries(plugin.manifestPreflight).map(([packageFile, preflight]) => [
-								packageFile,
-								{
-									...preflight,
-									issues: preflight.issues.map((issue) => ({ ...issue }))
-								}
-							])
-						)
-					}
-				: {})
+			id: plugin.id,
+			name: plugin.name,
+			...(plugin.repositoryUrl !== undefined ? { repositoryUrl: plugin.repositoryUrl } : {}),
+			...(plugin.packageFile !== undefined ? { packageFile: plugin.packageFile } : {}),
+			...(plugin.packageFiles ? { packageFiles: [...plugin.packageFiles] } : {})
 		},
 		selection: { ...selection, installIds: [...selection.installIds] },
 		options: { ...options.options },
@@ -220,18 +221,29 @@ function snapshotRecipe(options: StartInstallJobOptions): InstallJobRecipe {
 			const install = options.installs.find((candidate) => candidate.id === installId);
 			return install ? [{ id: install.id, label: install.label }] : [];
 		}),
-		identity: { ...(options.identity ?? { pluginId: plugin.id }) }
+		identity: {
+			pluginId: options.identity?.pluginId ?? plugin.id,
+			...((options.identity?.repositoryUrl ?? plugin.repositoryUrl)
+				? { repositoryUrl: options.identity?.repositoryUrl ?? plugin.repositoryUrl! }
+				: {}),
+			...((options.identity?.packageFile ?? selection.packageFile)
+				? { packageFile: options.identity?.packageFile ?? selection.packageFile }
+				: {})
+		}
 	};
 }
 
-function recordInstallActivity(event: {
-	kind: 'install';
-	status: ActivityEventStatus;
-	title: string;
-	detail: string;
-}): void {
+function recordInstallActivity(
+	event: {
+		kind: 'install';
+		status: ActivityEventStatus;
+		title: string;
+		detail: string;
+	},
+	install: InstallActivityMetadata
+): void {
 	if (!browser) return;
 
 	initializeActivitySettings();
-	recordActivityEvent(event, getActivityHistoryRetention());
+	recordActivityEvent({ ...event, install }, getActivityHistoryRetention());
 }

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { activityHistoryState } from '$lib/activity/activity-history.svelte';
+	import type { ActivityEvent } from '$lib/activity/types';
 	import { runHoudiniPluginAction } from '$lib/houdini/client';
 	import {
 		cancelInstallJob,
@@ -7,17 +9,39 @@
 		retryInstallJob,
 		type InstallJob
 	} from './install-jobs.svelte';
+	import {
+		deriveInstallHistory,
+		hasInstallRecipe,
+		type InstallHistoryItem
+	} from './install-history';
 
 	type InstallDisplayStage = InstallJob['stage'];
 
 	let folderActionErrors = $state<Record<string, string>>({});
-	let jobs = $derived(
-		[...installJobsState.jobs].sort(
-			(left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt)
+	let history = $derived(
+		deriveInstallHistory(
+			installJobsState.jobs,
+			normalizeActivityEvents(activityHistoryState.events)
 		)
 	);
-	let workingJobs = $derived(jobs.filter((job) => job.status === 'working'));
-	let terminalJobs = $derived(jobs.filter((job) => job.status !== 'working'));
+	let workingJobs = $derived(history.working);
+	let terminalJobs = $derived(history.terminal);
+
+	function normalizeActivityEvents(events: ActivityEvent[]): ActivityEvent[] {
+		return events.flatMap((event) => {
+			const legacyEvent = event as ActivityEvent & {
+				title?: string;
+				detail?: string;
+				name?: string;
+				message?: string;
+			};
+			const title = legacyEvent.title ?? legacyEvent.name;
+			if (!title) return [];
+
+			const detail = legacyEvent.detail ?? legacyEvent.message;
+			return [{ ...event, title, ...(detail !== undefined ? { detail } : {}) }];
+		});
+	}
 
 	const stageProgressRanges: Partial<Record<InstallDisplayStage, { start: number; end: number }>> =
 		{
@@ -41,7 +65,7 @@
 		return Math.round(range.start + ((range.end - range.start) * stagePercentage) / 100);
 	}
 
-	function stageLabel(job: InstallJob): string {
+	function stageLabel(job: InstallJob | InstallHistoryItem): string {
 		if (job.status === 'success') return 'Installation completed';
 		if (job.status === 'error') return 'Installation failed';
 		if (job.status === 'cancelled') return 'Installation cancelled';
@@ -66,7 +90,7 @@
 		}
 	}
 
-	function jobMessage(job: InstallJob): string {
+	function jobMessage(job: InstallJob | InstallHistoryItem): string {
 		if (job.message) return job.message;
 		if (job.status === 'success') return 'The installer completed successfully.';
 		if (job.status === 'error') return 'The installer reported an error.';
@@ -74,17 +98,59 @@
 		return 'Waiting for the installer to finish.';
 	}
 
-	async function openJobFolder(job: InstallJob): Promise<void> {
-		const installId = job.installIds[0];
-		if (!installId) return;
+	function formatFinishedAt(timestamp: string | undefined): string | undefined {
+		if (!timestamp) return undefined;
+
+		const date = new Date(timestamp);
+		if (Number.isNaN(date.getTime())) return undefined;
+
+		const months = [
+			'JAN',
+			'FEB',
+			'MAR',
+			'APR',
+			'MAY',
+			'JUN',
+			'JUL',
+			'AUG',
+			'SEP',
+			'OCT',
+			'NOV',
+			'DEC'
+		];
+		const hour = String(date.getHours()).padStart(2, '0');
+		const minutes = String(date.getMinutes()).padStart(2, '0');
+		const seconds = String(date.getSeconds()).padStart(2, '0');
+		const day = String(date.getDate()).padStart(2, '0');
+		const month = months[date.getMonth()];
+		const year = String(date.getFullYear()).padStart(4, '0');
+
+		return `${hour}:${minutes}:${seconds}, ${day} ${month} ${year}`;
+	}
+
+	function hasFolderTarget(job: InstallJob | InstallHistoryItem): job is (
+		InstallJob | InstallHistoryItem
+	) & {
+		pluginId: string;
+		destinationPath: string;
+		installIds: [string, ...string[]];
+	} {
+		return Boolean(job.pluginId && job.destinationPath && job.installIds?.[0]);
+	}
+
+	async function openJobFolder(job: InstallJob | InstallHistoryItem): Promise<void> {
+		const pluginId = job.pluginId;
+		const destinationPath = job.destinationPath;
+		const installId = job.installIds?.[0];
+		if (!pluginId || !destinationPath || !installId) return;
 
 		delete folderActionErrors[job.id];
 		try {
 			await runHoudiniPluginAction({
 				action: 'open-install-destination',
-				pluginId: job.pluginId,
+				pluginId,
 				installId,
-				destinationPath: job.destinationPath,
+				destinationPath,
 				mode: job.status === 'working' ? 'open' : 'reveal'
 			});
 		} catch (error) {
@@ -108,7 +174,7 @@
 		</p>
 	</header>
 
-	{#if jobs.length === 0}
+	{#if workingJobs.length === 0 && terminalJobs.length === 0}
 		<p class="empty-state" role="status">
 			No installation jobs yet. <a href={resolve('/install')}>Configure an installation</a> to get started.
 		</p>
@@ -173,7 +239,7 @@
 						<div class="job-footer">
 							<time datetime={job.startedAt}>Started {job.startedAt}</time>
 							<div class="job-actions">
-								{#if job.status === 'working' || job.status === 'success'}
+								{#if hasInstallRecipe(job) && hasFolderTarget(job) && (job.status === 'working' || job.status === 'success')}
 									<button
 										type="button"
 										class="folder-button"
@@ -207,7 +273,7 @@
 									>
 										Cancel {job.pluginName} installation
 									</button>
-								{:else if job.status === 'error' || job.status === 'success'}
+								{:else if (job.status === 'error' || job.status === 'success') && hasInstallRecipe(job)}
 									<button
 										type="button"
 										class="retry-button"
@@ -234,6 +300,7 @@
 				</div>
 				<ol class="history-list" aria-label="Installation history">
 					{#each terminalJobs as job (job.id)}
+						{@const formattedFinishedAt = formatFinishedAt(job.finishedAt)}
 						<li class="history-item" data-status={job.status}>
 							<div class="history-content">
 								<div class="history-title">
@@ -241,21 +308,29 @@
 									<span class={`job-status ${job.status}`}>{job.status}</span>
 								</div>
 								<p class="history-summary">
-									Version {job.version} · {stageLabel(job)}
+									{#if job.version}Version {job.version} ·
+									{/if}{stageLabel(job)}
 								</p>
 								{#if job.installLabels.length}
 									<p class="history-targets">
 										Houdini installations: {job.installLabels.join(', ')}
 									</p>
 								{/if}
-								<p class="history-message" role={job.status === 'error' ? 'alert' : 'status'}>
-									{jobMessage(job)}
-								</p>
+								{#if job.message}
+									<p class="history-message" role={job.status === 'error' ? 'alert' : 'status'}>
+										{job.message}
+									</p>
+								{/if}
 							</div>
 							<div class="history-footer">
-								<time datetime={job.startedAt}>Started {job.startedAt}</time>
+								{#if job.startedAt}
+									<time datetime={job.startedAt}>Started {job.startedAt}</time>
+								{/if}
+								{#if formattedFinishedAt && job.finishedAt}
+									<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
+								{/if}
 								<div class="job-actions">
-									{#if job.status === 'success'}
+									{#if job.status === 'success' && hasInstallRecipe(job) && hasFolderTarget(job)}
 										<button
 											type="button"
 											class="folder-button"
@@ -283,7 +358,7 @@
 										>
 											Reinstall
 										</button>
-									{:else if job.status === 'error'}
+									{:else if job.status === 'error' && hasInstallRecipe(job)}
 										<button
 											type="button"
 											class="retry-button"

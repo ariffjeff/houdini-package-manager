@@ -1,7 +1,9 @@
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
+import type { ActivityEvent } from '$lib/activity/types';
 import InstallsPage from './InstallsPage.svelte';
+import type { InstallJobRecipe } from './types';
 
 const jobsMock = vi.hoisted(() => ({
 	jobs: [] as Array<{
@@ -27,9 +29,14 @@ const jobsMock = vi.hoisted(() => ({
 		message: string;
 		startedAt: string;
 		finishedAt?: string;
+		recipe?: InstallJobRecipe;
 	}>,
 	cancelInstallJob: vi.fn(),
 	retryInstallJob: vi.fn()
+}));
+
+const activityEventsMock = vi.hoisted(() => ({
+	events: [] as ActivityEvent[]
 }));
 
 const actionMock = vi.hoisted(() => ({
@@ -46,13 +53,45 @@ vi.mock('./install-jobs.svelte', () => ({
 	retryInstallJob: jobsMock.retryInstallJob
 }));
 
+vi.mock('$lib/activity/activity-history.svelte', () => ({
+	activityHistoryState: {
+		get events() {
+			return activityEventsMock.events;
+		}
+	}
+}));
+
 vi.mock('$lib/houdini/client', () => ({
 	runHoudiniPluginAction: actionMock.runHoudiniPluginAction
 }));
 
+function makeRecipe(
+	pluginId: string,
+	pluginName: string,
+	version: string,
+	installId: string,
+	destinationPath: string
+): InstallJobRecipe {
+	return {
+		plugin: { id: pluginId, name: pluginName, packageFile: 'houdini.env' },
+		selection: {
+			packageFile: 'houdini.env',
+			version,
+			installIds: [installId],
+			destinationPath,
+			includeHpmMetadata: false,
+			generatedConfigText: ''
+		},
+		options: { openInstalledFolder: false, openInstalledConfig: false },
+		installs: [{ id: installId, label: installId }],
+		identity: { pluginId, packageFile: 'houdini.env' }
+	};
+}
+
 afterEach(() => {
 	cleanup();
 	jobsMock.jobs = [];
+	activityEventsMock.events = [];
 	vi.clearAllMocks();
 });
 
@@ -66,6 +105,13 @@ describe('InstallsPage.svelte', () => {
 				version: 'v1.0.0',
 				installIds: ['install:21.0'],
 				destinationPath: 'C:/HPM/plugins/WorkingPlugin',
+				recipe: makeRecipe(
+					'package:working-plugin',
+					'Working Plugin',
+					'v1.0.0',
+					'install:21.0',
+					'C:/HPM/plugins/WorkingPlugin'
+				),
 				installLabels: [],
 				status: 'working',
 				stage: 'installing',
@@ -79,6 +125,13 @@ describe('InstallsPage.svelte', () => {
 				version: 'v1.0.0',
 				installIds: ['install:20.5'],
 				destinationPath: 'C:/HPM/plugins/SuccessfulPlugin',
+				recipe: makeRecipe(
+					'package:successful-plugin',
+					'Successful Plugin',
+					'v1.0.0',
+					'install:20.5',
+					'C:/HPM/plugins/SuccessfulPlugin'
+				),
 				installLabels: [],
 				status: 'success',
 				stage: 'complete',
@@ -151,6 +204,13 @@ describe('InstallsPage.svelte', () => {
 				version: 'v1.0.0',
 				installIds: ['install:21.0'],
 				destinationPath: 'C:/HPM/plugins/FolderError',
+				recipe: makeRecipe(
+					'package:folder-error',
+					'Folder Error',
+					'v1.0.0',
+					'install:21.0',
+					'C:/HPM/plugins/FolderError'
+				),
 				installLabels: [],
 				status: 'working',
 				stage: 'installing',
@@ -317,6 +377,240 @@ describe('InstallsPage.svelte', () => {
 			.element(errorItem.getByRole('alert'))
 			.toHaveTextContent('The installer returned an error.');
 		await expect.element(history.getByRole('progressbar')).not.toBeInTheDocument();
+	});
+
+	it('shows retry and folder actions for persistent entries with recipes and deduplicates jobs', async () => {
+		const successRecipe = makeRecipe(
+			'persisted-success-plugin',
+			'Persisted Success Plugin',
+			'v2.0.0',
+			'install:21.0',
+			'C:/HPM/plugins/PersistedSuccess'
+		);
+		const errorRecipe = makeRecipe(
+			'persisted-error-plugin',
+			'Persisted Error Plugin',
+			'v1.5.0',
+			'install:20.5',
+			'C:/HPM/plugins/PersistedError'
+		);
+		const cancelledRecipe = makeRecipe(
+			'persisted-cancelled-plugin',
+			'Persisted Cancelled Plugin',
+			'v1.0.0',
+			'install:19.5',
+			'C:/HPM/plugins/PersistedCancelled'
+		);
+		activityEventsMock.events = [
+			{
+				id: 'persisted-success-event',
+				timestamp: '2026-10-04T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Persisted Success Plugin',
+				detail: 'Persisted installation completed.',
+				install: {
+					jobId: 'persisted-success-job',
+					startedAt: '2026-10-04T10:00:00.000Z',
+					installLabels: ['Houdini 21.0'],
+					message: 'Persisted installation completed.',
+					recipe: successRecipe
+				}
+			},
+			{
+				id: 'persisted-error-event',
+				timestamp: '2026-10-03T11:00:00.000Z',
+				kind: 'install',
+				status: 'error',
+				title: 'Installation failed for Persisted Error Plugin',
+				detail: 'Persisted installation failed.',
+				install: {
+					jobId: 'persisted-error-job',
+					startedAt: '2026-10-03T10:00:00.000Z',
+					installLabels: ['Houdini 20.5'],
+					message: 'Persisted installation failed.',
+					recipe: errorRecipe
+				}
+			},
+			{
+				id: 'persisted-cancelled-event',
+				timestamp: '2026-10-02T11:00:00.000Z',
+				kind: 'install',
+				status: 'cancelled',
+				title: 'Installation cancelled for Persisted Cancelled Plugin',
+				detail: 'Persisted installation was cancelled.',
+				install: {
+					jobId: 'persisted-cancelled-job',
+					startedAt: '2026-10-02T10:00:00.000Z',
+					installLabels: ['Houdini 19.5'],
+					message: 'Persisted installation was cancelled.',
+					recipe: cancelledRecipe
+				}
+			}
+		];
+		jobsMock.jobs = [
+			{
+				id: 'persisted-success-job',
+				pluginId: 'persisted-success-plugin',
+				pluginName: 'Persisted Success Plugin',
+				version: 'v2.0.0',
+				installIds: ['install:21.0'],
+				destinationPath: 'C:/HPM/plugins/PersistedSuccess',
+				installLabels: ['Houdini 21.0'],
+				status: 'success',
+				stage: 'complete',
+				message: 'Persisted installation completed.',
+				startedAt: '2026-10-04T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const successItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Persisted Success Plugin' });
+		const errorItem = history.getByRole('listitem').filter({ hasText: 'Persisted Error Plugin' });
+		const cancelledItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Persisted Cancelled Plugin' });
+
+		await expect.element(history.getByRole('listitem').nth(3)).not.toBeInTheDocument();
+		await expect
+			.element(
+				successItem.getByRole('button', { name: 'Reveal Persisted Success Plugin plugin folder' })
+			)
+			.toBeVisible();
+		await expect.element(successItem.getByRole('button', { name: 'Reinstall' })).toBeVisible();
+		await expect.element(errorItem.getByRole('button', { name: 'Retry' })).toBeVisible();
+		await expect.element(cancelledItem.getByRole('button')).not.toBeInTheDocument();
+
+		await successItem.getByRole('button', { name: 'Reinstall' }).click();
+		await errorItem.getByRole('button', { name: 'Retry' }).click();
+		await successItem
+			.getByRole('button', { name: 'Reveal Persisted Success Plugin plugin folder' })
+			.click();
+
+		expect(jobsMock.retryInstallJob).toHaveBeenNthCalledWith(1, 'persisted-success-job');
+		expect(jobsMock.retryInstallJob).toHaveBeenNthCalledWith(2, 'persisted-error-job');
+		expect(actionMock.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'open-install-destination',
+			pluginId: 'persisted-success-plugin',
+			installId: 'install:21.0',
+			destinationPath: 'C:/HPM/plugins/PersistedSuccess',
+			mode: 'reveal'
+		});
+	});
+
+	it('renders legacy activity fields without inventing install details or actions', async () => {
+		activityEventsMock.events = [
+			{
+				id: 'legacy-title-event',
+				timestamp: '2026-10-02T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Legacy Title Plugin',
+				detail: 'Legacy title detail.'
+			},
+			{
+				id: 'legacy-name-event',
+				timestamp: '2026-10-01T11:00:00.000Z',
+				kind: 'install',
+				status: 'error',
+				name: 'Legacy Named Plugin',
+				message: 'Legacy named error detail.'
+			}
+		] as unknown as ActivityEvent[];
+		render(InstallsPage);
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const titleItem = history.getByRole('listitem').filter({ hasText: 'Legacy Title Plugin' });
+		const nameItem = history.getByRole('listitem').filter({ hasText: 'Legacy Named Plugin' });
+
+		await expect.element(titleItem).toHaveTextContent('success');
+		await expect.element(titleItem).toHaveTextContent('Legacy title detail.');
+		await expect.element(nameItem).toHaveTextContent('error');
+		await expect.element(nameItem).toHaveTextContent('Legacy named error detail.');
+		await expect.element(page.getByText(/^Version /)).not.toBeInTheDocument();
+		await expect.element(page.getByText(/^Started /)).not.toBeInTheDocument();
+		await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+	});
+
+	it('formats a valid finished timestamp in local time without changing the started timestamp', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'finished-time',
+				pluginId: 'finished-time-plugin',
+				pluginName: 'Finished Time Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-03-07T01:02:03.000Z',
+				finishedAt: '2026-03-07T04:05:06'
+			},
+			{
+				id: 'afternoon-finished-time',
+				pluginId: 'afternoon-finished-time-plugin',
+				pluginName: 'Afternoon Finished Time Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-03-08T01:02:03.000Z',
+				finishedAt: '2026-03-08T15:05:09'
+			}
+		];
+		render(InstallsPage);
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const morningHistoryItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Finished Time Plugin' });
+		const afternoonHistoryItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Afternoon Finished Time Plugin' });
+		await expect
+			.element(morningHistoryItem.getByText('Started 2026-03-07T01:02:03.000Z', { exact: true }))
+			.toBeVisible();
+		await expect
+			.element(morningHistoryItem.getByText('Finished 04:05:06, 07 MAR 2026', { exact: true }))
+			.toBeVisible();
+		await expect
+			.element(afternoonHistoryItem.getByText('Finished 15:05:09, 08 MAR 2026', { exact: true }))
+			.toBeVisible();
+	});
+
+	it('omits missing and invalid finished timestamps from terminal history', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'missing-finished-time',
+				pluginId: 'missing-finished-time-plugin',
+				pluginName: 'Missing Finished Time Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-03-07T01:02:03.000Z'
+			},
+			{
+				id: 'invalid-finished-time',
+				pluginId: 'invalid-finished-time-plugin',
+				pluginName: 'Invalid Finished Time Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'error',
+				stage: 'error',
+				message: 'Installation failed.',
+				startedAt: '2026-03-08T01:02:03.000Z',
+				finishedAt: 'not-a-date'
+			}
+		];
+		render(InstallsPage);
+
+		await expect.element(page.getByText(/^Finished /)).not.toBeInTheDocument();
 	});
 
 	it('shows an accessible spinner only on working install cards', async () => {
@@ -659,6 +953,13 @@ describe('InstallsPage.svelte', () => {
 				version: 'v1.0.0',
 				installIds: ['install:20.5'],
 				destinationPath: 'C:/HPM/plugins/SuccessfulPlugin',
+				recipe: makeRecipe(
+					'successful-plugin',
+					'Successful Plugin',
+					'v1.0.0',
+					'install:20.5',
+					'C:/HPM/plugins/SuccessfulPlugin'
+				),
 				installLabels: [],
 				status: 'success',
 				stage: 'complete',
@@ -670,6 +971,13 @@ describe('InstallsPage.svelte', () => {
 				pluginId: 'failed-plugin',
 				pluginName: 'Failed Plugin',
 				version: 'v1.0.0',
+				recipe: makeRecipe(
+					'failed-plugin',
+					'Failed Plugin',
+					'v1.0.0',
+					'install:20.5',
+					'C:/HPM/plugins/FailedPlugin'
+				),
 				installLabels: [],
 				status: 'error',
 				stage: 'error',

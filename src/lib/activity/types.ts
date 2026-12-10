@@ -1,7 +1,17 @@
+import type { InstallJobRecipe } from '$lib/plugin-install/types';
+
 export type ActivityEventKind =
 	'scan' | 'sync' | 'plugin' | 'hconfig' | 'install' | 'migration' | 'config';
 
 export type ActivityEventStatus = 'success' | 'error' | 'cancelled';
+
+export type InstallActivityMetadata = {
+	jobId: string;
+	startedAt: string;
+	installLabels: string[];
+	message: string;
+	recipe: InstallJobRecipe;
+};
 
 export type ActivityEvent = {
 	id: string;
@@ -10,4 +20,5 @@ export type ActivityEvent = {
 	status: ActivityEventStatus;
 	title: string;
 	detail: string;
+	install?: InstallActivityMetadata;
 };

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/types';
+import type { ActivityEvent } from '$lib/activity/types';
 import { installJobsState, retryInstallJob, startInstallJob } from './install-jobs.svelte';
 import type { InstallDialogOptions, InstallDialogPlugin, InstallDialogSelection } from './types';
 import { runPluginInstall } from './install-workflow';
@@ -11,7 +12,19 @@ vi.mock('./install-workflow', () => ({
 const cacheMock = vi.hoisted(() => ({ setLibraryDiscoveryCache: vi.fn() }));
 vi.mock('$lib/library-state.svelte', () => cacheMock);
 
-vi.mock('$lib/activity/activity-history.svelte', () => ({ recordActivityEvent: vi.fn() }));
+const activityMock = vi.hoisted(() => ({
+	events: [] as ActivityEvent[],
+	recordActivityEvent: vi.fn()
+}));
+vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$lib/activity/activity-history.svelte', () => ({
+	activityHistoryState: {
+		get events() {
+			return activityMock.events;
+		}
+	},
+	recordActivityEvent: activityMock.recordActivityEvent
+}));
 vi.mock('$lib/settings/activity-settings.svelte', () => ({
 	getActivityHistoryRetention: vi.fn(),
 	initializeActivitySettings: vi.fn()
@@ -71,6 +84,7 @@ function createRecipe() {
 describe('install job retry recipes', () => {
 	beforeEach(() => {
 		installJobsState.jobs = [];
+		activityMock.events = [];
 		vi.clearAllMocks();
 	});
 
@@ -155,6 +169,101 @@ describe('install job retry recipes', () => {
 		job.status = status;
 
 		expect(retryInstallJob(job.id)).toBeUndefined();
+		expect(mockedRunPluginInstall).toHaveBeenCalledOnce();
+	});
+
+	it('records a serializable recipe with terminal install events', () => {
+		const recipe = createRecipe();
+		const job = startInstallJob({
+			...recipe,
+			installs,
+			identity: {
+				pluginId: 'github:example/demo',
+				repositoryUrl: 'https://github.com/example/demo',
+				packageFile: 'config/Demo.json'
+			}
+		});
+		const callbacks = mockedRunPluginInstall.mock.calls[0][4]!;
+		callbacks.setMessage('Installed the plugin successfully.');
+		callbacks.recordActivity?.({
+			kind: 'install',
+			status: 'success',
+			title: 'Installed Demo Plugin',
+			detail: 'v1.4.2 · Houdini 20.5, Houdini 21.0'
+		});
+
+		expect(activityMock.recordActivityEvent).toHaveBeenCalledOnce();
+		const [event] = activityMock.recordActivityEvent.mock.calls[0]!;
+		expect(event.install).toMatchObject({
+			jobId: job.id,
+			startedAt: job.startedAt,
+			installLabels: ['Houdini 20.5', 'Houdini 21.0'],
+			message: 'Installed the plugin successfully.',
+			recipe: {
+				plugin: {
+					id: 'github:example/demo',
+					name: 'Demo Plugin',
+					repositoryUrl: 'https://github.com/example/demo'
+				},
+				identity: {
+					pluginId: 'github:example/demo',
+					repositoryUrl: 'https://github.com/example/demo',
+					packageFile: 'config/Demo.json'
+				},
+				selection: {
+					packageFile: 'config/Demo.json',
+					version: 'v1.4.2',
+					destinationPath: 'C:/HPM/plugins/demo',
+					installIds: ['houdini:20.5', 'houdini:21.0'],
+					generatedConfigText: '{\n  "hpath": "C:/HPM/plugins/demo"\n}\n',
+					correctedConfigText: '{\n  "hpath": "$DEMO",\n  "enable": false\n}\n'
+				},
+				options: { openInstalledFolder: true, openInstalledConfig: false }
+			}
+		});
+		expect(JSON.stringify(event)).not.toContain('applyDiscovery');
+		expect(JSON.stringify(event)).not.toContain('postInstallActions');
+	});
+
+	it('retries a persisted event recipe after the in-memory jobs are gone', () => {
+		const original = startInstallJob({
+			...createRecipe(),
+			installs,
+			identity: { pluginId: 'github:example/demo' }
+		});
+		const persistedRecipe = JSON.parse(JSON.stringify(original.recipe));
+		mockedRunPluginInstall.mockClear();
+		installJobsState.jobs = [];
+		activityMock.events = [
+			{
+				id: 'persisted-event',
+				timestamp: '2026-10-04T11:00:00.000Z',
+				kind: 'install',
+				status: 'error',
+				title: 'Installation failed for Demo Plugin',
+				detail: 'The install failed.',
+				install: {
+					jobId: original.id,
+					startedAt: original.startedAt,
+					installLabels: ['Houdini 20.5', 'Houdini 21.0'],
+					message: 'The install failed.',
+					recipe: persistedRecipe
+				}
+			}
+		];
+
+		const retried = retryInstallJob(original.id);
+
+		expect(retried).toBeDefined();
+		expect(retried?.id).not.toBe(original.id);
+		expect(retried).toMatchObject({
+			pluginId: 'github:example/demo',
+			pluginName: 'Demo Plugin',
+			version: 'v1.4.2',
+			installIds: ['houdini:20.5', 'houdini:21.0'],
+			destinationPath: 'C:/HPM/plugins/demo',
+			status: 'working'
+		});
 		expect(mockedRunPluginInstall).toHaveBeenCalledOnce();
 	});
 });
