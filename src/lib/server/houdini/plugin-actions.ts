@@ -14,6 +14,7 @@ export async function runPluginAction(
 ): Promise<HoudiniPluginActionResponse> {
 	if (request.action === 'open-path') return openInstallPath(request);
 	if (request.action === 'open-hpm-plugin-folder') return openHpmPluginFolder(request);
+	if (request.action === 'open-install-destination') return openInstallDestination(request);
 	if (!request || typeof request.pluginId !== 'string' || !request.pluginId.trim()) {
 		throw new Error('A plugin id is required.');
 	}
@@ -225,9 +226,7 @@ async function openHpmPluginFolder(
 			repositoryParts.length === 2 &&
 			repositoryParts.every((part) => /^[a-z0-9_.-]+$/i.test(part) && part !== '.' && part !== '..')
 		) {
-			pluginSlug = repositoryParts[1]
-				.toLowerCase()
-				.replace(/[^a-z0-9._-]+/g, '-');
+			pluginSlug = repositoryParts[1].toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
 		}
 	}
 	if (
@@ -253,6 +252,41 @@ async function openHpmPluginFolder(
 	await openPath(target);
 	return {
 		message: target === pluginDirectory ? 'Opened HPM plugin folder.' : 'Opened HPM plugins folder.'
+	};
+}
+
+async function openInstallDestination(
+	request: Extract<HoudiniPluginAction, { action: 'open-install-destination' }>
+): Promise<HoudiniPluginActionResponse> {
+	if (typeof request.pluginId !== 'string' || !request.pluginId.trim()) {
+		throw new Error('A plugin id is required.');
+	}
+	if (typeof request.installId !== 'string' || !request.installId.trim()) {
+		throw new Error('An install id is required.');
+	}
+	if (
+		typeof request.destinationPath !== 'string' ||
+		!request.destinationPath.trim() ||
+		/[\0\r\n]/.test(request.destinationPath) ||
+		!path.isAbsolute(request.destinationPath)
+	) {
+		throw new Error('An absolute plugin destination path is required.');
+	}
+	if (request.mode !== 'open' && request.mode !== 'reveal') {
+		throw new Error('A valid plugin destination action mode is required.');
+	}
+
+	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const install = current.installs.find((candidate) => candidate.id === request.installId);
+	if (!install) throw new Error('The Houdini install was not found.');
+
+	const destinationPath = path.normalize(request.destinationPath);
+	await openPath(destinationPath, request.mode);
+	return {
+		message:
+			request.mode === 'reveal'
+				? 'Revealed plugin installation folder.'
+				: 'Opened plugin installation folder.'
 	};
 }
 
@@ -285,7 +319,7 @@ async function setPackageEnabled(packagePath: string, enabled: boolean): Promise
 	packageValue.enable = enabled;
 	await writePackageValue(packagePath, packageValue);
 }
-async function openPath(target: string): Promise<void> {
+async function openPath(target: string, mode: 'open' | 'reveal' = 'open'): Promise<void> {
 	let targetStats;
 	try {
 		targetStats = await stat(target);
@@ -298,12 +332,19 @@ async function openPath(target: string): Promise<void> {
 	const command =
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
 	const normalizedTarget = path.normalize(target);
+	const reveal = mode === 'reveal';
 	const args =
 		process.platform === 'win32'
-			? targetStats.isDirectory()
-				? ['/d', '/c', 'start', '', '/b', 'explorer.exe', normalizedTarget]
-				: ['/d', '/c', 'start', '', '/b', normalizedTarget]
-			: [normalizedTarget];
+			? reveal
+				? ['/d', '/c', 'start', '', '/b', 'explorer.exe', `/select,${normalizedTarget}`]
+				: targetStats.isDirectory()
+					? ['/d', '/c', 'start', '', '/b', 'explorer.exe', normalizedTarget]
+					: ['/d', '/c', 'start', '', '/b', normalizedTarget]
+			: process.platform === 'darwin'
+				? reveal
+					? ['-R', normalizedTarget]
+					: [normalizedTarget]
+				: [reveal ? path.dirname(normalizedTarget) : normalizedTarget];
 	const child = spawn(command, args, { stdio: 'ignore', windowsHide: true });
 	child.unref?.();
 }

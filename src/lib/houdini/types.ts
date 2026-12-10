@@ -196,6 +196,13 @@ export type HoudiniPluginAction =
 	| { action: 'run-hconfig'; installId: string; expandShortPaths?: boolean }
 	| { action: 'open-path'; installId: string; path: string }
 	| { action: 'open-hpm-plugin-folder'; pluginId: string; installId: string }
+	| {
+			action: 'open-install-destination';
+			pluginId: string;
+			installId: string;
+			destinationPath: string;
+			mode: 'open' | 'reveal';
+	  }
 	| { action: 'open-config'; pluginId: string; installId: string }
 	| { action: 'get-config'; pluginId: string; installId: string }
 	| ({

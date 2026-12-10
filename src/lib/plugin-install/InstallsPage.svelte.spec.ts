@@ -9,6 +9,8 @@ const jobsMock = vi.hoisted(() => ({
 		pluginId: string;
 		pluginName: string;
 		version: string;
+		installIds?: string[];
+		destinationPath?: string;
 		installLabels: string[];
 		status: 'working' | 'success' | 'error' | 'cancelled';
 		stage:
@@ -29,6 +31,10 @@ const jobsMock = vi.hoisted(() => ({
 	cancelInstallJob: vi.fn()
 }));
 
+const actionMock = vi.hoisted(() => ({
+	runHoudiniPluginAction: vi.fn()
+}));
+
 vi.mock('./install-jobs.svelte', () => ({
 	installJobsState: {
 		get jobs() {
@@ -38,6 +44,10 @@ vi.mock('./install-jobs.svelte', () => ({
 	cancelInstallJob: jobsMock.cancelInstallJob
 }));
 
+vi.mock('$lib/houdini/client', () => ({
+	runHoudiniPluginAction: actionMock.runHoudiniPluginAction
+}));
+
 afterEach(() => {
 	cleanup();
 	jobsMock.jobs = [];
@@ -45,6 +55,116 @@ afterEach(() => {
 });
 
 describe('InstallsPage.svelte', () => {
+	it('opens the destination while working and reveals it after success', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'working-folder',
+				pluginId: 'package:working-plugin',
+				pluginName: 'Working Plugin',
+				version: 'v1.0.0',
+				installIds: ['install:21.0'],
+				destinationPath: 'C:/HPM/plugins/WorkingPlugin',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			},
+			{
+				id: 'successful-folder',
+				pluginId: 'package:successful-plugin',
+				pluginName: 'Successful Plugin',
+				version: 'v1.0.0',
+				installIds: ['install:20.5'],
+				destinationPath: 'C:/HPM/plugins/SuccessfulPlugin',
+				installLabels: [],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installed successfully.',
+				startedAt: '2026-10-02T10:00:00.000Z'
+			},
+			{
+				id: 'failed-folder',
+				pluginId: 'package:failed-plugin',
+				pluginName: 'Failed Plugin',
+				version: 'v1.0.0',
+				installIds: ['install:20.5'],
+				destinationPath: 'C:/HPM/plugins/FailedPlugin',
+				installLabels: [],
+				status: 'error',
+				stage: 'error',
+				message: 'Installation failed.',
+				startedAt: '2026-10-03T10:00:00.000Z'
+			},
+			{
+				id: 'cancelled-folder',
+				pluginId: 'package:cancelled-plugin',
+				pluginName: 'Cancelled Plugin',
+				version: 'v1.0.0',
+				installIds: ['install:20.5'],
+				destinationPath: 'C:/HPM/plugins/CancelledPlugin',
+				installLabels: [],
+				status: 'cancelled',
+				stage: 'cancelled',
+				message: 'Installation cancelled.',
+				startedAt: '2026-10-04T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await page
+			.getByRole('button', { name: 'Open installation destination for Working Plugin' })
+			.click();
+		await page.getByRole('button', { name: 'Reveal Successful Plugin plugin folder' }).click();
+
+		expect(actionMock.runHoudiniPluginAction).toHaveBeenNthCalledWith(1, {
+			action: 'open-install-destination',
+			pluginId: 'package:working-plugin',
+			installId: 'install:21.0',
+			destinationPath: 'C:/HPM/plugins/WorkingPlugin',
+			mode: 'open'
+		});
+		expect(actionMock.runHoudiniPluginAction).toHaveBeenNthCalledWith(2, {
+			action: 'open-install-destination',
+			pluginId: 'package:successful-plugin',
+			installId: 'install:20.5',
+			destinationPath: 'C:/HPM/plugins/SuccessfulPlugin',
+			mode: 'reveal'
+		});
+		await expect
+			.element(page.getByRole('button', { name: /Failed Plugin plugin folder/ }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: /Cancelled Plugin plugin folder/ }))
+			.not.toBeInTheDocument();
+	});
+
+	it('surfaces errors from the install destination action', async () => {
+		actionMock.runHoudiniPluginAction.mockRejectedValue(new Error('Could not open folder.'));
+		jobsMock.jobs = [
+			{
+				id: 'folder-error',
+				pluginId: 'package:folder-error',
+				pluginName: 'Folder Error',
+				version: 'v1.0.0',
+				installIds: ['install:21.0'],
+				destinationPath: 'C:/HPM/plugins/FolderError',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-01T10:00:00.000Z'
+			}
+		];
+		render(InstallsPage);
+
+		await page
+			.getByRole('button', { name: 'Open installation destination for Folder Error' })
+			.click();
+
+		await expect.element(page.getByRole('alert')).toHaveTextContent('Could not open folder.');
+	});
+
 	it('shows newest jobs first and both progress bars only while working', async () => {
 		jobsMock.jobs = [
 			{

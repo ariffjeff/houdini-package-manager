@@ -30,6 +30,8 @@ export type InstallJob = {
 	pluginId: string;
 	pluginName: string;
 	version: string;
+	installIds: string[];
+	destinationPath: string;
 	installLabels: string[];
 	status: InstallJobStatus;
 	stage: InstallJobStage;
@@ -71,6 +73,8 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		pluginId: options.plugin.id,
 		pluginName: options.plugin.name,
 		version: options.selection.version,
+		installIds: [...options.selection.installIds],
+		destinationPath: options.selection.destinationPath,
 		installLabels,
 		status: 'working',
 		stage: 'preparing',

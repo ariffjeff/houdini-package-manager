@@ -145,6 +145,7 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		expect(installJobsState.jobs[0]).toMatchObject({
 			pluginName: 'Demo Plugin',
 			version: 'v1.0.0',
+			destinationPath: 'C:/HPM/plugins/demo',
 			status: 'working',
 			stage: 'installing'
 		});

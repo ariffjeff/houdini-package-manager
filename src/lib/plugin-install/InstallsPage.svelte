@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { runHoudiniPluginAction } from '$lib/houdini/client';
 	import { cancelInstallJob, installJobsState, type InstallJob } from './install-jobs.svelte';
 
 	type InstallDisplayStage = InstallJob['stage'];
 
+	let folderActionErrors = $state<Record<string, string>>({});
 	let jobs = $derived(
 		[...installJobsState.jobs].sort(
 			(left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt)
@@ -63,6 +65,25 @@
 		if (job.status === 'error') return 'The installer reported an error.';
 		if (job.status === 'cancelled') return 'The installation was cancelled.';
 		return 'Waiting for the installer to finish.';
+	}
+
+	async function openJobFolder(job: InstallJob): Promise<void> {
+		const installId = job.installIds[0];
+		if (!installId) return;
+
+		delete folderActionErrors[job.id];
+		try {
+			await runHoudiniPluginAction({
+				action: 'open-install-destination',
+				pluginId: job.pluginId,
+				installId,
+				destinationPath: job.destinationPath,
+				mode: job.status === 'working' ? 'open' : 'reveal'
+			});
+		} catch (error) {
+			folderActionErrors[job.id] =
+				error instanceof Error ? error.message : 'Could not open the plugin folder.';
+		}
 	}
 </script>
 
@@ -143,12 +164,47 @@
 
 					<div class="job-footer">
 						<time datetime={job.startedAt}>Started {job.startedAt}</time>
-						{#if job.status === 'working'}
-							<button type="button" class="cancel-button" onclick={() => cancelInstallJob(job.id)}>
-								Cancel {job.pluginName} installation
-							</button>
-						{/if}
+						<div class="job-actions">
+							{#if job.status === 'working' || job.status === 'success'}
+								<button
+									type="button"
+									class="folder-button"
+									aria-label={job.status === 'working'
+										? `Open installation destination for ${job.pluginName}`
+										: `Reveal ${job.pluginName} plugin folder`}
+									title={job.status === 'working'
+										? 'Open installation destination'
+										: 'Reveal plugin folder'}
+									onclick={() => openJobFolder(job)}
+								>
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+										<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
+									</svg>
+								</button>
+							{/if}
+							{#if job.status === 'working'}
+								<button
+									type="button"
+									class="cancel-button"
+									onclick={() => cancelInstallJob(job.id)}
+								>
+									Cancel {job.pluginName} installation
+								</button>
+							{/if}
+						</div>
 					</div>
+					{#if folderActionErrors[job.id]}
+						<p class="job-action-error" role="alert">{folderActionErrors[job.id]}</p>
+					{/if}
 				</li>
 			{/each}
 		</ol>
@@ -348,8 +404,14 @@
 		font-size: 10px;
 	}
 
+	.job-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.folder-button,
 	.cancel-button {
-		padding: 6px 9px;
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		background: transparent;
@@ -359,6 +421,32 @@
 		font-size: 11px;
 	}
 
+	.folder-button {
+		display: inline-grid;
+		width: 30px;
+		height: 28px;
+		padding: 5px;
+		place-items: center;
+	}
+
+	.folder-button svg {
+		width: 17px;
+		height: 17px;
+	}
+
+	.cancel-button {
+		padding: 6px 9px;
+	}
+
+	.job-action-error {
+		margin: 8px 0 0;
+		color: #ffb09f;
+		font-size: 12px;
+		line-height: 1.5;
+	}
+
+	.folder-button:hover,
+	.folder-button:focus-visible,
 	.cancel-button:hover,
 	.cancel-button:focus-visible {
 		border-color: rgba(228, 110, 88, 0.6);

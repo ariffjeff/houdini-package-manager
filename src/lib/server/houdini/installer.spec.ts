@@ -207,6 +207,75 @@ it('opens the HPM plugins directory when the selected plugin folder is not creat
 	);
 });
 
+it.each([
+	{ mode: 'open' as const, expectedMessage: 'Opened plugin installation folder.' },
+	{ mode: 'reveal' as const, expectedMessage: 'Revealed plugin installation folder.' }
+])('opens the selected install destination in $mode mode', async ({ mode, expectedMessage }) => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-install-destination-'));
+	temporaryDirectories.push(root);
+	const installId = 'install:21.0';
+	const destinationPath = path.join(root, 'plugins', 'custom-plugin');
+	await mkdir(destinationPath, { recursive: true });
+
+	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+		installs: [{ id: installId }]
+	} as unknown as HoudiniDiscoveryResponse);
+	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+	child.unref = vi.fn();
+	childProcessMocks.spawn.mockImplementation(() => child);
+
+	const result = await runHoudiniPluginAction({
+		action: 'open-install-destination',
+		pluginId: 'package:custom-plugin',
+		installId,
+		destinationPath,
+		mode
+	});
+
+	expect(result.message).toBe(expectedMessage);
+	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({ stage: 'installs' });
+	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
+		process.platform === 'win32'
+			? mode === 'reveal'
+				? [
+						'/d',
+						'/c',
+						'start',
+						'',
+						'/b',
+						'explorer.exe',
+						`/select,${path.normalize(destinationPath)}`
+					]
+				: ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(destinationPath)]
+			: process.platform === 'darwin'
+				? mode === 'reveal'
+					? ['-R', path.normalize(destinationPath)]
+					: [path.normalize(destinationPath)]
+				: [
+						mode === 'reveal'
+							? path.normalize(path.dirname(destinationPath))
+							: path.normalize(destinationPath)
+					],
+		{ stdio: 'ignore', windowsHide: true }
+	);
+});
+
+it('rejects invalid install destinations before opening a folder', async () => {
+	await expect(
+		runHoudiniPluginAction({
+			action: 'open-install-destination',
+			pluginId: 'package:custom-plugin',
+			installId: 'install:21.0',
+			destinationPath: 'relative/path',
+			mode: 'open'
+		})
+	).rejects.toThrow('An absolute plugin destination path is required.');
+
+	expect(discoveryMocks.scanHoudiniWorkspace).not.toHaveBeenCalled();
+	expect(childProcessMocks.spawn).not.toHaveBeenCalled();
+});
+
 it('rejects HPM folder ids that could escape the derived plugin folder', async () => {
 	await expect(
 		runHoudiniPluginAction({
