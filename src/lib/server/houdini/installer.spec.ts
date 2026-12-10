@@ -261,6 +261,47 @@ it.each([
 	);
 });
 
+it.each(['open', 'reveal'] as const)(
+	'opens the destination parent in open mode when the plugin folder is missing (%s request)',
+	async (mode) => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-missing-install-destination-'));
+		temporaryDirectories.push(root);
+		const installId = 'install:21.0';
+		const destinationPath = path.join(root, 'plugins', 'custom-plugin');
+		const parentPath = path.dirname(destinationPath);
+
+		discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+			installs: [{ id: installId }]
+		} as unknown as HoudiniDiscoveryResponse);
+		const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+		child.unref = vi.fn();
+		childProcessMocks.spawn.mockImplementation(() => child);
+
+		const result = await runHoudiniPluginAction({
+			action: 'open-install-destination',
+			pluginId: 'package:custom-plugin',
+			installId,
+			destinationPath,
+			mode
+		});
+
+		expect(result.message).toBe('Opened the parent folder for plugin installation.');
+		expect((await stat(parentPath)).isDirectory()).toBe(true);
+		await expect(stat(destinationPath)).rejects.toMatchObject({ code: 'ENOENT' });
+		expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+			process.platform === 'win32'
+				? 'cmd.exe'
+				: process.platform === 'darwin'
+					? 'open'
+					: 'xdg-open',
+			process.platform === 'win32'
+				? ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(parentPath)]
+				: [path.normalize(parentPath)],
+			{ stdio: 'ignore', windowsHide: true }
+		);
+	}
+);
+
 it('rejects invalid install destinations before opening a folder', async () => {
 	await expect(
 		runHoudiniPluginAction({

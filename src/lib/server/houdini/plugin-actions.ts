@@ -281,12 +281,16 @@ async function openInstallDestination(
 	if (!install) throw new Error('The Houdini install was not found.');
 
 	const destinationPath = path.normalize(request.destinationPath);
-	await openPath(destinationPath, request.mode);
+	const destinationExists = await isDirectory(destinationPath);
+	const folderToOpen = destinationExists ? destinationPath : path.dirname(destinationPath);
+	if (!destinationExists) await mkdir(folderToOpen, { recursive: true });
+	await openPath(folderToOpen, destinationExists ? request.mode : 'open');
 	return {
-		message:
-			request.mode === 'reveal'
+		message: destinationExists
+			? request.mode === 'reveal'
 				? 'Revealed plugin installation folder.'
 				: 'Opened plugin installation folder.'
+			: 'Opened the parent folder for plugin installation.'
 	};
 }
 
