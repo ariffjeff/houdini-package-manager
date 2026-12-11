@@ -97,6 +97,8 @@ describe('runPluginInstall', () => {
 			expect.any(AbortSignal),
 			expect.any(Function)
 		);
+		const request = mockedInstall.mock.calls[0]![0];
+		expect(request).not.toHaveProperty('pluginId');
 		expect(callbacks.postInstallActions).toHaveBeenCalledWith(
 			expect.objectContaining({ repositoryUrl: 'https://github.com/example/demo' }),
 			options,

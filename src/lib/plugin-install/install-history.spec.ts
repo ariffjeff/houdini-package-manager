@@ -24,7 +24,6 @@ const recipe: InstallJobRecipe = {
 	options: { openInstalledFolder: true, openInstalledConfig: false },
 	installs: [{ id: 'houdini:21.0', label: 'Houdini 21.0' }],
 	identity: {
-		pluginId: 'github:example/demo',
 		repositoryUrl: 'https://github.com/example/demo',
 		packageFile: 'config/Demo.json'
 	}
@@ -83,6 +82,7 @@ describe('install history derivation', () => {
 		expect(history.terminal).toHaveLength(2);
 		expect(history.terminal[0]).toMatchObject({
 			id: 'install-job-1',
+			pluginId: 'github:example/demo',
 			pluginName: 'Demo Plugin',
 			version: 'v1.4.2',
 			installIds: ['houdini:21.0'],
@@ -177,5 +177,34 @@ describe('install history derivation', () => {
 		expect(hasInstallRecipe(persisted)).toBe(true);
 		expect(hasInstallRecipe(legacy)).toBe(false);
 		expect(hasInstallRecipe(incomplete)).toBe(false);
+	});
+
+	it('migrates persisted recipes containing both identities, preferring repositoryUrl', () => {
+		const legacyRecipe = {
+			...recipe,
+			identity: {
+				pluginId: 'legacy-plugin-id',
+				repositoryUrl: 'https://github.com/example/demo',
+				packageFile: 'config/Demo.json'
+			}
+		} as unknown as InstallJobRecipe;
+		const persistedEvents = parseActivityEvents(
+			JSON.stringify([
+				{
+					...successEvent,
+					install: { ...successEvent.install, recipe: legacyRecipe }
+				}
+			]),
+			10
+		);
+		const [persisted] = persistedEvents;
+		const migratedIdentity = persisted.install?.recipe?.identity;
+
+		expect(migratedIdentity).toEqual({
+			repositoryUrl: 'https://github.com/example/demo',
+			packageFile: 'config/Demo.json'
+		});
+		expect(migratedIdentity).not.toHaveProperty('pluginId');
+		expect(hasInstallRecipe(deriveInstallHistory([], persistedEvents).terminal[0])).toBe(true);
 	});
 });

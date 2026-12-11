@@ -1,11 +1,6 @@
 import { browser } from '$app/environment';
 import { SvelteDate, SvelteMap } from 'svelte/reactivity';
-import type {
-	HoudiniDiscoveryResponse,
-	HoudiniInstall,
-	InstallProgress,
-	InstallPluginRequest
-} from '$lib/houdini/types';
+import type { HoudiniDiscoveryResponse, HoudiniInstall, InstallProgress } from '$lib/houdini/types';
 import type { ActivityEventStatus, InstallActivityMetadata } from '$lib/activity/types';
 import { activityHistoryState, recordActivityEvent } from '$lib/activity/activity-history.svelte';
 import {
@@ -14,11 +9,13 @@ import {
 } from '$lib/settings/activity-settings.svelte';
 import { setLibraryDiscoveryCache } from '$lib/library-state.svelte';
 import { runPluginInstall, type InstallWorkflowCallbacks } from './install-workflow';
+import { normalizeInstallJobRecipe } from './types';
 import type {
 	InstallDialogOptions,
 	InstallDialogPlugin,
 	InstallDialogSelection,
 	InstallDialogState,
+	InstallPluginIdentity,
 	InstallJobRecipe
 } from './types';
 
@@ -48,7 +45,7 @@ export type StartInstallJobOptions = {
 	selection: InstallDialogSelection;
 	options: InstallDialogOptions;
 	installs: Array<Pick<HoudiniInstall, 'id' | 'label'>>;
-	identity?: Pick<InstallPluginRequest, 'pluginId' | 'repositoryUrl' | 'packageFile'>;
+	identity?: InstallPluginIdentity;
 	applyDiscovery?: (response: HoudiniDiscoveryResponse) => void;
 	postInstallActions?: InstallWorkflowCallbacks['postInstallActions'];
 	onSuccess?: (message: string) => void;
@@ -188,8 +185,10 @@ export function retryInstallJob(id: string): InstallJob | undefined {
 		return undefined;
 	}
 
-	const recipe = jobRecipes.get(id) ?? previousJob?.recipe ?? historicalEvent?.install?.recipe;
-	if (!recipe) return undefined;
+	const storedRecipe =
+		jobRecipes.get(id) ?? previousJob?.recipe ?? historicalEvent?.install?.recipe;
+	if (!storedRecipe) return undefined;
+	const recipe = normalizeInstallJobRecipe(storedRecipe);
 
 	return startInstallJob({
 		plugin: recipe.plugin,
@@ -221,15 +220,7 @@ function snapshotRecipe(options: StartInstallJobOptions): InstallJobRecipe {
 			const install = options.installs.find((candidate) => candidate.id === installId);
 			return install ? [{ id: install.id, label: install.label }] : [];
 		}),
-		identity: {
-			pluginId: options.identity?.pluginId ?? plugin.id,
-			...((options.identity?.repositoryUrl ?? plugin.repositoryUrl)
-				? { repositoryUrl: options.identity?.repositoryUrl ?? plugin.repositoryUrl! }
-				: {}),
-			...((options.identity?.packageFile ?? selection.packageFile)
-				? { packageFile: options.identity?.packageFile ?? selection.packageFile }
-				: {})
-		}
+		identity: options.identity ? { ...options.identity } : { pluginId: plugin.id }
 	};
 }
 

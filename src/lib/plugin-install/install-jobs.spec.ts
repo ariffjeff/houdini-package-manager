@@ -97,7 +97,6 @@ describe('install job retry recipes', () => {
 				installs,
 				identity: {
 					pluginId: 'github:example/demo',
-					repositoryUrl: 'https://github.com/example/demo',
 					packageFile: 'config/Demo.json'
 				}
 			});
@@ -146,7 +145,6 @@ describe('install job retry recipes', () => {
 				expect.objectContaining({ applyDiscovery: expect.any(Function) }),
 				{
 					pluginId: 'github:example/demo',
-					repositoryUrl: 'https://github.com/example/demo',
 					packageFile: 'config/Demo.json'
 				}
 			);
@@ -172,6 +170,12 @@ describe('install job retry recipes', () => {
 		expect(mockedRunPluginInstall).toHaveBeenCalledOnce();
 	});
 
+	it('uses only pluginId when no explicit request identity is supplied', () => {
+		const job = startInstallJob({ ...createRecipe(), installs });
+
+		expect(job.recipe?.identity).toEqual({ pluginId: 'github:example/demo' });
+	});
+
 	it('records a serializable recipe with terminal install events', () => {
 		const recipe = createRecipe();
 		const job = startInstallJob({
@@ -179,7 +183,6 @@ describe('install job retry recipes', () => {
 			installs,
 			identity: {
 				pluginId: 'github:example/demo',
-				repositoryUrl: 'https://github.com/example/demo',
 				packageFile: 'config/Demo.json'
 			}
 		});
@@ -207,7 +210,6 @@ describe('install job retry recipes', () => {
 				},
 				identity: {
 					pluginId: 'github:example/demo',
-					repositoryUrl: 'https://github.com/example/demo',
 					packageFile: 'config/Demo.json'
 				},
 				selection: {
@@ -225,6 +227,32 @@ describe('install job retry recipes', () => {
 		expect(JSON.stringify(event)).not.toContain('postInstallActions');
 	});
 
+	it('preserves a repository-only identity in the recipe and reinstall call', () => {
+		const original = startInstallJob({
+			...createRecipe(),
+			installs,
+			identity: {
+				repositoryUrl: 'https://github.com/example/demo',
+				packageFile: 'config/Demo.json'
+			}
+		});
+
+		expect(original.recipe?.identity).toEqual({
+			repositoryUrl: 'https://github.com/example/demo',
+			packageFile: 'config/Demo.json'
+		});
+
+		original.status = 'error';
+		retryInstallJob(original.id);
+
+		const retryIdentity = mockedRunPluginInstall.mock.calls[1]?.[5];
+		expect(retryIdentity).toEqual({
+			repositoryUrl: 'https://github.com/example/demo',
+			packageFile: 'config/Demo.json'
+		});
+		expect(retryIdentity).not.toHaveProperty('pluginId');
+	});
+
 	it('retries a persisted event recipe after the in-memory jobs are gone', () => {
 		const original = startInstallJob({
 			...createRecipe(),
@@ -232,6 +260,11 @@ describe('install job retry recipes', () => {
 			identity: { pluginId: 'github:example/demo' }
 		});
 		const persistedRecipe = JSON.parse(JSON.stringify(original.recipe));
+		persistedRecipe.identity = {
+			pluginId: 'github:example/demo',
+			repositoryUrl: 'https://github.com/example/demo',
+			packageFile: 'config/Demo.json'
+		};
 		mockedRunPluginInstall.mockClear();
 		installJobsState.jobs = [];
 		activityMock.events = [
@@ -243,7 +276,7 @@ describe('install job retry recipes', () => {
 				title: 'Installation failed for Demo Plugin',
 				detail: 'The install failed.',
 				install: {
-					jobId: original.id,
+					jobId: 'legacy-persisted-job',
 					startedAt: original.startedAt,
 					installLabels: ['Houdini 20.5', 'Houdini 21.0'],
 					message: 'The install failed.',
@@ -252,7 +285,7 @@ describe('install job retry recipes', () => {
 			}
 		];
 
-		const retried = retryInstallJob(original.id);
+		const retried = retryInstallJob('legacy-persisted-job');
 
 		expect(retried).toBeDefined();
 		expect(retried?.id).not.toBe(original.id);
@@ -265,5 +298,10 @@ describe('install job retry recipes', () => {
 			status: 'working'
 		});
 		expect(mockedRunPluginInstall).toHaveBeenCalledOnce();
+		expect(mockedRunPluginInstall.mock.calls[0]?.[5]).toEqual({
+			repositoryUrl: 'https://github.com/example/demo',
+			packageFile: 'config/Demo.json'
+		});
+		expect(mockedRunPluginInstall.mock.calls[0]?.[5]).not.toHaveProperty('pluginId');
 	});
 });

@@ -2,6 +2,7 @@ import type {
 	HoudiniDiscoveryResponse,
 	HoudiniInstall,
 	InstallProgress,
+	InstallPluginIdentity,
 	InstallPluginRequest
 } from '$lib/houdini/types';
 import { installHoudiniPlugin, runHoudiniPluginAction } from '$lib/houdini/client';
@@ -38,13 +39,8 @@ export type InstallWorkflowCallbacks = {
 export type InstallWorkflowStage =
 	'preparing' | 'installing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
 
-type InstallRequestIdentity = Pick<
-	InstallPluginRequest,
-	'pluginId' | 'repositoryUrl' | 'packageFile'
->;
-
 export function createInstallPluginRequest(
-	identity: Pick<InstallPluginRequest, 'pluginId' | 'repositoryUrl' | 'packageFile'>,
+	identity: InstallPluginIdentity,
 	selection: InstallDialogSelection
 ): InstallPluginRequest {
 	return {
@@ -66,7 +62,7 @@ export async function runPluginInstall(
 	options: InstallDialogOptions,
 	installs: Array<Pick<HoudiniInstall, 'id' | 'label'>>,
 	callbacks: InstallWorkflowCallbacks,
-	identity: InstallRequestIdentity = { pluginId: plugin.id }
+	identity: InstallPluginIdentity = { pluginId: plugin.id }
 ): Promise<void> {
 	const request = createInstallPluginRequest(identity, selection);
 	const destinationLabels = request.installIds.map(

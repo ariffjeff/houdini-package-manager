@@ -30,7 +30,7 @@ function activityHistoryItem(event: ActivityEvent): InstallHistoryItem {
 	const recipe = metadata?.recipe;
 	return {
 		id: metadata?.jobId ?? `activity:${event.id}`,
-		pluginId: metadata?.pluginId ?? recipe?.identity.pluginId,
+		pluginId: metadata?.pluginId ?? recipe?.identity.pluginId ?? recipe?.plugin.id,
 		pluginName: activityName(event),
 		version: recipe?.selection.version,
 		installIds: metadata?.installId
@@ -83,7 +83,8 @@ export function deriveInstallHistory(
 		const recipe = job.recipe ?? metadata?.recipe;
 		terminal.push({
 			...job,
-			pluginId: job.pluginId || metadata?.pluginId || recipe?.identity.pluginId || '',
+			pluginId:
+				job.pluginId || metadata?.pluginId || recipe?.identity.pluginId || recipe?.plugin.id || '',
 			pluginName: job.pluginName || recipe?.plugin.name || (event ? activityName(event) : ''),
 			version: job.version || recipe?.selection.version || '',
 			installIds:
@@ -121,7 +122,7 @@ export function hasInstallRecipe(item: Pick<InstallHistoryItem, 'recipe'>): bool
 		recipe &&
 		recipe.plugin.id &&
 		recipe.plugin.name &&
-		recipe.identity.pluginId &&
+		Boolean(recipe.identity.pluginId) !== Boolean(recipe.identity.repositoryUrl) &&
 		recipe.selection.packageFile &&
 		recipe.selection.version &&
 		recipe.selection.destinationPath &&

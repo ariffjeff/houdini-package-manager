@@ -158,9 +158,11 @@ export type HoudiniDiscoveryResponse = {
 	diagnostics: HoudiniDiscoveryDiagnostic[];
 };
 
-export type InstallPluginRequest = {
-	pluginId?: string;
-	repositoryUrl?: string;
+export type InstallPluginIdentity =
+	| { pluginId: string; repositoryUrl?: never; packageFile?: string }
+	| { repositoryUrl: string; pluginId?: never; packageFile?: string };
+
+export type InstallPluginRequest = InstallPluginIdentity & {
 	packageFile?: string;
 	generatedConfigText?: string;
 	correctedConfigText?: string;
