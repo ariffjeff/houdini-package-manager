@@ -46,7 +46,7 @@ const actionMock = vi.hoisted(() => ({
 vi.mock('./install-jobs.svelte', () => ({
 	installJobsState: {
 		get jobs() {
-			return jobsMock.jobs;
+			return jobsMock.jobs.map((job) => ({ ...job, installIds: job.installIds ?? [] }));
 		}
 	},
 	cancelInstallJob: jobsMock.cancelInstallJob,
@@ -254,10 +254,12 @@ describe('InstallsPage.svelte', () => {
 		];
 		render(InstallsPage);
 
-		const activeJobs = page.getByRole('list', { name: 'Installation jobs in progress' });
+		const activeRegion = page.getByRole('region', { name: 'In progress' });
+		const activeJobs = activeRegion.getByRole('list', { name: 'Installation jobs in progress' });
 		const history = page.getByRole('list', { name: 'Installation history' });
+		await expect.element(activeRegion).toBeVisible();
 		await expect
-			.element(page.getByRole('heading', { level: 2 }).nth(0))
+			.element(activeJobs.getByRole('heading', { name: 'Running Plugin' }))
 			.toHaveTextContent('Running Plugin');
 		await expect
 			.element(history.getByRole('heading', { name: 'Completed Plugin' }))
@@ -700,7 +702,11 @@ describe('InstallsPage.svelte', () => {
 	it('explains when there are no installation jobs', async () => {
 		render(InstallsPage);
 
-		await expect.element(page.getByRole('status')).toHaveTextContent('No installation jobs yet.');
+		const activeRegion = page.getByRole('region', { name: 'In progress' });
+		const emptyState = activeRegion.getByRole('status');
+		await expect.element(activeRegion).toBeVisible();
+		await expect.element(emptyState).toHaveTextContent('No installation jobs yet.');
+		await expect.element(emptyState).toHaveStyle({ minHeight: '176px' });
 		await expect
 			.element(page.getByRole('link', { name: 'Configure an installation' }))
 			.toHaveAttribute('href', '/install');
@@ -736,7 +742,7 @@ describe('InstallsPage.svelte', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('shows terminal history when there are no working jobs', async () => {
+	it('shows an empty active area above terminal history when there are no working jobs', async () => {
 		jobsMock.jobs = [
 			{
 				id: 'successful',
@@ -752,9 +758,16 @@ describe('InstallsPage.svelte', () => {
 		];
 		render(InstallsPage);
 
+		const activeRegion = page.getByRole('region', { name: 'In progress' });
+		const activeEmptyState = activeRegion.getByRole('status');
+		await expect.element(activeRegion).toBeVisible();
 		await expect
 			.element(page.getByRole('list', { name: 'Installation jobs in progress' }))
 			.not.toBeInTheDocument();
+		await expect
+			.element(activeEmptyState)
+			.toHaveTextContent('No installations are currently in progress.');
+		await expect.element(activeEmptyState).toHaveStyle({ minHeight: '176px' });
 		await expect.element(page.getByRole('region', { name: 'Installation history' })).toBeVisible();
 		await expect
 			.element(
@@ -934,9 +947,9 @@ describe('InstallsPage.svelte', () => {
 		];
 		render(InstallsPage);
 
-		await expect.element(page.getByText('Installation completed', { exact: true })).toBeVisible();
-		await expect.element(page.getByText('Installation failed', { exact: true })).toBeVisible();
-		await expect.element(page.getByText('Installation cancelled', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('Installation completed')).toBeVisible();
+		await expect.element(page.getByText('Installation failed')).toBeVisible();
+		await expect.element(page.getByText('Installation cancelled.', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('The installer returned an error.')).toBeVisible();
 		await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
 		await expect

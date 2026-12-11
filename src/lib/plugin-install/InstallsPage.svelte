@@ -174,11 +174,10 @@
 		</p>
 	</header>
 
-	{#if workingJobs.length === 0 && terminalJobs.length === 0}
-		<p class="empty-state" role="status">
-			No installation jobs yet. <a href={resolve('/install')}>Configure an installation</a> to get started.
-		</p>
-	{:else}
+	<section class="active-section" aria-labelledby="active-heading">
+		<div class="active-header">
+			<h2 id="active-heading">In progress</h2>
+		</div>
 		{#if workingJobs.length > 0}
 			<ol class="job-list" aria-label="Installation jobs in progress">
 				{#each workingJobs as job (job.id)}
@@ -290,93 +289,102 @@
 					</li>
 				{/each}
 			</ol>
+		{:else}
+			<p class="empty-state active-empty-state" role="status">
+				{#if terminalJobs.length === 0}
+					No installation jobs yet.
+					<a href={resolve('/install')}>Configure an installation</a> to get started.
+				{:else}
+					No installations are currently in progress.
+				{/if}
+			</p>
 		{/if}
+	</section>
 
-		{#if terminalJobs.length > 0}
-			<section class="history-section" aria-labelledby="history-heading">
-				<div class="history-header">
-					<h2 id="history-heading">Installation history</h2>
-					<p>{terminalJobs.length} {terminalJobs.length === 1 ? 'job' : 'jobs'}</p>
-				</div>
-				<ol class="history-list" aria-label="Installation history">
-					{#each terminalJobs as job (job.id)}
-						{@const formattedFinishedAt = formatFinishedAt(job.finishedAt)}
-						<li class="history-item" data-status={job.status}>
-							<div class="history-content">
-								<div class="history-title">
-									<h3>{job.pluginName}</h3>
-									<span class={`job-status ${job.status}`}>{job.status}</span>
-								</div>
-								<p class="history-summary">
-									{#if job.version}Version {job.version} ·
-									{/if}{stageLabel(job)}
+	{#if terminalJobs.length > 0}
+		<section class="history-section" aria-labelledby="history-heading">
+			<div class="history-header">
+				<h2 id="history-heading">Installation history</h2>
+				<p>{terminalJobs.length} {terminalJobs.length === 1 ? 'job' : 'jobs'}</p>
+			</div>
+			<ol class="history-list" aria-label="Installation history">
+				{#each terminalJobs as job (job.id)}
+					{@const formattedFinishedAt = formatFinishedAt(job.finishedAt)}
+					<li class="history-item" data-status={job.status}>
+						<div class="history-content">
+							<div class="history-title">
+								<h3>{job.pluginName}</h3>
+								<span class={`job-status ${job.status}`}>{job.status}</span>
+							</div>
+							<p class="history-summary">
+								{#if job.version}Version {job.version} ·
+								{/if}{stageLabel(job)}
+							</p>
+							{#if job.installLabels.length}
+								<p class="history-targets">
+									Houdini installations: {job.installLabels.join(', ')}
 								</p>
-								{#if job.installLabels.length}
-									<p class="history-targets">
-										Houdini installations: {job.installLabels.join(', ')}
-									</p>
-								{/if}
-								{#if job.message}
-									<p class="history-message" role={job.status === 'error' ? 'alert' : 'status'}>
-										{job.message}
-									</p>
-								{/if}
-							</div>
-							<div class="history-footer">
-								{#if job.startedAt}
-									<time datetime={job.startedAt}>Started {job.startedAt}</time>
-								{/if}
-								{#if formattedFinishedAt && job.finishedAt}
-									<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
-								{/if}
-								<div class="job-actions">
-									{#if job.status === 'success' && hasInstallRecipe(job) && hasFolderTarget(job)}
-										<button
-											type="button"
-											class="folder-button"
-											aria-label={`Reveal ${job.pluginName} plugin folder`}
-											title="Reveal plugin folder"
-											onclick={() => openJobFolder(job)}
-										>
-											<svg
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.8"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												aria-hidden="true"
-											>
-												<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-												<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
-											</svg>
-										</button>
-										<button
-											type="button"
-											class="retry-button"
-											onclick={() => retryInstallJob(job.id)}
-										>
-											Reinstall
-										</button>
-									{:else if job.status === 'error' && hasInstallRecipe(job)}
-										<button
-											type="button"
-											class="retry-button"
-											onclick={() => retryInstallJob(job.id)}
-										>
-											Retry
-										</button>
-									{/if}
-								</div>
-							</div>
-							{#if folderActionErrors[job.id]}
-								<p class="job-action-error" role="alert">{folderActionErrors[job.id]}</p>
 							{/if}
-						</li>
-					{/each}
-				</ol>
-			</section>
-		{/if}
+							{#if job.message}
+								<p class="history-message" role={job.status === 'error' ? 'alert' : 'status'}>
+									{job.message}
+								</p>
+							{/if}
+						</div>
+						<div class="history-footer">
+							{#if job.startedAt}
+								<time datetime={job.startedAt}>Started {job.startedAt}</time>
+							{/if}
+							{#if formattedFinishedAt && job.finishedAt}
+								<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
+							{/if}
+							<div class="job-actions">
+								{#if job.status === 'success' && hasInstallRecipe(job) && hasFolderTarget(job)}
+									<button
+										type="button"
+										class="folder-button"
+										aria-label={`Reveal ${job.pluginName} plugin folder`}
+										title="Reveal plugin folder"
+										onclick={() => openJobFolder(job)}
+									>
+										<svg
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.8"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+										>
+											<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+											<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
+										</svg>
+									</button>
+									<button
+										type="button"
+										class="retry-button"
+										onclick={() => retryInstallJob(job.id)}
+									>
+										Reinstall
+									</button>
+								{:else if job.status === 'error' && hasInstallRecipe(job)}
+									<button
+										type="button"
+										class="retry-button"
+										onclick={() => retryInstallJob(job.id)}
+									>
+										Retry
+									</button>
+								{/if}
+							</div>
+						</div>
+						{#if folderActionErrors[job.id]}
+							<p class="job-action-error" role="alert">{folderActionErrors[job.id]}</p>
+						{/if}
+					</li>
+				{/each}
+			</ol>
+		</section>
 	{/if}
 </section>
 
@@ -438,6 +446,27 @@
 	.empty-state a {
 		color: var(--text);
 		font-weight: 600;
+	}
+
+	.active-header {
+		margin-bottom: 8px;
+	}
+
+	.active-header h2 {
+		margin-bottom: 0;
+		font-size: 15px;
+	}
+
+	.active-empty-state {
+		display: flex;
+		box-sizing: border-box;
+		min-height: 176px;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		margin: 0;
+		padding: 18px;
+		text-align: center;
 	}
 
 	.job-list {
