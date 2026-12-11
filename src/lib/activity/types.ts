@@ -10,7 +10,10 @@ export type InstallActivityMetadata = {
 	startedAt: string;
 	installLabels: string[];
 	message: string;
-	recipe: InstallJobRecipe;
+	recipe?: InstallJobRecipe;
+	pluginId?: string;
+	installId?: string;
+	destinationPath?: string;
 };
 
 export type ActivityEvent = {

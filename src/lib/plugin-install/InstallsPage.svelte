@@ -135,7 +135,9 @@
 		destinationPath: string;
 		installIds: [string, ...string[]];
 	} {
-		return Boolean(job.pluginId && job.destinationPath && job.installIds?.[0]);
+		return Boolean(
+			job.pluginId?.trim() && job.destinationPath?.trim() && job.installIds?.[0]?.trim()
+		);
 	}
 
 	async function openJobFolder(job: InstallJob | InstallHistoryItem): Promise<void> {
@@ -238,16 +240,12 @@
 						<div class="job-footer">
 							<time datetime={job.startedAt}>Started {job.startedAt}</time>
 							<div class="job-actions">
-								{#if hasInstallRecipe(job) && hasFolderTarget(job) && (job.status === 'working' || job.status === 'success')}
+								{#if job.status === 'working' && hasFolderTarget(job)}
 									<button
 										type="button"
 										class="folder-button"
-										aria-label={job.status === 'working'
-											? `Open installation destination for ${job.pluginName}`
-											: `Reveal ${job.pluginName} plugin folder`}
-										title={job.status === 'working'
-											? 'Open installation destination'
-											: 'Reveal plugin folder'}
+										aria-label={`Open installation destination for ${job.pluginName}`}
+										title="Open installation destination"
 										onclick={() => openJobFolder(job)}
 									>
 										<svg
@@ -339,7 +337,7 @@
 								<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
 							{/if}
 							<div class="job-actions">
-								{#if job.status === 'success' && hasInstallRecipe(job) && hasFolderTarget(job)}
+								{#if job.status === 'success' && hasFolderTarget(job)}
 									<button
 										type="button"
 										class="folder-button"
@@ -360,6 +358,8 @@
 											<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
 										</svg>
 									</button>
+								{/if}
+								{#if job.status === 'success' && hasInstallRecipe(job)}
 									<button
 										type="button"
 										class="retry-button"

@@ -15,7 +15,7 @@ export type InstallHistoryItem = Omit<
 };
 
 function activityName(event: ActivityEvent): string {
-	const metadataName = event.install?.recipe.plugin.name;
+	const metadataName = event.install?.recipe?.plugin.name;
 	if (metadataName) return metadataName;
 
 	const title = event.title;
@@ -30,11 +30,15 @@ function activityHistoryItem(event: ActivityEvent): InstallHistoryItem {
 	const recipe = metadata?.recipe;
 	return {
 		id: metadata?.jobId ?? `activity:${event.id}`,
-		pluginId: recipe?.identity.pluginId,
+		pluginId: metadata?.pluginId ?? recipe?.identity.pluginId,
 		pluginName: activityName(event),
 		version: recipe?.selection.version,
-		installIds: recipe ? [...recipe.selection.installIds] : [],
-		destinationPath: recipe?.selection.destinationPath,
+		installIds: metadata?.installId
+			? [metadata.installId]
+			: recipe
+				? [...recipe.selection.installIds]
+				: [],
+		destinationPath: metadata?.destinationPath ?? recipe?.selection.destinationPath,
 		installLabels: metadata?.installLabels ?? [],
 		status: event.status,
 		stage: event.status === 'success' ? 'complete' : event.status,
@@ -79,12 +83,19 @@ export function deriveInstallHistory(
 		const recipe = job.recipe ?? metadata?.recipe;
 		terminal.push({
 			...job,
-			pluginId: job.pluginId || recipe?.identity.pluginId || '',
+			pluginId: job.pluginId || metadata?.pluginId || recipe?.identity.pluginId || '',
 			pluginName: job.pluginName || recipe?.plugin.name || (event ? activityName(event) : ''),
 			version: job.version || recipe?.selection.version || '',
 			installIds:
-				job.installIds.length > 0 ? job.installIds : recipe ? [...recipe.selection.installIds] : [],
-			destinationPath: job.destinationPath || recipe?.selection.destinationPath || '',
+				job.installIds.length > 0
+					? job.installIds
+					: metadata?.installId
+						? [metadata.installId]
+						: recipe
+							? [...recipe.selection.installIds]
+							: [],
+			destinationPath:
+				job.destinationPath || metadata?.destinationPath || recipe?.selection.destinationPath || '',
 			installLabels:
 				job.installLabels.length > 0 ? job.installLabels : (metadata?.installLabels ?? []),
 			message: job.message || metadata?.message || event?.detail || '',

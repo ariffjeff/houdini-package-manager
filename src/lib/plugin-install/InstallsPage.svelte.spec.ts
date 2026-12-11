@@ -503,6 +503,49 @@ describe('InstallsPage.svelte', () => {
 		});
 	});
 
+	it('reveals a successful activity folder target without enabling reinstall', async () => {
+		activityEventsMock.events = [
+			{
+				id: 'successful-folder-without-recipe',
+				timestamp: '2026-10-05T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Folder Only Plugin',
+				detail: 'Installation completed.',
+				install: {
+					jobId: 'folder-only-job',
+					startedAt: '2026-10-05T10:00:00.000Z',
+					installLabels: ['Houdini 21.0'],
+					message: 'Installation completed.',
+					pluginId: 'package:folder-only-plugin',
+					installId: 'install:21.0',
+					destinationPath: 'C:/HPM/plugins/FolderOnly'
+				}
+			}
+		];
+		render(InstallsPage);
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const historyItem = history.getByRole('listitem').filter({ hasText: 'Folder Only Plugin' });
+		await historyItem
+			.getByRole('button', { name: 'Reveal Folder Only Plugin plugin folder' })
+			.click();
+
+		expect(actionMock.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'open-install-destination',
+			pluginId: 'package:folder-only-plugin',
+			installId: 'install:21.0',
+			destinationPath: 'C:/HPM/plugins/FolderOnly',
+			mode: 'reveal'
+		});
+		await expect
+			.element(historyItem.getByRole('button', { name: 'Reinstall' }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(historyItem.getByRole('button', { name: 'Retry' }))
+			.not.toBeInTheDocument();
+	});
+
 	it('renders legacy activity fields without inventing install details or actions', async () => {
 		activityEventsMock.events = [
 			{
