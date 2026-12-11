@@ -167,7 +167,7 @@
 		return 'Waiting for the installer to finish.';
 	}
 
-	function formatFinishedAt(timestamp: string | undefined): string | undefined {
+	function formatHistoryTimestamp(timestamp: string | undefined): string | undefined {
 		if (!timestamp) return undefined;
 
 		const date = new Date(timestamp);
@@ -422,22 +422,16 @@
 			</div>
 			<ol class="history-list" aria-label="Installation history">
 				{#each visibleTerminalJobs as job (job.id)}
-					{@const formattedFinishedAt = formatFinishedAt(job.finishedAt)}
-					{@const displayStage = stageLabel(job)}
+					{@const formattedStartedAt = formatHistoryTimestamp(job.startedAt)}
+					{@const formattedFinishedAt = formatHistoryTimestamp(job.finishedAt)}
 					<li class="history-item" data-status={job.status}>
 						<div class="history-content">
 							<div class="history-title">
 								<h3>{job.pluginName}</h3>
 								<span class={`job-status ${job.status}`}>{job.status}</span>
 							</div>
-							{#if job.version || displayStage}
-								<p class="history-summary">
-									{#if job.version}Version {job.version}{/if}
-									{#if job.version && displayStage}
-										·
-									{/if}
-									{displayStage}
-								</p>
+							{#if job.version}
+								<p class="history-summary">Version {job.version}</p>
 							{/if}
 							{#if job.installLabels.length}
 								<p class="history-targets">
@@ -504,19 +498,21 @@
 									{/if}
 								</div>
 							{/if}
-							{#if job.message}
+							{#if job.status !== 'success' && job.message}
 								<p class="history-message" role={job.status === 'error' ? 'alert' : 'status'}>
 									{job.message}
 								</p>
 							{/if}
 						</div>
 						<div class="history-footer">
-							{#if job.startedAt}
-								<time datetime={job.startedAt}>Started {job.startedAt}</time>
-							{/if}
-							{#if formattedFinishedAt && job.finishedAt}
-								<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
-							{/if}
+							<div class="history-timestamps">
+								{#if formattedStartedAt && job.startedAt}
+									<time datetime={job.startedAt}>Started {formattedStartedAt}</time>
+								{/if}
+								{#if formattedFinishedAt && job.finishedAt}
+									<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
+								{/if}
+							</div>
 							<div class="job-actions">
 								{#if job.pluginId?.trim()}
 									<button
@@ -688,13 +684,14 @@
 	}
 
 	.history-item {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 9px 12px;
+		gap: 10px 18px;
+		padding: 11px 14px;
 		border: 1px solid var(--line);
-		border-radius: 6px;
+		border-radius: 7px;
 		background: rgba(255, 255, 255, 0.015);
 	}
 
@@ -722,7 +719,8 @@
 
 	.history-title h3 {
 		margin: 0;
-		font-size: 12px;
+		font-size: 13px;
+		line-height: 1.35;
 	}
 
 	.history-summary,
@@ -762,14 +760,22 @@
 
 	.history-footer {
 		display: flex;
-		flex: 0 0 auto;
-		align-items: center;
-		gap: 12px;
+		align-items: flex-end;
+		flex-direction: column;
+		gap: 7px;
+	}
+
+	.history-timestamps {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 4px 12px;
 	}
 
 	.history-footer time {
 		color: var(--text-muted);
 		font-size: 10px;
+		white-space: nowrap;
 	}
 
 	.job-card {
@@ -998,19 +1004,26 @@
 		}
 
 		.job-heading,
-		.job-footer,
-		.history-item {
+		.job-footer {
 			align-items: flex-start;
 		}
 
-		.job-footer,
-		.history-item {
+		.job-footer {
 			flex-direction: column;
 		}
 
 		.history-footer {
 			width: 100%;
+			align-items: flex-start;
 			justify-content: space-between;
+		}
+
+		.history-item {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.history-timestamps {
+			justify-content: flex-start;
 		}
 	}
 </style>

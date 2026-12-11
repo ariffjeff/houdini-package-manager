@@ -34,7 +34,7 @@ const jobsMock = vi.hoisted(() => ({
 			| 'error';
 		percentage?: number;
 		message: string;
-		startedAt: string;
+		startedAt?: string;
 		finishedAt?: string;
 		recipe?: InstallJobRecipe;
 	}>,
@@ -407,7 +407,7 @@ describe('InstallsPage.svelte', () => {
 				status: 'success',
 				stage: 'complete',
 				message: 'Installed successfully.',
-				startedAt: '2026-10-01T10:00:00.000Z'
+				startedAt: '2026-10-01T10:00:00'
 			},
 			{
 				id: 'working',
@@ -472,7 +472,9 @@ describe('InstallsPage.svelte', () => {
 		await expect
 			.element(successItem)
 			.toHaveTextContent('Houdini installations: Houdini 20.5, Houdini 21.0');
-		await expect.element(successItem).toHaveTextContent('Started 2026-10-01T10:00:00.000Z');
+		await expect
+			.element(successItem.getByText('Started 10:00:00, 01 OCT 2026', { exact: true }))
+			.toBeVisible();
 		await expect
 			.element(errorItem.getByRole('alert'))
 			.toHaveTextContent('The installer returned an error.');
@@ -575,6 +577,10 @@ describe('InstallsPage.svelte', () => {
 			.filter({ hasText: 'Persisted Cancelled Plugin' });
 
 		await expect.element(history.getByRole('listitem').nth(3)).not.toBeInTheDocument();
+		await expect.element(successItem.getByText('success', { exact: true })).toBeVisible();
+		await expect
+			.element(successItem.getByText('Persisted installation completed.', { exact: true }))
+			.not.toBeInTheDocument();
 		await expect
 			.element(
 				successItem.getByRole('button', { name: 'Reveal Persisted Success Plugin plugin folder' })
@@ -672,7 +678,9 @@ describe('InstallsPage.svelte', () => {
 		const nameItem = history.getByRole('listitem').filter({ hasText: 'Legacy Named Plugin' });
 
 		await expect.element(titleItem).toHaveTextContent('success');
-		await expect.element(titleItem).toHaveTextContent('Legacy title detail.');
+		await expect
+			.element(titleItem.getByText('Legacy title detail.', { exact: true }))
+			.not.toBeInTheDocument();
 		await expect.element(nameItem).toHaveTextContent('error');
 		await expect.element(nameItem).toHaveTextContent('Legacy named error detail.');
 		await expect.element(page.getByText(/^Version /)).not.toBeInTheDocument();
@@ -682,7 +690,7 @@ describe('InstallsPage.svelte', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('formats a valid finished timestamp in local time without changing the started timestamp', async () => {
+	it('formats valid started and finished timestamps consistently in local time', async () => {
 		jobsMock.jobs = [
 			{
 				id: 'finished-time',
@@ -693,7 +701,7 @@ describe('InstallsPage.svelte', () => {
 				status: 'success',
 				stage: 'complete',
 				message: 'Installed successfully.',
-				startedAt: '2026-03-07T01:02:03.000Z',
+				startedAt: '2026-03-07T01:02:03',
 				finishedAt: '2026-03-07T04:05:06'
 			},
 			{
@@ -705,7 +713,7 @@ describe('InstallsPage.svelte', () => {
 				status: 'success',
 				stage: 'complete',
 				message: 'Installed successfully.',
-				startedAt: '2026-03-08T01:02:03.000Z',
+				startedAt: '2026-03-08T01:02:03',
 				finishedAt: '2026-03-08T15:05:09'
 			}
 		];
@@ -719,7 +727,7 @@ describe('InstallsPage.svelte', () => {
 			.getByRole('listitem')
 			.filter({ hasText: 'Afternoon Finished Time Plugin' });
 		await expect
-			.element(morningHistoryItem.getByText('Started 2026-03-07T01:02:03.000Z', { exact: true }))
+			.element(morningHistoryItem.getByText('Started 01:02:03, 07 MAR 2026', { exact: true }))
 			.toBeVisible();
 		await expect
 			.element(morningHistoryItem.getByText('Finished 04:05:06, 07 MAR 2026', { exact: true }))
@@ -729,7 +737,7 @@ describe('InstallsPage.svelte', () => {
 			.toBeVisible();
 	});
 
-	it('omits missing and invalid finished timestamps from terminal history', async () => {
+	it('omits missing and invalid started and finished timestamps from terminal history', async () => {
 		jobsMock.jobs = [
 			{
 				id: 'missing-finished-time',
@@ -740,7 +748,7 @@ describe('InstallsPage.svelte', () => {
 				status: 'success',
 				stage: 'complete',
 				message: 'Installed successfully.',
-				startedAt: '2026-03-07T01:02:03.000Z'
+				startedAt: '2026-03-07T01:02:03'
 			},
 			{
 				id: 'invalid-finished-time',
@@ -751,13 +759,39 @@ describe('InstallsPage.svelte', () => {
 				status: 'error',
 				stage: 'error',
 				message: 'Installation failed.',
-				startedAt: '2026-03-08T01:02:03.000Z',
+				startedAt: 'not-a-date',
 				finishedAt: 'not-a-date'
+			},
+			{
+				id: 'missing-both-times',
+				pluginId: 'missing-both-times-plugin',
+				pluginName: 'Missing Both Times Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'cancelled',
+				stage: 'cancelled',
+				message: 'Installation cancelled.'
 			}
 		];
 		render(InstallsPage);
 
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const validStartItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Missing Finished Time Plugin' });
+		const invalidTimesItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Invalid Finished Time Plugin' });
+		const missingTimesItem = history
+			.getByRole('listitem')
+			.filter({ hasText: 'Missing Both Times Plugin' });
+
 		await expect.element(page.getByText(/^Finished /)).not.toBeInTheDocument();
+		await expect
+			.element(validStartItem.getByText('Started 01:02:03, 07 MAR 2026', { exact: true }))
+			.toBeVisible();
+		await expect.element(invalidTimesItem.getByText(/^Started /)).not.toBeInTheDocument();
+		await expect.element(missingTimesItem.getByText(/^Started /)).not.toBeInTheDocument();
 	});
 
 	it('shows an accessible spinner only on working install cards', async () => {
@@ -1093,7 +1127,9 @@ describe('InstallsPage.svelte', () => {
 		render(InstallsPage);
 
 		await expect.element(page.getByText('Installation completed')).not.toBeInTheDocument();
-		await expect.element(page.getByText('Installation failed')).toBeVisible();
+		await expect
+			.element(page.getByText('Installation failed', { exact: true }))
+			.not.toBeInTheDocument();
 		await expect.element(page.getByText('Installation cancelled.', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('The installer returned an error.')).toBeVisible();
 		await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
