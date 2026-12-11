@@ -1,8 +1,14 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { Package, X } from '@lucide/svelte';
 	import { activityHistoryState } from '$lib/activity/activity-history.svelte';
 	import type { ActivityEvent } from '$lib/activity/types';
 	import { runHoudiniPluginAction } from '$lib/houdini/client';
+	import { libraryNavigationState, readLibraryDiscoveryCache } from '$lib/library-state.svelte';
+	import { normalizeGithubRepositoryUrl } from '$lib/plugin-discovery/repository-url';
+	import { HPM_STORAGE_KEYS } from '$lib/settings/local-storage';
 	import {
 		cancelInstallJob,
 		installJobsState,
@@ -17,8 +23,27 @@
 
 	type InstallDisplayStage = InstallJob['stage'];
 
+	const dismissedHistoryStorageKey = HPM_STORAGE_KEYS.dismissedInstallHistory;
+
+	function readDismissedHistoryIds(): string[] {
+		try {
+			const stored = localStorage.getItem(dismissedHistoryStorageKey);
+			if (!stored) return [];
+			const parsed: unknown = JSON.parse(stored);
+			return Array.isArray(parsed)
+				? [...new Set(parsed.filter((id): id is string => typeof id === 'string'))]
+				: [];
+		} catch {
+			return [];
+		}
+	}
+
+	let dismissedHistoryIds = $state<string[]>([]);
 	let folderActionErrors = $state<Record<string, string>>({});
 	let folderActionStates = $state<Record<string, 'pending' | 'success'>>({});
+	onMount(() => {
+		dismissedHistoryIds = readDismissedHistoryIds();
+	});
 	let history = $derived(
 		deriveInstallHistory(
 			installJobsState.jobs,
@@ -27,6 +52,49 @@
 	);
 	let workingJobs = $derived(history.working);
 	let terminalJobs = $derived(history.terminal);
+	let visibleTerminalJobs = $derived(
+		terminalJobs.filter((job) => !dismissedHistoryIds.includes(job.id))
+	);
+
+	function dismissHistoryItem(jobId: string): void {
+		dismissedHistoryIds = [...dismissedHistoryIds, jobId];
+		try {
+			localStorage.setItem(dismissedHistoryStorageKey, JSON.stringify(dismissedHistoryIds));
+		} catch {
+			return;
+		}
+	}
+
+	function selectPluginInMap(job: InstallJob | InstallHistoryItem): void {
+		const pluginId = job.pluginId || job.recipe?.identity.pluginId || job.recipe?.plugin.id;
+		const repositoryUrl = job.recipe?.identity.repositoryUrl ?? job.recipe?.plugin.repositoryUrl;
+		const plugins = readLibraryDiscoveryCache()?.plugins ?? [];
+		const currentPlugin =
+			plugins.find((plugin) => plugin.id === pluginId) ??
+			(repositoryUrl
+				? plugins.find(
+						(plugin) =>
+							plugin.repositoryUrl &&
+							normalizeGithubRepositoryUrl(plugin.repositoryUrl) ===
+								normalizeGithubRepositoryUrl(repositoryUrl)
+					)
+				: undefined);
+		const selectedPluginId = currentPlugin?.id ?? pluginId;
+		if (!selectedPluginId) return;
+
+		const nodeId = `plugin:${selectedPluginId}`;
+		libraryNavigationState.view = 'map';
+		libraryNavigationState.searchQuery = '';
+		libraryNavigationState.connectionFilterNodeId = null;
+		libraryNavigationState.selectedNodeId = nodeId;
+		libraryNavigationState.focusNodeId = nodeId;
+		try {
+			localStorage.setItem(HPM_STORAGE_KEYS.lastSelectedNode, nodeId);
+		} catch {
+			// Keep the in-memory selection even when browser storage is unavailable.
+		}
+		void goto(resolve('/'));
+	}
 
 	function normalizeActivityEvents(events: ActivityEvent[]): ActivityEvent[] {
 		return events.flatMap((event) => {
@@ -67,7 +135,7 @@
 	}
 
 	function stageLabel(job: InstallJob | InstallHistoryItem): string {
-		if (job.status === 'success') return 'Installation completed';
+		if (job.status === 'success') return '';
 		if (job.status === 'error') return 'Installation failed';
 		if (job.status === 'cancelled') return 'Installation cancelled';
 		const stage = job.stage as InstallDisplayStage;
@@ -85,7 +153,7 @@
 			case 'finalizing':
 				return 'Finalizing installation';
 			case 'complete':
-				return 'Installation completed';
+				return '';
 			default:
 				return 'Installation in progress';
 		}
@@ -244,6 +312,17 @@
 						<div class="job-footer">
 							<time datetime={job.startedAt}>Started {job.startedAt}</time>
 							<div class="job-actions">
+								{#if job.pluginId?.trim()}
+									<button
+										type="button"
+										class="icon-action-button plugin-map-button"
+										aria-label={`View ${job.pluginName} in the activation map`}
+										title="View in activation map"
+										onclick={() => selectPluginInMap(job)}
+									>
+										<Package size={16} strokeWidth={1.8} aria-hidden="true" />
+									</button>
+								{/if}
 								{#if job.status === 'working' && hasFolderTarget(job)}
 									<button
 										type="button"
@@ -335,29 +414,95 @@
 		{/if}
 	</section>
 
-	{#if terminalJobs.length > 0}
+	{#if visibleTerminalJobs.length > 0}
 		<section class="history-section" aria-labelledby="history-heading">
 			<div class="history-header">
 				<h2 id="history-heading">Installation history</h2>
-				<p>{terminalJobs.length} {terminalJobs.length === 1 ? 'job' : 'jobs'}</p>
+				<p>{visibleTerminalJobs.length} {visibleTerminalJobs.length === 1 ? 'job' : 'jobs'}</p>
 			</div>
 			<ol class="history-list" aria-label="Installation history">
-				{#each terminalJobs as job (job.id)}
+				{#each visibleTerminalJobs as job (job.id)}
 					{@const formattedFinishedAt = formatFinishedAt(job.finishedAt)}
+					{@const displayStage = stageLabel(job)}
 					<li class="history-item" data-status={job.status}>
 						<div class="history-content">
 							<div class="history-title">
 								<h3>{job.pluginName}</h3>
 								<span class={`job-status ${job.status}`}>{job.status}</span>
 							</div>
-							<p class="history-summary">
-								{#if job.version}Version {job.version} ·
-								{/if}{stageLabel(job)}
-							</p>
+							{#if job.version || displayStage}
+								<p class="history-summary">
+									{#if job.version}Version {job.version}{/if}
+									{#if job.version && displayStage}
+										·
+									{/if}
+									{displayStage}
+								</p>
+							{/if}
 							{#if job.installLabels.length}
 								<p class="history-targets">
 									Houdini installations: {job.installLabels.join(', ')}
 								</p>
+							{/if}
+							{#if job.status === 'success' && job.destinationPath}
+								<div class="history-destination-row">
+									<span class="history-destination-label">Destination</span>
+									<code class="history-destination">{job.destinationPath}</code>
+									{#if hasFolderTarget(job)}
+										<button
+											type="button"
+											class="folder-button"
+											aria-label={`Reveal ${job.pluginName} plugin folder`}
+											title="Reveal plugin folder"
+											disabled={folderActionStates[job.id] === 'pending'}
+											onclick={() => openJobFolder(job)}
+										>
+											{#if folderActionStates[job.id] === 'pending'}
+												<span class="folder-action-spinner" aria-hidden="true"></span>
+											{:else if folderActionStates[job.id] === 'success'}
+												<svg
+													viewBox="0 0 24 24"
+													fill="none"
+													stroke="currentColor"
+													stroke-width="2"
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													aria-hidden="true"
+												>
+													<path d="m5 12 4 4L19 6" />
+												</svg>
+											{:else}
+												<svg
+													viewBox="0 0 24 24"
+													fill="none"
+													stroke="currentColor"
+													stroke-width="1.8"
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													aria-hidden="true"
+												>
+													<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+													<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
+												</svg>
+											{/if}
+										</button>
+										{#if folderActionStates[job.id]}
+											<span
+												class={[
+													'folder-action-status',
+													{
+														'folder-action-success': folderActionStates[job.id] === 'success'
+													}
+												]}
+												role="status"
+											>
+												{folderActionStates[job.id] === 'pending'
+													? 'Revealing folder…'
+													: 'Folder opened'}
+											</span>
+										{/if}
+									{/if}
+								</div>
 							{/if}
 							{#if job.message}
 								<p class="history-message" role={job.status === 'error' ? 'alert' : 'status'}>
@@ -373,59 +518,16 @@
 								<time datetime={job.finishedAt}>Finished {formattedFinishedAt}</time>
 							{/if}
 							<div class="job-actions">
-								{#if job.status === 'success' && hasFolderTarget(job)}
+								{#if job.pluginId?.trim()}
 									<button
 										type="button"
-										class="folder-button"
-										aria-label={`Reveal ${job.pluginName} plugin folder`}
-										title="Reveal plugin folder"
-										disabled={folderActionStates[job.id] === 'pending'}
-										onclick={() => openJobFolder(job)}
+										class="icon-action-button plugin-map-button"
+										aria-label={`View ${job.pluginName} in the activation map`}
+										title="View in activation map"
+										onclick={() => selectPluginInMap(job)}
 									>
-										{#if folderActionStates[job.id] === 'pending'}
-											<span class="folder-action-spinner" aria-hidden="true"></span>
-										{:else if folderActionStates[job.id] === 'success'}
-											<svg
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="2"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												aria-hidden="true"
-											>
-												<path d="m5 12 4 4L19 6" />
-											</svg>
-										{:else}
-											<svg
-												viewBox="0 0 24 24"
-												fill="none"
-												stroke="currentColor"
-												stroke-width="1.8"
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												aria-hidden="true"
-											>
-												<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-												<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
-											</svg>
-										{/if}
+										<Package size={16} strokeWidth={1.8} aria-hidden="true" />
 									</button>
-									{#if folderActionStates[job.id]}
-										<span
-											class={[
-												'folder-action-status',
-												{
-													'folder-action-success': folderActionStates[job.id] === 'success'
-												}
-											]}
-											role="status"
-										>
-											{folderActionStates[job.id] === 'pending'
-												? 'Revealing folder…'
-												: 'Folder opened'}
-										</span>
-									{/if}
 								{/if}
 								{#if job.status === 'success' && hasInstallRecipe(job)}
 									<button
@@ -444,6 +546,15 @@
 										Retry
 									</button>
 								{/if}
+								<button
+									type="button"
+									class="icon-action-button dismiss-button"
+									aria-label={`Dismiss ${job.pluginName} installation from this view`}
+									title="Dismiss from installs"
+									onclick={() => dismissHistoryItem(job.id)}
+								>
+									<X size={16} strokeWidth={1.8} aria-hidden="true" />
+								</button>
 							</div>
 						</div>
 						{#if folderActionErrors[job.id]}
@@ -587,6 +698,18 @@
 		background: rgba(255, 255, 255, 0.015);
 	}
 
+	.history-item[data-status='success'] {
+		border-color: rgba(57, 155, 130, 0.55);
+	}
+
+	.history-item[data-status='error'] {
+		border-color: rgba(228, 110, 88, 0.55);
+	}
+
+	.history-item[data-status='cancelled'] {
+		border-color: rgba(113, 130, 124, 0.45);
+	}
+
 	.history-content {
 		min-width: 0;
 	}
@@ -614,6 +737,27 @@
 
 	.history-message[role='alert'] {
 		color: #ffb09f;
+	}
+
+	.history-destination-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 5px;
+	}
+
+	.history-destination-label {
+		flex: 0 0 auto;
+		color: var(--text-muted);
+		font-size: 10px;
+	}
+
+	.history-destination {
+		flex: 1 1 200px;
+		min-width: 0;
+		color: var(--text);
+		font: inherit;
+		overflow-wrap: anywhere;
 	}
 
 	.history-footer {
@@ -761,6 +905,7 @@
 	}
 
 	.folder-button,
+	.icon-action-button,
 	.cancel-button,
 	.retry-button {
 		border: 1px solid var(--line);
@@ -773,6 +918,14 @@
 	}
 
 	.folder-button {
+		display: inline-grid;
+		width: 30px;
+		height: 28px;
+		padding: 5px;
+		place-items: center;
+	}
+
+	.icon-action-button {
 		display: inline-grid;
 		width: 30px;
 		height: 28px;
@@ -826,6 +979,8 @@
 
 	.folder-button:hover,
 	.folder-button:focus-visible,
+	.icon-action-button:hover,
+	.icon-action-button:focus-visible,
 	.cancel-button:hover,
 	.cancel-button:focus-visible,
 	.retry-button:hover,

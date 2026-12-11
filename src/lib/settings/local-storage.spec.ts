@@ -30,6 +30,7 @@ describe('clearHpmLocalStorage', () => {
 			['hpm:activity-history', 'history'],
 			['hpm:activity-settings', 'settings'],
 			['hpm:pinned-plugin-updates', 'pinned'],
+			['hpm:install-history-dismissed', 'dismissed'],
 			['hpm:last-selected-node', 'selected']
 		]);
 		const storage = {
@@ -49,7 +50,32 @@ describe('clearHpmLocalStorage', () => {
 		expect([...values.keys()]).toEqual([
 			'hpm:activity-history',
 			'hpm:activity-settings',
+			'hpm:install-history-dismissed',
 			'hpm:last-selected-node'
 		]);
+	});
+
+	it('clears Installs history dismissals with activity data', () => {
+		const values = new Map([
+			['hpm:activity-history', 'history'],
+			['hpm:activity-settings', 'settings'],
+			['hpm:install-history-dismissed', 'dismissed'],
+			['hpm:last-selected-node', 'selected']
+		]);
+		const storage = {
+			get length() {
+				return values.size;
+			},
+			key(index: number) {
+				return [...values.keys()][index] ?? null;
+			},
+			removeItem(key: string) {
+				values.delete(key);
+			}
+		};
+
+		clearHpmLocalData(storage, 'activity');
+
+		expect([...values.entries()]).toEqual([['hpm:last-selected-node', 'selected']]);
 	});
 });

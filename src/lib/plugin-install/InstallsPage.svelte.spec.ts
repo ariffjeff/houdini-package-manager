@@ -2,6 +2,13 @@ import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import type { ActivityEvent } from '$lib/activity/types';
+import type { HoudiniDiscoveryResponse } from '$lib/houdini/types';
+import {
+	libraryNavigationState,
+	resetLibraryDiscoveryCache,
+	setLibraryDiscoveryCache
+} from '$lib/library-state.svelte';
+import { HPM_STORAGE_KEYS } from '$lib/settings/local-storage';
 import InstallsPage from './InstallsPage.svelte';
 import type { InstallJobRecipe } from './types';
 
@@ -41,6 +48,14 @@ const activityEventsMock = vi.hoisted(() => ({
 
 const actionMock = vi.hoisted(() => ({
 	runHoudiniPluginAction: vi.fn()
+}));
+
+const navigationMock = vi.hoisted(() => ({
+	goto: vi.fn()
+}));
+
+vi.mock('$app/navigation', () => ({
+	goto: navigationMock.goto
 }));
 
 vi.mock('./install-jobs.svelte', () => ({
@@ -92,6 +107,14 @@ afterEach(() => {
 	cleanup();
 	jobsMock.jobs = [];
 	activityEventsMock.events = [];
+	localStorage.removeItem(HPM_STORAGE_KEYS.dismissedInstallHistory);
+	localStorage.removeItem(HPM_STORAGE_KEYS.lastSelectedNode);
+	resetLibraryDiscoveryCache();
+	libraryNavigationState.view = 'map';
+	libraryNavigationState.searchQuery = '';
+	libraryNavigationState.selectedNodeId = null;
+	libraryNavigationState.connectionFilterNodeId = null;
+	libraryNavigationState.focusNodeId = null;
 	vi.clearAllMocks();
 });
 
@@ -559,7 +582,9 @@ describe('InstallsPage.svelte', () => {
 			.toBeVisible();
 		await expect.element(successItem.getByRole('button', { name: 'Reinstall' })).toBeVisible();
 		await expect.element(errorItem.getByRole('button', { name: 'Retry' })).toBeVisible();
-		await expect.element(cancelledItem.getByRole('button')).not.toBeInTheDocument();
+		await expect
+			.element(cancelledItem.getByRole('button', { name: /plugin folder/ }))
+			.not.toBeInTheDocument();
 
 		await successItem.getByRole('button', { name: 'Reinstall' }).click();
 		await errorItem.getByRole('button', { name: 'Retry' }).click();
@@ -652,7 +677,9 @@ describe('InstallsPage.svelte', () => {
 		await expect.element(nameItem).toHaveTextContent('Legacy named error detail.');
 		await expect.element(page.getByText(/^Version /)).not.toBeInTheDocument();
 		await expect.element(page.getByText(/^Started /)).not.toBeInTheDocument();
-		await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: /Reveal|Retry|Reinstall/ }))
+			.not.toBeInTheDocument();
 	});
 
 	it('formats a valid finished timestamp in local time without changing the started timestamp', async () => {
@@ -1065,7 +1092,7 @@ describe('InstallsPage.svelte', () => {
 		];
 		render(InstallsPage);
 
-		await expect.element(page.getByText('Installation completed')).toBeVisible();
+		await expect.element(page.getByText('Installation completed')).not.toBeInTheDocument();
 		await expect.element(page.getByText('Installation failed')).toBeVisible();
 		await expect.element(page.getByText('Installation cancelled.', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('The installer returned an error.')).toBeVisible();
@@ -1073,6 +1100,17 @@ describe('InstallsPage.svelte', () => {
 		await expect
 			.element(page.getByRole('button', { name: /Cancel .* installation/ }))
 			.not.toBeInTheDocument();
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		await expect
+			.element(history.getByRole('listitem').filter({ hasText: 'Successful Plugin' }))
+			.toHaveStyle({ borderColor: 'rgba(57, 155, 130, 0.55)' });
+		await expect
+			.element(history.getByRole('listitem').filter({ hasText: 'Failed Plugin' }))
+			.toHaveStyle({ borderColor: 'rgba(228, 110, 88, 0.55)' });
+		await expect
+			.element(history.getByRole('listitem').filter({ hasText: 'Cancelled Plugin' }))
+			.toHaveStyle({ borderColor: 'rgba(113, 130, 124, 0.45)' });
 	});
 
 	it('offers accessible Retry and Reinstall actions only for failed and successful jobs', async () => {
@@ -1184,5 +1222,280 @@ describe('InstallsPage.svelte', () => {
 					.getByRole('button', { name: /plugin folder/ })
 			)
 			.not.toBeInTheDocument();
+	});
+
+	it('dismisses only the Installs history card, persists the dismissal, and preserves Activity history', async () => {
+		const event: ActivityEvent = {
+			id: 'dismissible-install-event',
+			timestamp: '2026-10-05T11:00:00.000Z',
+			kind: 'install',
+			status: 'error',
+			title: 'Installation failed for Dismissible Plugin',
+			detail: 'The install failed.',
+			install: {
+				jobId: 'dismissible-install-job',
+				startedAt: '2026-10-05T10:00:00.000Z',
+				installLabels: [],
+				message: 'The installer failed.'
+			}
+		};
+		activityEventsMock.events = [event];
+		render(InstallsPage);
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const card = history.getByRole('listitem').filter({ hasText: 'Dismissible Plugin' });
+		await card
+			.getByRole('button', { name: 'Dismiss Dismissible Plugin installation from this view' })
+			.click();
+
+		await expect.element(card).not.toBeInTheDocument();
+		expect(localStorage.getItem(HPM_STORAGE_KEYS.dismissedInstallHistory)).toBe(
+			'["dismissible-install-job"]'
+		);
+		expect(activityEventsMock.events).toEqual([event]);
+
+		cleanup();
+		render(InstallsPage);
+		await expect
+			.element(
+				page
+					.getByRole('list', { name: 'Installation history' })
+					.getByRole('heading', { name: 'Dismissible Plugin' })
+			)
+			.not.toBeInTheDocument();
+	});
+
+	it('places the full successful destination next to the reveal action and keeps terminal borders distinct', async () => {
+		const destinationPath = 'C:/HPM/plugins/Nested/SuccessfulPlugin';
+		activityEventsMock.events = [
+			{
+				id: 'destination-path-event',
+				timestamp: '2026-10-05T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Path Plugin',
+				detail: 'Installation completed.',
+				install: {
+					jobId: 'destination-path-job',
+					startedAt: '2026-10-05T10:00:00.000Z',
+					installLabels: ['Houdini 21.0'],
+					message: 'Installed successfully.',
+					pluginId: 'package:path-plugin',
+					installId: 'install:21.0',
+					destinationPath
+				}
+			}
+		];
+		render(InstallsPage);
+
+		const card = page.getByRole('listitem').filter({ hasText: 'Path Plugin' });
+		await expect.element(page.getByText(destinationPath, { exact: true })).toBeVisible();
+		const adjacentRevealButton = document.querySelector('.history-destination-row code + button');
+		expect(adjacentRevealButton).toBeInstanceOf(HTMLButtonElement);
+		expect(adjacentRevealButton?.getAttribute('aria-label')).toBe(
+			'Reveal Path Plugin plugin folder'
+		);
+		await expect
+			.element(card.getByText('Installation completed', { exact: true }))
+			.not.toBeInTheDocument();
+		await expect.element(card).toHaveStyle({ borderColor: 'rgba(57, 155, 130, 0.55)' });
+	});
+
+	it('shows package navigation only when a plugin id exists and selects and focuses the matching map node', async () => {
+		jobsMock.jobs = [
+			{
+				id: 'working-package-job',
+				pluginId: 'package:working-plugin',
+				pluginName: 'Working Package Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-05T10:00:00.000Z'
+			}
+		];
+		activityEventsMock.events = [
+			{
+				id: 'package-navigation-event',
+				timestamp: '2026-10-05T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Navigable Plugin',
+				detail: 'Installation completed.',
+				install: {
+					jobId: 'package-navigation-job',
+					startedAt: '2026-10-05T10:00:00.000Z',
+					installLabels: [],
+					message: 'Installed successfully.',
+					pluginId: 'package:navigable-plugin'
+				}
+			},
+			{
+				id: 'package-navigation-legacy',
+				timestamp: '2026-10-04T11:00:00.000Z',
+				kind: 'install',
+				status: 'error',
+				title: 'Installation failed for Legacy Plugin',
+				detail: 'No plugin identity was saved.'
+			}
+		];
+		render(InstallsPage);
+
+		const workingCard = page.getByRole('listitem').filter({ hasText: 'Working Package Plugin' });
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const successCard = history.getByRole('listitem').filter({ hasText: 'Navigable Plugin' });
+		const legacyCard = history.getByRole('listitem').filter({ hasText: 'Legacy Plugin' });
+		await expect
+			.element(
+				workingCard.getByRole('button', {
+					name: 'View Working Package Plugin in the activation map'
+				})
+			)
+			.toBeVisible();
+		const navigateButton = successCard.getByRole('button', {
+			name: 'View Navigable Plugin in the activation map'
+		});
+		await expect.element(navigateButton).toBeVisible();
+		await expect
+			.element(legacyCard.getByRole('button', { name: /activation map/ }))
+			.not.toBeInTheDocument();
+
+		await navigateButton.click();
+
+		expect(libraryNavigationState.view).toBe('map');
+		expect(libraryNavigationState.searchQuery).toBe('');
+		expect(libraryNavigationState.selectedNodeId).toBe('plugin:package:navigable-plugin');
+		expect(libraryNavigationState.focusNodeId).toBe('plugin:package:navigable-plugin');
+		expect(localStorage.getItem(HPM_STORAGE_KEYS.lastSelectedNode)).toBe(
+			'plugin:package:navigable-plugin'
+		);
+		expect(navigationMock.goto).toHaveBeenCalledWith('/');
+	});
+
+	it('resolves working and historical package actions against current discovery plugin IDs', async () => {
+		setLibraryDiscoveryCache({
+			installs: [],
+			plugins: [
+				{
+					id: 'package:exact-current-plugin',
+					name: 'Exact Plugin',
+					description: '',
+					version: 'v1.0.0',
+					license: '',
+					source: '',
+					tags: [],
+					packageFile: 'houdini.env',
+					packagePath: '',
+					origin: 'user',
+					valid: true,
+					repositoryUrl: 'https://github.com/example/exact-plugin'
+				},
+				{
+					id: 'package:current-repository-plugin',
+					name: 'Current Repository Plugin',
+					description: '',
+					version: 'v2.0.0',
+					license: '',
+					source: '',
+					tags: [],
+					packageFile: 'houdini.env',
+					packagePath: '',
+					origin: 'user',
+					valid: true,
+					repositoryUrl: 'https://github.com/Owner/Repository'
+				}
+			],
+			targets: [],
+			scannedAt: '2026-10-05T10:00:00.000Z',
+			stageScannedAt: { installs: null, plugins: null, git: null },
+			gitSyncedAt: null,
+			gitSyncedPluginIds: [],
+			persistedAt: null,
+			source: 'live',
+			diagnostics: []
+		} as HoudiniDiscoveryResponse);
+		jobsMock.jobs = [
+			{
+				id: 'working-exact-package',
+				pluginId: 'package:exact-current-plugin',
+				pluginName: 'Exact Package Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing…',
+				startedAt: '2026-10-05T10:00:00.000Z',
+				recipe: {
+					...makeRecipe(
+						'package:exact-current-plugin',
+						'Exact Package Plugin',
+						'v1.0.0',
+						'install:21.0',
+						'C:/HPM/plugins/ExactPlugin'
+					),
+					identity: {
+						repositoryUrl: 'https://github.com/Owner/Repository',
+						packageFile: 'houdini.env'
+					}
+				}
+			}
+		];
+		activityEventsMock.events = [
+			{
+				id: 'historical-repository-package',
+				timestamp: '2026-10-05T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Historical Repository Plugin',
+				detail: 'Installation completed.',
+				install: {
+					jobId: 'historical-repository-job',
+					startedAt: '2026-10-05T10:00:00.000Z',
+					installLabels: [],
+					message: 'Installed successfully.',
+					pluginId: 'package:historical-old-plugin',
+					recipe: {
+						...makeRecipe(
+							'package:historical-old-plugin',
+							'Historical Repository Plugin',
+							'v1.0.0',
+							'install:21.0',
+							'C:/HPM/plugins/HistoricalPlugin'
+						),
+						identity: {
+							repositoryUrl: 'git@github.com:Owner/Repository.git',
+							packageFile: 'houdini.env'
+						}
+					}
+				}
+			}
+		];
+		render(InstallsPage);
+
+		await page
+			.getByRole('button', { name: 'View Exact Package Plugin in the activation map' })
+			.click();
+		expect(libraryNavigationState.selectedNodeId).toBe('plugin:package:exact-current-plugin');
+		expect(libraryNavigationState.focusNodeId).toBe('plugin:package:exact-current-plugin');
+
+		libraryNavigationState.view = 'table';
+		libraryNavigationState.searchQuery = 'stale search';
+		libraryNavigationState.connectionFilterNodeId = 'plugin:stale-filter';
+		await page
+			.getByRole('button', {
+				name: 'View Historical Repository Plugin in the activation map'
+			})
+			.click();
+
+		expect(libraryNavigationState.view).toBe('map');
+		expect(libraryNavigationState.searchQuery).toBe('');
+		expect(libraryNavigationState.connectionFilterNodeId).toBeNull();
+		expect(libraryNavigationState.selectedNodeId).toBe('plugin:package:current-repository-plugin');
+		expect(libraryNavigationState.focusNodeId).toBe('plugin:package:current-repository-plugin');
+		expect(localStorage.getItem(HPM_STORAGE_KEYS.lastSelectedNode)).toBe(
+			'plugin:package:current-repository-plugin'
+		);
+		expect(navigationMock.goto).toHaveBeenNthCalledWith(2, '/');
 	});
 });
