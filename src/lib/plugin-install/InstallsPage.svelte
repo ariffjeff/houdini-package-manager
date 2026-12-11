@@ -18,6 +18,7 @@
 	type InstallDisplayStage = InstallJob['stage'];
 
 	let folderActionErrors = $state<Record<string, string>>({});
+	let folderActionStates = $state<Record<string, 'pending' | 'success'>>({});
 	let history = $derived(
 		deriveInstallHistory(
 			installJobsState.jobs,
@@ -147,6 +148,7 @@
 		if (!pluginId || !destinationPath || !installId) return;
 
 		delete folderActionErrors[job.id];
+		folderActionStates[job.id] = 'pending';
 		try {
 			await runHoudiniPluginAction({
 				action: 'open-install-destination',
@@ -155,7 +157,9 @@
 				destinationPath,
 				mode: job.status === 'working' ? 'open' : 'reveal'
 			});
+			folderActionStates[job.id] = 'success';
 		} catch (error) {
+			delete folderActionStates[job.id];
 			folderActionErrors[job.id] =
 				error instanceof Error ? error.message : 'Could not open the plugin folder.';
 		}
@@ -246,21 +250,53 @@
 										class="folder-button"
 										aria-label={`Open installation destination for ${job.pluginName}`}
 										title="Open installation destination"
+										disabled={folderActionStates[job.id] === 'pending'}
 										onclick={() => openJobFolder(job)}
 									>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.8"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-											<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
-										</svg>
+										{#if folderActionStates[job.id] === 'pending'}
+											<span class="folder-action-spinner" aria-hidden="true"></span>
+										{:else if folderActionStates[job.id] === 'success'}
+											<svg
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												aria-hidden="true"
+											>
+												<path d="m5 12 4 4L19 6" />
+											</svg>
+										{:else}
+											<svg
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="1.8"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												aria-hidden="true"
+											>
+												<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+												<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
+											</svg>
+										{/if}
 									</button>
+									{#if folderActionStates[job.id]}
+										<span
+											class={[
+												'folder-action-status',
+												{
+													'folder-action-success': folderActionStates[job.id] === 'success'
+												}
+											]}
+											role="status"
+										>
+											{folderActionStates[job.id] === 'pending'
+												? 'Opening folder…'
+												: 'Folder opened'}
+										</span>
+									{/if}
 								{/if}
 								{#if job.status === 'working'}
 									<button
@@ -343,21 +379,53 @@
 										class="folder-button"
 										aria-label={`Reveal ${job.pluginName} plugin folder`}
 										title="Reveal plugin folder"
+										disabled={folderActionStates[job.id] === 'pending'}
 										onclick={() => openJobFolder(job)}
 									>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.8"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-											<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
-										</svg>
+										{#if folderActionStates[job.id] === 'pending'}
+											<span class="folder-action-spinner" aria-hidden="true"></span>
+										{:else if folderActionStates[job.id] === 'success'}
+											<svg
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												aria-hidden="true"
+											>
+												<path d="m5 12 4 4L19 6" />
+											</svg>
+										{:else}
+											<svg
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="1.8"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												aria-hidden="true"
+											>
+												<path d="M3 7.5h7l2 2h9v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+												<path d="M3 7.5v-1a2 2 0 0 1 2-2h4l2 2h4" />
+											</svg>
+										{/if}
 									</button>
+									{#if folderActionStates[job.id]}
+										<span
+											class={[
+												'folder-action-status',
+												{
+													'folder-action-success': folderActionStates[job.id] === 'success'
+												}
+											]}
+											role="status"
+										>
+											{folderActionStates[job.id] === 'pending'
+												? 'Revealing folder…'
+												: 'Folder opened'}
+										</span>
+									{/if}
 								{/if}
 								{#if job.status === 'success' && hasInstallRecipe(job)}
 									<button
@@ -627,7 +695,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.install-spinner {
+		.install-spinner,
+		.folder-action-spinner {
 			animation: none;
 		}
 	}
@@ -711,9 +780,33 @@
 		place-items: center;
 	}
 
+	.folder-button:disabled {
+		cursor: wait;
+		opacity: 0.7;
+	}
+
 	.folder-button svg {
 		width: 17px;
 		height: 17px;
+	}
+
+	.folder-action-spinner {
+		width: 14px;
+		height: 14px;
+		border: 1.5px solid currentColor;
+		border-top-color: transparent;
+		border-radius: 50%;
+		animation: install-spinner-rotation 0.8s linear infinite;
+	}
+
+	.folder-action-status {
+		color: #ffb09f;
+		font-size: 10px;
+		white-space: nowrap;
+	}
+
+	.folder-action-status.folder-action-success {
+		color: #8bd1bb;
 	}
 
 	.cancel-button {

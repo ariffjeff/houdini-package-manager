@@ -96,6 +96,81 @@ afterEach(() => {
 });
 
 describe('InstallsPage.svelte', () => {
+	it('shows pending feedback and disables the folder action while revealing', async () => {
+		let finishAction!: () => void;
+		actionMock.runHoudiniPluginAction.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					finishAction = resolve;
+				})
+		);
+		activityEventsMock.events = [
+			{
+				id: 'pending-folder-feedback',
+				timestamp: '2026-10-05T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Feedback Plugin',
+				detail: 'Installation completed.',
+				install: {
+					jobId: 'feedback-job',
+					startedAt: '2026-10-05T10:00:00.000Z',
+					installLabels: ['Houdini 21.0'],
+					message: 'Installation completed.',
+					pluginId: 'package:feedback-plugin',
+					installId: 'install:21.0',
+					destinationPath: 'C:/HPM/plugins/FeedbackPlugin'
+				}
+			}
+		];
+		render(InstallsPage);
+
+		const folderButton = page.getByRole('button', {
+			name: 'Reveal Feedback Plugin plugin folder'
+		});
+		await folderButton.click();
+
+		await expect.element(page.getByText('Revealing folder…')).toBeVisible();
+		await expect.element(folderButton).toBeDisabled();
+
+		finishAction();
+	});
+
+	it('shows success feedback and keeps the folder action available for repeat use', async () => {
+		actionMock.runHoudiniPluginAction.mockResolvedValue(undefined);
+		activityEventsMock.events = [
+			{
+				id: 'successful-folder-feedback',
+				timestamp: '2026-10-05T11:00:00.000Z',
+				kind: 'install',
+				status: 'success',
+				title: 'Installed Feedback Plugin',
+				detail: 'Installation completed.',
+				install: {
+					jobId: 'feedback-job',
+					startedAt: '2026-10-05T10:00:00.000Z',
+					installLabels: ['Houdini 21.0'],
+					message: 'Installation completed.',
+					pluginId: 'package:feedback-plugin',
+					installId: 'install:21.0',
+					destinationPath: 'C:/HPM/plugins/FeedbackPlugin'
+				}
+			}
+		];
+		render(InstallsPage);
+
+		const folderButton = page.getByRole('button', {
+			name: 'Reveal Feedback Plugin plugin folder'
+		});
+		await folderButton.click();
+
+		await expect.element(page.getByText('Folder opened')).toBeVisible();
+		await expect.element(folderButton).toBeEnabled();
+
+		await folderButton.click();
+		expect(actionMock.runHoudiniPluginAction).toHaveBeenCalledTimes(2);
+	});
+
 	it('opens the destination while working and reveals it after success', async () => {
 		jobsMock.jobs = [
 			{
