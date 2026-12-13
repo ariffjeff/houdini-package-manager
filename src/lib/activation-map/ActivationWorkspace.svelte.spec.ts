@@ -1110,14 +1110,10 @@ describe('activation workspace', () => {
 		const pinnedUpdateResponse = {
 			...discoveryResponse,
 			plugins: discoveryResponse.plugins.map((plugin) =>
-				plugin.id === 'package:mops'
-					? { ...plugin, installedVersions: ['v1.9.2e'] }
-					: plugin
+				plugin.id === 'package:mops' ? { ...plugin, installedVersions: ['v1.9.2e'] } : plugin
 			),
 			targets: discoveryResponse.targets.map((target) =>
-				target.pluginId === 'package:mops'
-					? { ...target, artifactVersion: 'v1.9.2e' }
-					: target
+				target.pluginId === 'package:mops' ? { ...target, artifactVersion: 'v1.9.2e' } : target
 			)
 		} as typeof discoveryResponse;
 		const pinnedUpdateKey = updatePreferenceKey({
@@ -1146,11 +1142,11 @@ describe('activation workspace', () => {
 		await expect
 			.element(updatesDialog.getByRole('heading', { name: 'Pinned versions', exact: true }))
 			.toBeInTheDocument();
+		await expect.element(updatesDialog.getByText('v1.9.2e', { exact: true })).toBeInTheDocument();
 		await expect
-			.element(updatesDialog.getByText('v1.9.2e', { exact: true }))
-			.toBeInTheDocument();
-		await expect
-			.element(updatesDialog.getByRole('button', { name: 'Allow updates for MOPS on Houdini 21.0' }))
+			.element(
+				updatesDialog.getByRole('button', { name: 'Allow updates for MOPS on Houdini 21.0' })
+			)
 			.toBeInTheDocument();
 	});
 

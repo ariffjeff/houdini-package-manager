@@ -188,7 +188,9 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-		const configIssuesTable = page.getByRole('table', { name: 'Manifest issues and fixes' }).element();
+		const configIssuesTable = page
+			.getByRole('table', { name: 'Manifest issues and fixes' })
+			.element();
 		const configIssuesSection = configIssuesTable.closest('.config-fix-table-shell') as HTMLElement;
 		const manifestColumn = configIssuesTable.closest('.install-manifest-column') as HTMLElement;
 		const normalBorderColor = getComputedStyle(

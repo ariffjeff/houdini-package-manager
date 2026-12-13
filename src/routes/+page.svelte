@@ -960,7 +960,6 @@
 			{enabledCount}
 			{attentionCount}
 			{updateCount}
-			{issueItems}
 			{issuesDialogOpen}
 			{updatesDialogOpen}
 			{pluginMigratorOpen}

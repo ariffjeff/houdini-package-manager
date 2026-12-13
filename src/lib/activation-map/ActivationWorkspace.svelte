@@ -63,7 +63,6 @@
 		enabledCount,
 		attentionCount,
 		updateCount,
-		issueItems,
 		issuesDialogOpen,
 		updatesDialogOpen,
 		pluginMigratorOpen,
@@ -129,7 +128,6 @@
 		enabledCount: number;
 		attentionCount: number;
 		updateCount: number;
-		issueItems: unknown[];
 		issuesDialogOpen: boolean;
 		updatesDialogOpen: boolean;
 		pluginMigratorOpen: boolean;
@@ -390,7 +388,7 @@
 					edges={visibleMapEdges}
 					onselect={onSelectNode}
 					showNoResults={hasActiveTextFilter && visibleMapNodes.length === 0}
-					onClearSearch={onClearSearch}
+					{onClearSearch}
 					{focusNodeId}
 					onfocuscomplete={onFocusComplete}
 				/>
@@ -442,7 +440,7 @@
 			selectedId={selectedNodeId}
 			onselect={onSelectNode}
 			{hasActiveTextFilter}
-			onClearSearch={onClearSearch}
+			{onClearSearch}
 		/>
 	{/if}
 </section>
