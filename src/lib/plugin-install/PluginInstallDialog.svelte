@@ -1458,7 +1458,6 @@
 					]}
 				>
 					<legend>After install</legend>
-					<p>Choose which installed plugin locations to open when setup finishes.</p>
 					<label class="install-open-folder-option">
 						<input
 							type="checkbox"
