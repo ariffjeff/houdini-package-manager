@@ -20,6 +20,7 @@
 		findConfigControlRanges,
 		type ConfigFixState
 	} from './config-editor';
+	import type { ConfigControllerId } from './highlight-controller';
 
 	type EditorState = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 	type ActionState = 'idle' | 'working' | 'success' | 'error';
@@ -55,7 +56,7 @@
 		message: ''
 	});
 	let actionState = $state<ActionState>('idle');
-	let hoveredConfigController = $state<string | null>(null);
+	let hoveredConfigController = $state<ConfigControllerId | null>(null);
 	let editMode = $state<ConfigEditMode>('controls');
 	let manualConfigText = $state('');
 	let manualConfigOriginalText = $state('');
@@ -429,6 +430,7 @@
 					...(editor.undefinedVariableReferences.length ? ['undefined-variable-reference'] : [])
 				]}
 				issueDescriptions={configIssueDescriptions}
+				highlightedControllerId={hoveredConfigController}
 				lockedRanges={editMode === 'controls' ? controlledConfigRanges : []}
 				editable={editMode === 'manual'}
 				locked={editMode === 'controls' &&

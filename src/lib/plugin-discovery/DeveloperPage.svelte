@@ -19,6 +19,7 @@
 		effectiveHpath,
 		type ConfigFixState
 	} from '$lib/live-json-editor/config-editor';
+	import type { ConfigControllerId } from '$lib/live-json-editor/highlight-controller';
 
 	type EditorState = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 	type ConfigEditMode = 'controls' | 'manual';
@@ -37,7 +38,7 @@
 	let manualConfigOriginalText = $state('');
 	let manualModeError = $state('');
 	let existingConfigFound = $state(false);
-	let hoveredConfigController = $state<string | null>(null);
+	let hoveredConfigController = $state<ConfigControllerId | null>(null);
 	let loadingState = $state<'loading' | 'ready' | 'error'>('loading');
 	let loadingError = $state('');
 	let editor = $state<DeveloperEditor>({
@@ -655,6 +656,7 @@
 							...(editor.pathAliasLocationIssue ? ['invalid-path-alias-location'] : [])
 						]}
 						issueDescriptions={configIssueDescriptions}
+						highlightedControllerId={hoveredConfigController}
 						editable={editMode === 'manual'}
 						onReset={resetChanges}
 						onEdit={editMode === 'manual' ? updateManualConfigText : undefined}

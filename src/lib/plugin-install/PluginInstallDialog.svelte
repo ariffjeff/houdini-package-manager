@@ -1364,6 +1364,7 @@
 								issue.message
 							])
 						)}
+						highlightedControllerId={hoveredConfigController}
 						editable={manifestEditMode === 'manual'}
 						fillHeight
 						resetAvailable={hpmMetadataChanged}

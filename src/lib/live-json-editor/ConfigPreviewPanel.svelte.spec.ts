@@ -4,6 +4,33 @@ import { render } from 'vitest-browser-svelte';
 import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';
 
 describe('ConfigPreviewPanel.svelte', () => {
+	it('underlines errors initially and only fills the hovered matched range', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "$MISSING/bin"\n}',
+			evaluatedVariables: {},
+			editable: false,
+			highlightedControllerId: null
+		});
+
+		const unresolved = page.getByText('$MISSING').element();
+		expect(unresolved.classList.contains('config-error-variable')).toBe(true);
+		expect(unresolved.classList.contains('hpm-controller-highlight')).toBe(false);
+	});
+
+	it('fills only the error range matching the active hovered controller', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "$MISSING/bin"\n}',
+			evaluatedVariables: {},
+			editable: false,
+			highlightedControllerId: 'undefined-variable'
+		});
+
+		const unresolved = page.getByText('$MISSING').element();
+		expect(unresolved.classList.contains('hpm-controller-highlight')).toBe(true);
+	});
+
 	it('shows manual edit error descriptions without blocking text editing', async () => {
 		let editedText = '';
 		render(ConfigPreviewPanel, {

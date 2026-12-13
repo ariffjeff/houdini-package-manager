@@ -8,6 +8,7 @@
 		type ConfigErrorRange,
 		type ConfigLockedRange
 	} from './config-editor';
+	import type { ConfigControllerId } from './highlight-controller';
 
 	type RenderToken = {
 		text: string;
@@ -29,6 +30,7 @@
 		resetAvailable = false,
 		issueKinds = [],
 		issueDescriptions = {},
+		highlightedControllerId = null,
 		onEdit,
 		onReset,
 		onLockedRangeHover
@@ -45,6 +47,7 @@
 		resetAvailable?: boolean;
 		issueKinds?: readonly string[];
 		issueDescriptions?: Readonly<Record<string, string>>;
+		highlightedControllerId?: ConfigControllerId | null;
 		onEdit?: (text: string) => void;
 		onReset?: () => void;
 		onLockedRangeHover?: (range: ConfigLockedRange | ConfigErrorRange | null) => void;
@@ -211,6 +214,15 @@
 
 	function handleErrorPointerLeave(errorRange: ConfigErrorRange | undefined): void {
 		if (errorRange?.controllerId) onLockedRangeHover?.(null);
+	}
+
+	function isErrorRangeHighlighted(errorRange: ConfigErrorRange | undefined): boolean {
+		return Boolean(
+			showHighlightErrors &&
+			errorRange &&
+			errorRange.controllerId &&
+			highlightedControllerId === errorRange.controllerId
+		);
 	}
 
 	function previewTokenRuns(
@@ -406,7 +418,8 @@
 				)}>{#each previewTokenRuns(originalText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(originalText, evaluatedVariables, issueKinds, issueDescriptions) : []) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
-						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+						isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 					]}
 					data-tooltip={token.errorRange?.description}
 					role="presentation"
@@ -423,7 +436,8 @@
 				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions) : []) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
-						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+						isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 					]}
 					data-tooltip={token.errorRange?.description}
 					role="presentation"
@@ -448,7 +462,8 @@
 										token.lockedRange ? 'config-locked-token' : '',
 										token.errorRange
 											? `config-error-token config-error-${token.errorRange.kind}`
-											: ''
+											: '',
+										isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 									]}
 									data-tooltip={token.errorRange?.description}
 									role="presentation"
@@ -491,7 +506,8 @@
 						class={[
 							token.className,
 							token.lockedRange ? 'config-locked-token' : '',
-							token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+							token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+							isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 						]}
 						data-tooltip={token.errorRange?.description}
 						role="presentation"
@@ -527,7 +543,8 @@
 				)}>{#each previewTokenRuns(previewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
-						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+						isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 					]}
 					data-tooltip={token.errorRange?.description}
 					role="presentation"
@@ -551,7 +568,8 @@
 							class={[
 								token.className,
 								token.lockedRange ? 'config-locked-token' : '',
-								token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+								token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+								isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 							]}
 							data-tooltip={token.errorRange?.description}
 							role="presentation"
@@ -799,21 +817,16 @@
 	.config-error-token {
 		border-radius: 2px;
 		color: #ffd2c9;
-		background: rgba(228, 110, 88, 0.34);
-		box-shadow:
-			inset 0 -1px 0 #ff8069,
-			0 0 0 1px rgba(228, 110, 88, 0.5);
+		background: transparent;
+		box-shadow: inset 0 -2px 0 #ff8069;
 	}
 
 	.config-error-syntax {
-		background: rgba(228, 110, 88, 0.42);
+		box-shadow: inset 0 -2px 0 #ff8069;
 	}
 
 	.config-error-config {
-		background: rgba(227, 151, 52, 0.34);
-		box-shadow:
-			inset 0 -1px 0 #e7a34f,
-			0 0 0 1px rgba(227, 151, 52, 0.5);
+		box-shadow: inset 0 -2px 0 #e7a34f;
 	}
 
 	.config-error-tooltip {
