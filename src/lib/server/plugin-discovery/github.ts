@@ -170,6 +170,7 @@ async function createVersions(
 				value: tag.name,
 				kind: 'tag' as const,
 				isLatest: index === 0,
+				url: `https://github.com/${repository.owner}/${repository.repository}/releases/tag/${encodeURIComponent(tag.name)}`,
 				...(await fetchGithubCommitDate(repository, tag.commitUrl || tag.name, fetcher)
 					.then((date) => (date ? { date } : {}))
 					.catch(() => ({})))

@@ -17,6 +17,7 @@ export type InstallVersionOption = {
 	kind: 'tag' | 'commit';
 	isLatest?: boolean;
 	date?: string;
+	url?: string;
 };
 
 export type InstallDialogOptions = {

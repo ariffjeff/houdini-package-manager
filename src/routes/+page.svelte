@@ -219,7 +219,13 @@
 				kind: isGitTagVersion(version) ? ('tag' as const) : ('commit' as const),
 				...(selectedPlugin?.availableVersionDates?.[version]
 					? { date: selectedPlugin.availableVersionDates[version] }
-					: {})
+					: {}),
+				url:
+					isGitTagVersion(version) && selectedPlugin?.repositoryUrl
+						? `${selectedPlugin.repositoryUrl}/releases/tag/${encodeURIComponent(version)}`
+						: selectedPlugin?.repositoryUrl
+							? `${selectedPlugin.repositoryUrl}/commit/${encodeURIComponent(version)}`
+							: undefined
 			}))
 		]
 			.sort((left, right) =>

@@ -59,6 +59,7 @@ function renderDialog(
 		plugin: {
 			id: 'github:example/houdini-tools',
 			name: 'Houdini Tools',
+			repositoryUrl: 'https://github.com/example/houdini-tools',
 			packageFile: 'houdini-tools.json',
 			manifestPreflight: options.manifestPreflight
 		},
@@ -87,6 +88,16 @@ describe('PluginInstallDialog.svelte', () => {
 			expect(dateLabel?.textContent?.trim()).toBe('12 OCT 2026');
 			expect(dateLabel?.getAttribute('title')).toMatch(/^\d{2} OCT 2026 \d{2}:\d{2}:\d{2}$/);
 		});
+	});
+
+	it('links each version icon to the matching GitHub source', async () => {
+		renderDialog();
+
+		await expect
+			.element(
+				page.getByRole('button', { name: 'Open v1.0.0 on GitHub', exact: true })
+			)
+			.toBeInTheDocument();
 	});
 
 	it('keeps the deprecated path replacement selector inside the fix toggle label', async () => {

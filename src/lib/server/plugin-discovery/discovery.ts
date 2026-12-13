@@ -107,6 +107,7 @@ async function createCandidate(
 					value: catalogEntry.pinnedCommit,
 					label: `Pinned commit ${catalogEntry.pinnedCommit.slice(0, 7)}`,
 					kind: 'commit' as const,
+					url: `https://github.com/${snapshot.repository.owner}/${snapshot.repository.repository}/commit/${catalogEntry.pinnedCommit}`,
 					...(pinnedCommitDate ? { date: pinnedCommitDate } : {})
 				}
 			].filter(

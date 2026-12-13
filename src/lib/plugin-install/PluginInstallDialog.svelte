@@ -922,6 +922,19 @@
 		const seconds = String(date.getUTCSeconds()).padStart(2, '0');
 		return `${dateLabel} ${hours}:${minutes}:${seconds}`;
 	}
+
+	function versionUrl(version: InstallVersionOption) {
+		if (version.url) return version.url;
+		if (!plugin.repositoryUrl) return null;
+		return version.kind === 'tag'
+			? `${plugin.repositoryUrl}/releases/tag/${encodeURIComponent(version.value)}`
+			: `${plugin.repositoryUrl}/commit/${encodeURIComponent(version.value)}`;
+	}
+
+	function openVersionUrl(version: InstallVersionOption) {
+		const url = versionUrl(version);
+		if (url) window.open(url, '_blank', 'noopener,noreferrer');
+	}
 </script>
 
 <div
@@ -1039,23 +1052,37 @@
 						<p class="version-filter-empty">No versions match this filter.</p>
 					{:else}
 						{#each filteredVersions as version (version.value)}
-							<button
-								type="button"
-								class={[
-									'version-select-option',
-									{ 'is-selected': version.value === requestedVersion }
-								]}
-								role="option"
-								aria-selected={version.value === requestedVersion}
-								disabled={installState === 'working'}
-								onclick={() => selectVersion(version.value)}
-							>
-								{#if version.kind === 'tag'}
-									<Tag size={14} strokeWidth={1.8} aria-hidden="true" />
+							<div class="version-select-row">
+								{#if versionUrl(version)}
+									<button
+										type="button"
+										class="version-source-link"
+										aria-label={`Open ${version.label ?? version.value} on GitHub`}
+										title={`Open ${version.kind === 'tag' ? 'tag or release' : 'commit'} on GitHub`}
+										onclick={() => openVersionUrl(version)}
+									>
+										{#if version.kind === 'tag'}
+											<Tag size={14} strokeWidth={1.8} aria-hidden="true" />
+										{:else}
+											<GitCommitHorizontal size={14} strokeWidth={1.8} aria-hidden="true" />
+										{/if}
+									</button>
 								{/if}
-								<span>{version.label ?? version.value}</span>
-								{#if version.isLatest}<span class="version-latest-marker">Latest</span>{/if}
-							</button>
+								<button
+									type="button"
+									class={[
+										'version-select-option',
+										{ 'is-selected': version.value === requestedVersion }
+									]}
+									role="option"
+									aria-selected={version.value === requestedVersion}
+									disabled={installState === 'working'}
+									onclick={() => selectVersion(version.value)}
+								>
+									<span>{version.label ?? version.value}</span>
+									{#if version.isLatest}<span class="version-latest-marker">Latest</span>{/if}
+								</button>
+							</div>
 						{/each}
 					{/if}
 				</div>
@@ -1980,6 +2007,34 @@
 		display: flex;
 		align-items: center;
 		gap: 7px;
+	}
+
+	.version-select-row {
+		display: grid;
+		grid-template-columns: 24px minmax(0, 1fr);
+		align-items: center;
+		gap: 2px;
+	}
+
+	.version-source-link {
+		display: inline-flex;
+		width: 24px;
+		height: 24px;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.version-source-link:hover,
+	.version-source-link:focus-visible {
+		background: rgba(255, 255, 255, 0.06);
+		color: var(--text);
+		outline: none;
 	}
 
 	.version-select-option {

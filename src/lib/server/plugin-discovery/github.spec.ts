@@ -120,6 +120,7 @@ describe('GitHub repository resolution', () => {
 				value: 'v1.10.0',
 				kind: 'tag',
 				isLatest: true,
+				url: 'https://github.com/toadstorm/MOPS/releases/tag/v1.10.0',
 				date: '2025-03-04T12:00:00Z'
 			}
 		]);
