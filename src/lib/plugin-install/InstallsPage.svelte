@@ -386,7 +386,7 @@
 			<p class="empty-state active-empty-state" role="status">
 				{#if terminalJobs.length === 0}
 					No installation jobs yet
-					<a href={resolve('/install')}>Configure an installation</a> to get started.
+					<a href={resolve('/configure')}>Configure an installation</a> to get started.
 				{:else}
 					No installs in progress
 				{/if}

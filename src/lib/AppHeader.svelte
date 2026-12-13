@@ -22,7 +22,7 @@
 	<nav class="app-nav flex items-center gap-6.5 overflow-x-auto" aria-label="Primary navigation">
 		<a class={{ active: activeSection === 'library' }} href={resolve('/')}>Library</a>
 		<a class={{ active: activeSection === 'discover' }} href={resolve('/discover')}>Discover</a>
-		<a class={{ active: activeSection === 'configure' }} href={resolve('/install')}>Configure</a>
+		<a class={{ active: activeSection === 'configure' }} href={resolve('/configure')}>Configure</a>
 		<a class={{ active: activeSection === 'installs' }} href={resolve('/installs')}>Installs</a>
 		<a
 			href={resolve('/settings')}

@@ -1048,7 +1048,7 @@ describe('InstallsPage.svelte', () => {
 		await expect.element(emptyState).toHaveStyle({ minHeight: '176px' });
 		await expect
 			.element(page.getByRole('link', { name: 'Configure an installation' }))
-			.toHaveAttribute('href', '/install');
+			.toHaveAttribute('href', '/configure');
 		await expect
 			.element(page.getByRole('region', { name: 'Installation history' }))
 			.not.toBeInTheDocument();

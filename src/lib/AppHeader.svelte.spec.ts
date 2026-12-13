@@ -13,7 +13,7 @@ describe('AppHeader.svelte', () => {
 
 		const configureLink = page.getByRole('link', { name: 'Configure' });
 		const installsLink = page.getByRole('link', { name: 'Installs' });
-		await expect.element(configureLink).toHaveAttribute('href', '/install');
+		await expect.element(configureLink).toHaveAttribute('href', '/configure');
 		await expect.element(configureLink).toHaveClass('active');
 		await expect.element(installsLink).toHaveAttribute('href', '/installs');
 		await expect.element(installsLink).not.toHaveClass('active');

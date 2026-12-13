@@ -11,6 +11,7 @@ describe('activity footer route visibility', () => {
 		expect(shouldShowActivityFooter('/')).toBe(true);
 		expect(shouldShowActivityFooter('/discover')).toBe(true);
 		expect(shouldShowActivityFooter('/install')).toBe(true);
+		expect(shouldShowActivityFooter('/configure')).toBe(true);
 		expect(shouldShowActivityFooter('/installs')).toBe(true);
 	});
 });
