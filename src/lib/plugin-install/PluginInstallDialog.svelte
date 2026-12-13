@@ -170,9 +170,20 @@
 	let selectedManifestPreflight = $derived<PackageManifestPreflight | undefined>(
 		plugin.manifestPreflight?.[draft.packageFile]
 	);
+	let effectiveManifestInspectionText = $derived.by(() => {
+		if (manifestEditMode === 'controls' && manifestConfig) {
+			return correctedConfigText(
+				manifestFixState,
+				requestedDestination,
+				draft.manifestText,
+				requestedDestination !== manifestDestination
+			);
+		}
+		return draft.manifestText;
+	});
 	let manifestIssues = $derived.by(() => {
-		if (!draft.manifestText.trim()) return selectedManifestPreflight?.issues ?? [];
-		return inspectPackageConfig(draft.manifestText).issues;
+		if (!effectiveManifestInspectionText.trim()) return selectedManifestPreflight?.issues ?? [];
+		return inspectPackageConfig(effectiveManifestInspectionText).issues;
 	});
 	let manifestDraftError = $derived.by(() => {
 		if (!draft.manifestText.trim()) {
@@ -394,16 +405,7 @@
 		}
 		return changes;
 	});
-	let manifestPreviewText = $derived(
-		manifestConfig
-			? correctedConfigText(
-					manifestFixState,
-					requestedDestination,
-					draft.manifestText,
-					requestedDestination !== manifestDestination
-				)
-			: ''
-	);
+	let manifestPreviewText = $derived(manifestConfig ? effectiveManifestInspectionText : '');
 	let installPreviewText = $derived.by(() => {
 		const sourceText =
 			manifestEditMode === 'controls' && manifestConfig ? manifestPreviewText : draft.manifestText;

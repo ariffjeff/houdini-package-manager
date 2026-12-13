@@ -233,7 +233,7 @@
 					</td>
 				</tr>
 			{/if}
-			{#if state.config.path !== undefined && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
+			{#if state.config.path !== undefined && !state.migrateLegacyPath && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}>
 					<td><span class="config-table-issue">Config uses deprecated path key.</span></td>
 					<td>

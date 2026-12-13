@@ -113,9 +113,7 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 
-		await expect
-			.element(page.getByRole('group', { name: 'Config issues', exact: true }))
-			.toBeInTheDocument();
+		await expect.element(page.getByTestId('config-issues-section')).toBeInTheDocument();
 		await expect.element(page.getByText('No config issues', { exact: true })).toBeVisible();
 	});
 
@@ -274,7 +272,7 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 
-		const configIssues = page.getByRole('group', { name: 'Config issues', exact: true });
+		const configIssues = page.getByTestId('config-issues-section');
 		await expect.element(configIssues).toBeInTheDocument();
 		await expect
 			.element(page.getByText('0 unresolved config issues', { exact: true }))
@@ -345,6 +343,9 @@ describe('PluginInstallDialog.svelte', () => {
 
 		expect(manifestColumn.classList.contains('has-unresolved-config-issues')).toBe(false);
 		expect(getComputedStyle(configIssuesSection).borderColor).toBe(normalBorderColor);
+		await expect
+			.element(page.getByText('Config uses deprecated path key.', { exact: true }))
+			.not.toBeInTheDocument();
 		await expect
 			.element(page.getByText('No Houdini install target selected', { exact: true }))
 			.toBeVisible();
@@ -598,7 +599,7 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText(/Generated config has no effective Houdini load path/))
 			.toBeVisible();
-		const configIssues = page.getByRole('group', { name: 'Config issues', exact: true }).element();
+		const configIssues = page.getByTestId('config-issues-section').element();
 		const aliasIssue = Array.from(configIssues.querySelectorAll('li')).find((item) =>
 			item.textContent?.match(/hpath is in an invalid JSON location/i)
 		);
