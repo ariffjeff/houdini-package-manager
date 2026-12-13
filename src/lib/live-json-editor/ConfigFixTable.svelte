@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TriangleAlert } from '@lucide/svelte';
+	import { Check, TriangleAlert } from '@lucide/svelte';
 	import type { PackageConfigIssue } from '$lib/houdini/types';
 	import { pathAliasConflictDescription, type ConfigFixState } from './config-editor';
 
@@ -38,6 +38,19 @@
 				return 'Review and edit the manifest JSON above.';
 		}
 	}
+
+	function issueApplied(issue: PackageConfigIssue): boolean {
+		switch (issue.code) {
+			case 'path-alias-location':
+				return state.applyPathAliasLocationFix;
+			case 'path-alias-conflict':
+				return state.applyPathAliasFix;
+			case 'deprecated-path':
+				return state.migrateLegacyPath;
+			default:
+				return false;
+		}
+	}
 </script>
 
 <div class="config-fix-table-shell">
@@ -67,7 +80,11 @@
 				>
 					<td class:has-fatal={issue.severity === 'fatal'}>
 						<div class="config-table-issue">
-							<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{#if issueApplied(issue)}
+								<Check size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
 							<span>{issue.message}</span>
 						</div>
 					</td>
@@ -146,16 +163,16 @@
 								<label class="config-fix-toggle">
 									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 									<span>Replace with</span>
-									<label class="config-fix-alias-choice">
-										<select
-											aria-label="Replacement alias for deprecated path"
-											bind:value={state.legacyPathAlias}
-											{disabled}
-										>
-											<option value="hpath">hpath</option>
-											<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-										</select>
-									</label>
+								</label>
+								<label class="config-fix-alias-choice">
+									<select
+										aria-label="Replacement alias for deprecated path"
+										bind:value={state.legacyPathAlias}
+										{disabled}
+									>
+										<option value="hpath">hpath</option>
+										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+									</select>
 								</label>
 							</div>
 						{:else}
@@ -199,7 +216,16 @@
 			{/each}
 			{#if state.pathAliasLocationIssue && !manifestIssues.some((issue) => issue.code === 'path-alias-location')}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'path-alias-location'}>
-					<td><span class="config-table-issue">Path aliases are in invalid locations.</span></td>
+					<td>
+						<div class="config-table-issue">
+							{#if state.applyPathAliasLocationFix}
+								<Check size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>Path aliases are in invalid locations.</span>
+						</div>
+					</td>
 					<td>
 						<label class="config-fix-toggle">
 							<input type="checkbox" bind:checked={state.applyPathAliasLocationFix} {disabled} />
@@ -211,11 +237,14 @@
 			{#if state.pathAliasConflict && !manifestIssues.some((issue) => issue.code === 'path-alias-conflict')}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'path-alias-conflict'}>
 					<td>
-						<span class="config-table-issue">
-							{state.applyPathAliasFix
-								? 'Duplicate path aliases replacement applied.'
-								: 'Duplicate path aliases'}
-						</span>
+						<div class="config-table-issue">
+							{#if state.applyPathAliasFix}
+								<Check size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>Duplicate path aliases</span>
+						</div>
 					</td>
 					<td>
 						<label class="config-fix-toggle">
@@ -227,7 +256,16 @@
 			{/if}
 			{#if state.sourcePathFixCandidates.length}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'source-path-fix'}>
-					<td><span class="config-table-issue">The managed plugin source is missing.</span></td>
+					<td>
+						<div class="config-table-issue">
+							{#if state.applySourcePathFix}
+								<Check size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>The managed plugin source is missing.</span>
+						</div>
+					</td>
 					<td>
 						<label class="config-fix-toggle">
 							<input type="checkbox" bind:checked={state.applySourcePathFix} {disabled} />
@@ -253,11 +291,14 @@
 			{#if state.config.path !== undefined && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}>
 					<td>
-						<span class="config-table-issue">
-							{state.migrateLegacyPath
-								? 'Deprecated path replacement applied.'
-								: 'Config uses deprecated path key.'}
-						</span>
+						<div class="config-table-issue">
+							{#if state.migrateLegacyPath}
+								<Check size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>Config uses deprecated path key.</span>
+						</div>
 					</td>
 					<td>
 						<div class="config-table-fix config-deprecated-path-fix">
@@ -483,13 +524,15 @@
 
 	.config-fix-toggle input {
 		position: absolute;
-		inset: 8px auto 8px 0;
+		top: 50%;
+		left: 0;
 		z-index: 1;
 		width: 30px;
-		height: auto;
+		height: 30px;
 		margin: 0;
 		cursor: pointer;
 		opacity: 0;
+		transform: translateY(-50%);
 	}
 
 	.config-alias-options input {
@@ -505,16 +548,16 @@
 
 	.config-fix-toggle::before {
 		position: absolute;
-		top: 8px;
-		bottom: 8px;
+		top: 50%;
 		left: 9px;
 		width: 22px;
-		height: auto;
+		height: 22px;
 		box-sizing: border-box;
 		border: 1px solid var(--line-strong);
 		border-radius: 4px;
 		background: rgba(8, 14, 16, 0.5);
 		content: '';
+		transform: translateY(-50%);
 		transition:
 			background 140ms ease,
 			border-color 140ms ease;

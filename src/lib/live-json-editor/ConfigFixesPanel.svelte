@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TriangleAlert } from '@lucide/svelte';
+	import { Check, TriangleAlert } from '@lucide/svelte';
 	import type { PackageConfigIssue } from '$lib/houdini/types';
 	import { pathAliasConflictDescription, type ConfigFixState } from './config-editor';
 	import ConfigFixTable from './ConfigFixTable.svelte';
@@ -42,6 +42,19 @@
 		if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
 		if (event instanceof KeyboardEvent) event.preventDefault();
 		toggle();
+	}
+
+	function issueApplied(issue: PackageConfigIssue): boolean {
+		switch (issue.code) {
+			case 'path-alias-location':
+				return state.applyPathAliasLocationFix;
+			case 'path-alias-conflict':
+				return state.applyPathAliasFix;
+			case 'deprecated-path':
+				return state.migrateLegacyPath;
+			default:
+				return false;
+		}
 	}
 </script>
 
@@ -101,7 +114,19 @@
 					{#if manifestIssues.length}
 						<ul>
 							{#each manifestIssues as issue (issue.code)}
-								<li>{issue.message}</li>
+								<li
+									class={[
+										'config-warning-message',
+										{ 'config-warning-applied': issueApplied(issue) }
+									]}
+								>
+									{#if issueApplied(issue)}
+										<Check size={14} strokeWidth={2} aria-hidden="true" />
+									{:else}
+										<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+									{/if}
+									<span>{issue.message}</span>
+								</li>
 							{/each}
 						</ul>
 					{:else if manifestUninspected}
@@ -475,6 +500,22 @@
 		padding-left: 24px;
 	}
 
+	.config-warning-message {
+		display: flex;
+		align-items: flex-start;
+		gap: 7px;
+	}
+
+	.config-warning-message :global(svg) {
+		flex: 0 0 auto;
+		margin-top: 1px;
+		color: #d7a84c;
+	}
+
+	.config-warning-message.config-warning-applied :global(svg) {
+		color: #55b79d;
+	}
+
 	.config-warning-note,
 	.config-warning-error {
 		margin: 8px 0 0;
@@ -545,13 +586,15 @@
 
 	.config-fix-toggle input {
 		position: absolute;
-		inset: 0 auto 0 0;
+		top: 50%;
+		left: 0;
 		z-index: 1;
 		width: 30px;
-		height: 100%;
+		height: 30px;
 		margin: 0;
 		cursor: pointer;
 		opacity: 0;
+		transform: translateY(-50%);
 	}
 
 	.config-fix-toggle::before {
@@ -559,7 +602,7 @@
 		top: 50%;
 		left: 9px;
 		width: 22px;
-		height: 100%;
+		height: 22px;
 		box-sizing: border-box;
 		border: 1px solid var(--line-strong);
 		border-radius: 4px;
@@ -661,13 +704,15 @@
 
 	.config-alias-options input {
 		position: absolute;
-		inset: 0 auto 0 0;
+		top: 50%;
+		left: 0;
 		z-index: 1;
 		width: 30px;
-		height: 100%;
+		height: 30px;
 		margin: 0;
 		cursor: pointer;
 		opacity: 0;
+		transform: translateY(-50%);
 	}
 
 	.config-alias-options label::before {

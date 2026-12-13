@@ -345,7 +345,7 @@ describe('PluginInstallDialog.svelte', () => {
 		expect(getComputedStyle(configIssuesSection).borderColor).toBe(normalBorderColor);
 		await expect
 			.element(page.getByText('Config uses deprecated path key.', { exact: true }))
-			.not.toBeInTheDocument();
+			.toBeInTheDocument();
 		await expect
 			.element(page.getByText('No Houdini install target selected', { exact: true }))
 			.toBeVisible();
