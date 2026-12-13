@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';
 
@@ -22,6 +22,28 @@ describe('ConfigPreviewPanel.svelte', () => {
 		await highlightToggle.click();
 		await expect.element(highlightToggle).not.toBeChecked();
 		expect(unresolved.classList.contains('config-error-variable')).toBe(false);
+	});
+
+	it('maps hovered error text to its related config control', async () => {
+		const onLockedRangeHover = vi.fn();
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "$MISSING/bin"\n}',
+			evaluatedVariables: {},
+			editable: false,
+			onLockedRangeHover
+		});
+
+		const unresolved = page.getByText('$MISSING').element();
+		unresolved.dispatchEvent(new PointerEvent('pointerenter'));
+		expect(onLockedRangeHover).toHaveBeenCalledWith(
+			expect.objectContaining({
+				controllerId: 'undefined-variable'
+			})
+		);
+
+		unresolved.dispatchEvent(new PointerEvent('pointerleave'));
+		expect(onLockedRangeHover).toHaveBeenCalledWith(null);
 	});
 
 	it('does not let raw or evaluated modes enable error highlighting', async () => {

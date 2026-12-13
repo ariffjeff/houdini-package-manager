@@ -73,6 +73,7 @@ export type ConfigErrorRange = {
 	end: number;
 	kind: 'syntax' | 'variable' | 'config';
 	description: string;
+	controllerId?: string;
 };
 
 export function findConfigControlRanges(
@@ -207,7 +208,8 @@ export function findConfigErrorRanges(
 			start: error.offset,
 			end: error.offset + Math.max(error.length, 1),
 			kind: 'syntax',
-			description: 'Invalid JSON syntax at this location.'
+			description: 'Invalid JSON syntax at this location.',
+			controllerId: 'manifest-draft-error'
 		});
 	}
 
@@ -220,7 +222,8 @@ export function findConfigErrorRanges(
 				end: match.index + match[0].length,
 				kind: 'variable',
 				description:
-					issueDescriptions['undefined-variable-reference'] ?? `Unresolved variable: $${name}`
+					issueDescriptions['undefined-variable-reference'] ?? `Unresolved variable: $${name}`,
+				controllerId: 'undefined-variable'
 			});
 		}
 	}
@@ -250,6 +253,12 @@ export function findConfigErrorRanges(
 						start: property.offset,
 						end: property.offset + property.length,
 						kind: 'config',
+						controllerId:
+							issueKind === 'deprecated-path'
+								? 'deprecated-path'
+								: issueKind === 'duplicate-path-aliases'
+									? 'path-alias-conflict'
+									: 'path-alias-location',
 						description:
 							issueDescriptions[issueKind] ??
 							(issueKind === 'deprecated-path'

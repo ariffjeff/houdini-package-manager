@@ -81,6 +81,7 @@
 		{manifestUninspected}
 		{manifestDraftError}
 		{highlightedControllerId}
+		{onControllerHover}
 	/>
 
 	<div class:config-fix-legacy-hidden={layout === 'table'} class="config-fix-layout">
@@ -90,6 +91,14 @@
 					class="config-warnings"
 					class:has-fatal={manifestFatal || Boolean(manifestDraftError)}
 					aria-labelledby={`${idPrefix}-config-warnings-title`}
+					class:config-fix-controller-highlighted={highlightedControllerId ===
+						'manifest-draft-error' || highlightedControllerId === 'undefined-variable'}
+					onpointerenter={() => {
+						if (manifestDraftError) onControllerHover?.('manifest-draft-error');
+						else if (state.undefinedVariableReferences.length)
+							onControllerHover?.('undefined-variable');
+					}}
+					onpointerleave={() => onControllerHover?.(null)}
 				>
 					<div class="config-warnings-heading">
 						<TriangleAlert size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -135,9 +144,13 @@
 					</div>
 					{#if state.pathAliasLocationIssue}
 						<div
+							class:config-fix-controller-highlighted={highlightedControllerId ===
+								'path-alias-location'}
 							class="config-fix-option"
 							role="button"
 							tabindex="0"
+							onpointerenter={() => onControllerHover?.('path-alias-location')}
+							onpointerleave={() => onControllerHover?.(null)}
 							aria-pressed={state.applyPathAliasLocationFix}
 							onclick={(event) =>
 								toggleFixCard(
@@ -212,9 +225,13 @@
 					{/if}
 					{#if state.pathAliasConflict}
 						<div
+							class:config-fix-controller-highlighted={highlightedControllerId ===
+								'path-alias-conflict'}
 							class="config-fix-option"
 							role="button"
 							tabindex="0"
+							onpointerenter={() => onControllerHover?.('path-alias-conflict')}
+							onpointerleave={() => onControllerHover?.(null)}
 							aria-pressed={state.applyPathAliasFix}
 							onclick={(event) =>
 								toggleFixCard(event, () => (state.applyPathAliasFix = !state.applyPathAliasFix))}

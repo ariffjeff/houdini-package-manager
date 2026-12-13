@@ -47,7 +47,7 @@
 		issueDescriptions?: Readonly<Record<string, string>>;
 		onEdit?: (text: string) => void;
 		onReset?: () => void;
-		onLockedRangeHover?: (range: ConfigLockedRange | null) => void;
+		onLockedRangeHover?: (range: ConfigLockedRange | ConfigErrorRange | null) => void;
 	} = $props();
 	let showRawOriginal = $state(false);
 	let showDiff = $state(false);
@@ -188,6 +188,14 @@
 
 	function clearLockedRangeHover(): void {
 		onLockedRangeHover?.(null);
+	}
+
+	function handleErrorPointerEnter(errorRange: ConfigErrorRange | undefined): void {
+		if (errorRange?.controllerId) onLockedRangeHover?.(errorRange);
+	}
+
+	function handleErrorPointerLeave(errorRange: ConfigErrorRange | undefined): void {
+		if (errorRange?.controllerId) onLockedRangeHover?.(null);
 	}
 
 	function previewTokenRuns(
@@ -375,7 +383,10 @@
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
 					]}
-					data-tooltip={token.errorRange?.description}>{token.text}</span
+					data-tooltip={token.errorRange?.description}
+					role="presentation"
+					onpointerenter={() => handleErrorPointerEnter(token.errorRange)}
+					onpointerleave={() => handleErrorPointerLeave(token.errorRange)}>{token.text}</span
 				>{/each}</pre>
 	{:else if showEvaluatedVariables}
 		<pre
@@ -389,7 +400,10 @@
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
 					]}
-					data-tooltip={token.errorRange?.description}>{token.text}</span
+					data-tooltip={token.errorRange?.description}
+					role="presentation"
+					onpointerenter={() => handleErrorPointerEnter(token.errorRange)}
+					onpointerleave={() => handleErrorPointerLeave(token.errorRange)}>{token.text}</span
 				>{/each}</pre>
 	{:else if editable && showDiff}
 		<div class="config-editable-diff" style:height={`${previewHeight}px`}>
@@ -413,10 +427,14 @@
 									]}
 									data-tooltip={token.errorRange?.description}
 									role="presentation"
-									onpointerenter={() =>
-										token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
-									onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}
-									>{token.text}</span
+									onpointerenter={() => {
+										if (token.lockedRange) onLockedRangeHover?.(token.lockedRange);
+										else handleErrorPointerEnter(token.errorRange);
+									}}
+									onpointerleave={() => {
+										if (token.lockedRange) onLockedRangeHover?.(null);
+										else handleErrorPointerLeave(token.errorRange);
+									}}>{token.text}</span
 								>{/each}</span
 						>
 					{/each}
@@ -452,9 +470,14 @@
 						]}
 						data-tooltip={token.errorRange?.description}
 						role="presentation"
-						onpointerenter={() => token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
-						onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}
-						>{token.text}</span
+						onpointerenter={() => {
+							if (token.lockedRange) onLockedRangeHover?.(token.lockedRange);
+							else handleErrorPointerEnter(token.errorRange);
+						}}
+						onpointerleave={() => {
+							if (token.lockedRange) onLockedRangeHover?.(null);
+							else handleErrorPointerLeave(token.errorRange);
+						}}>{token.text}</span
 					>{/each}</pre>
 			<textarea
 				class="config-code-editor"
@@ -481,7 +504,10 @@
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
 					]}
-					data-tooltip={token.errorRange?.description}>{token.text}</span
+					data-tooltip={token.errorRange?.description}
+					role="presentation"
+					onpointerenter={() => handleErrorPointerEnter(token.errorRange)}
+					onpointerleave={() => handleErrorPointerLeave(token.errorRange)}>{token.text}</span
 				>{/each}</pre>
 	{:else}
 		<pre
@@ -504,9 +530,14 @@
 							]}
 							data-tooltip={token.errorRange?.description}
 							role="presentation"
-							onpointerenter={() => token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
-							onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}
-							>{token.text}</span
+							onpointerenter={() => {
+								if (token.lockedRange) onLockedRangeHover?.(token.lockedRange);
+								else handleErrorPointerEnter(token.errorRange);
+							}}
+							onpointerleave={() => {
+								if (token.lockedRange) onLockedRangeHover?.(null);
+								else handleErrorPointerLeave(token.errorRange);
+							}}>{token.text}</span
 						>{/each}</span
 				>
 			{/each}
