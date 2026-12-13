@@ -250,7 +250,10 @@
 		) {
 			changes.push({ label: 'Plugin destination', controllerId: 'plugin-destination' });
 		}
-		if (includeHpmMetadata !== initialIncludeHpmMetadata || hpmMetadataChanged) {
+		if (
+			(mode === 'install' && includeHpmMetadata) ||
+			(mode === 'edit' && (includeHpmMetadata !== initialIncludeHpmMetadata || hpmMetadataChanged))
+		) {
 			changes.push({ label: 'HPM metadata', controllerId: 'hpm-metadata' });
 		}
 		if (draft.openInstalledFolder !== initialOpenInstalledFolder) {

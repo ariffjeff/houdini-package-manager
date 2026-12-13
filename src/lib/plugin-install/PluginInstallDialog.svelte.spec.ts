@@ -191,7 +191,7 @@ describe('PluginInstallDialog.svelte', () => {
 	it('lists current changes and highlights their controls on hover', async () => {
 		renderDialog();
 
-		await expect.element(page.getByText('No changes', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('HPM metadata', { exact: true })).toBeInTheDocument();
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect.element(page.getByText('Houdini targets: 1', { exact: true })).toBeInTheDocument();
