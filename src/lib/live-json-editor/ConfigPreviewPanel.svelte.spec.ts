@@ -188,4 +188,19 @@ describe('ConfigPreviewPanel.svelte', () => {
 		await expect.element(editor).toHaveValue(source);
 		expect(editedText).toBe('');
 	});
+
+	it('does not show a lock indicator in locked mode', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "path": "controlled"\n}',
+			editable: true,
+			locked: true
+		});
+
+		await expect
+			.element(
+				page.getByRole('img', { name: 'Config editing is locked while an autofix is enabled' })
+			)
+			.not.toBeInTheDocument();
+	});
 });

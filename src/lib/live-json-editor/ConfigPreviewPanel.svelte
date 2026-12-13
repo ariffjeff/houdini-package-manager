@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LockKeyhole, RotateCcw } from '@lucide/svelte';
+	import { RotateCcw } from '@lucide/svelte';
 	import {
 		diffPreviewLines,
 		evaluateConfigVariables,
@@ -384,16 +384,6 @@
 				/>
 				<span>Highlight errors</span>
 			</label>
-			{#if locked}
-				<span
-					class="config-preview-lock"
-					title="Config editing is locked while an autofix is enabled"
-					aria-label="Config editing is locked while an autofix is enabled"
-					role="img"
-				>
-					<LockKeyhole size={14} aria-hidden="true" />
-				</span>
-			{/if}
 			{#if editorErrorTooltip}
 				<div
 					class="config-error-tooltip"
@@ -860,15 +850,6 @@
 	.config-preview-panel-locked .config-code-editor,
 	.config-preview-panel-locked .config-diff-editor {
 		cursor: not-allowed;
-	}
-
-	.config-preview-lock {
-		display: inline-flex;
-		align-items: center;
-		flex: 0 0 auto;
-		margin: 4px 2px 0 auto;
-		color: #e6b878;
-		cursor: help;
 	}
 
 	.config-editable-diff {
