@@ -1564,7 +1564,7 @@
 					]}
 					data-testid="config-issues-section"
 				>
-					<legend>Config issues</legend>
+					<legend>Issue Summary</legend>
 					<ul class="install-config-issues-list" data-testid="config-issues-list">
 						{#if selectedInstallCount === 0}
 							<li
@@ -1651,7 +1651,7 @@
 					class="install-dialog-fieldset install-current-changes"
 					data-testid="current-changes-section"
 				>
-					<legend>Current changes</legend>
+					<legend>Current Changes</legend>
 					{#if currentChanges.length}
 						<ul class="install-current-changes-list" data-testid="current-changes-list">
 							{#each currentChanges as change (change.controllerId)}
