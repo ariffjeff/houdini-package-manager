@@ -278,7 +278,7 @@
 		if (!normalizedQuery) return activationPlugins;
 
 		return activationPlugins.filter((plugin) =>
-			[plugin.name, plugin.version, plugin.source, ...plugin.tags]
+			[plugin.name, plugin.version, plugin.source, plugin.author ?? '', ...plugin.tags]
 				.join(' ')
 				.toLowerCase()
 				.includes(normalizedQuery)

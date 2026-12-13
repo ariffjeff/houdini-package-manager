@@ -79,6 +79,7 @@ const discoveryResponse = {
 			id: 'package:mops',
 			name: 'MOPS',
 			description: 'Discovered from a Houdini package configuration.',
+			author: 'toadstorm',
 			version: 'v1.10.0',
 			license: 'Not declared',
 			source: 'C:/Users/test/Documents/houdini21.0/packages/MOPS',
@@ -1124,6 +1125,18 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('row', { name: /qLib/ }))
 			.toHaveAttribute('aria-selected', 'true');
+	});
+
+	it('filters plugin rows by author name', async () => {
+		stubDiscovery();
+		await render(Page);
+
+		await page.getByRole('button', { name: 'Table' }).click();
+		const filter = page.getByRole('searchbox', { name: 'Filter plugins or installs' });
+		await filter.fill('toadstorm');
+
+		await expect.element(page.getByRole('row', { name: /MOPS/ })).toBeInTheDocument();
+		await expect.element(page.getByRole('row', { name: /qLib/ })).not.toBeInTheDocument();
 	});
 
 	it('syncs Git metadata for the selected plugin', async () => {
