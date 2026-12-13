@@ -1,13 +1,64 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { BookOpen } from '@lucide/svelte';
 	import GithubLogo from '$lib/assets/GithubLogo.svelte';
 	import HpmLogo from '$lib/assets/HpmLogo.svelte';
 	import { openSettingsDialog, settingsDialogState } from '$lib/settings/settings-dialog.svelte';
+	import {
+		CURRENT_HPM_VERSION,
+		fetchHpmReleases,
+		readAutoCheckHpmUpdates,
+		type HpmRelease
+	} from '$lib/settings/hpm-updater';
 
 	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'developer';
 
 	let { activeSection }: { activeSection: AppSection } = $props();
+	let updaterOpen = $state(false);
+	let releases = $state<HpmRelease[]>([]);
+	let selectedReleaseId = $state<number | null>(null);
+	let updaterLoading = $state(false);
+	let updaterError = $state('');
+	let selectedRelease = $derived(
+		releases.find((release) => release.id === selectedReleaseId) ?? releases[0] ?? null
+	);
+
+	onMount(() => {
+		if (readAutoCheckHpmUpdates(localStorage)) void refreshReleases();
+	});
+
+	async function refreshReleases() {
+		updaterLoading = true;
+		updaterError = '';
+		try {
+			releases = await fetchHpmReleases();
+			if (!releases.some((release) => release.id === selectedReleaseId)) {
+				selectedReleaseId = releases[0]?.id ?? null;
+			}
+		} catch (error) {
+			updaterError = error instanceof Error ? error.message : 'Unable to check GitHub releases.';
+		} finally {
+			updaterLoading = false;
+		}
+	}
+
+	function openUpdater() {
+		updaterOpen = true;
+		if (releases.length === 0 && !updaterLoading) void refreshReleases();
+	}
+
+	function closeUpdater() {
+		updaterOpen = false;
+	}
+
+	function openSelectedRelease(url: string) {
+		if (url) window.open(url, '_blank', 'noopener,noreferrer');
+	}
+
+	function handleUpdaterBackdrop(event: MouseEvent) {
+		if (event.target === event.currentTarget) closeUpdater();
+	}
 
 	function handleSettingsClick(event: MouseEvent) {
 		event.preventDefault();
@@ -33,6 +84,19 @@
 		>
 	</nav>
 	<ul class="header-resource-links flex flex-row gap-4" aria-label="Resources">
+		<li>
+			<button
+				type="button"
+				class="hpm-version-button"
+				aria-haspopup="dialog"
+				aria-expanded={updaterOpen}
+				onclick={openUpdater}
+				title="Check for HPM releases"
+			>
+				<span>HPM</span>
+				<strong>v{CURRENT_HPM_VERSION}</strong>
+			</button>
+		</li>
 		<li>
 			<a
 				href="https://houpm.com"
@@ -68,6 +132,85 @@
 		</li>
 	</ul>
 </header>
+
+{#if updaterOpen}
+	<div class="updater-backdrop" role="presentation" onclick={handleUpdaterBackdrop}>
+		<dialog open class="updater-dialog" aria-labelledby="hpm-updater-title">
+			<header class="updater-header">
+				<div>
+					<p class="updater-eyebrow">HPM version</p>
+					<h2 id="hpm-updater-title">Current: v{CURRENT_HPM_VERSION}</h2>
+				</div>
+				<button
+					type="button"
+					class="updater-close"
+					aria-label="Close HPM updater"
+					onclick={closeUpdater}
+				>
+					Close
+				</button>
+			</header>
+
+			<div class="updater-body">
+				<div class="updater-actions">
+					<label for="hpm-release-select">Available release</label>
+					<select
+						id="hpm-release-select"
+						bind:value={selectedReleaseId}
+						disabled={updaterLoading || releases.length === 0}
+					>
+						{#if releases.length === 0}
+							<option value={null}>No releases loaded</option>
+						{:else}
+							{#each releases as release (release.id)}
+								<option value={release.id}>
+									{release.tag_name}{release.prerelease ? ' (pre-release)' : ''}
+								</option>
+							{/each}
+						{/if}
+					</select>
+					<button
+						type="button"
+						class="refresh-button"
+						onclick={() => void refreshReleases()}
+						disabled={updaterLoading}
+					>
+						{updaterLoading ? 'Checking...' : 'Refresh'}
+					</button>
+				</div>
+
+				{#if updaterError}
+					<p class="updater-error" role="alert">{updaterError}</p>
+				{:else if selectedRelease}
+					<section class="release-details" aria-live="polite">
+						<h3>{selectedRelease.name || selectedRelease.tag_name}</h3>
+						<p class="release-meta">
+							{selectedRelease.tag_name}
+							{#if selectedRelease.published_at}
+								· {new Date(selectedRelease.published_at).toLocaleDateString()}
+							{/if}
+							{#if selectedRelease.prerelease}
+								· Pre-release
+							{/if}
+						</p>
+						{#if selectedRelease.body}
+							<p class="release-notes">{selectedRelease.body.slice(0, 600)}</p>
+						{/if}
+						<button
+							type="button"
+							class="open-release-button"
+							onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
+						>
+							Open release
+						</button>
+					</section>
+				{:else if !updaterLoading}
+					<p class="updater-empty">No GitHub releases are available.</p>
+				{/if}
+			</div>
+		</dialog>
+	</div>
+{/if}
 
 <style>
 	.app-header {
@@ -109,6 +252,167 @@
 		background: rgba(255, 255, 255, 0.06);
 		color: var(--text);
 		outline: none;
+	}
+
+	.hpm-version-button {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 5px;
+		height: 34px;
+		padding: 7px 9px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		background: rgba(7, 14, 15, 0.48);
+		color: var(--text-dim);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+		cursor: pointer;
+	}
+
+	.hpm-version-button strong {
+		color: var(--text);
+		font-size: 11px;
+	}
+
+	.hpm-version-button:hover,
+	.hpm-version-button:focus-visible {
+		border-color: var(--line-strong);
+		background: rgba(255, 255, 255, 0.06);
+		outline: none;
+	}
+
+	.updater-backdrop {
+		position: fixed;
+		z-index: 100;
+		inset: 0;
+		display: grid;
+		place-items: start end;
+		padding: 72px 24px 24px;
+		background: rgba(4, 8, 9, 0.42);
+	}
+
+	.updater-dialog {
+		width: min(460px, calc(100vw - 32px));
+		max-height: calc(100dvh - 96px);
+		overflow-y: auto;
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--line-strong);
+		border-radius: 8px;
+		background: #111b1d;
+		color: var(--text);
+		box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+	}
+
+	.updater-header,
+	.updater-body {
+		padding: 20px;
+	}
+
+	.updater-header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.updater-eyebrow {
+		margin: 0 0 5px;
+		color: var(--text-dim);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+		text-transform: uppercase;
+	}
+
+	.updater-header h2,
+	.release-details h3 {
+		margin: 0;
+	}
+
+	.updater-close {
+		border: 0;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.updater-actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 8px;
+		align-items: end;
+	}
+
+	.updater-actions label {
+		grid-column: 1 / -1;
+		color: var(--text-dim);
+		font-size: 12px;
+	}
+
+	.updater-actions select {
+		min-width: 0;
+		height: 38px;
+		padding: 0 10px;
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: #0b1314;
+		color: var(--text);
+	}
+
+	.refresh-button,
+	.open-release-button {
+		height: 38px;
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.04);
+		color: var(--text);
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.refresh-button {
+		padding: 0 12px;
+	}
+
+	.release-details {
+		margin-top: 18px;
+		padding-top: 18px;
+		border-top: 1px solid var(--line);
+	}
+
+	.release-meta {
+		margin: 6px 0 12px;
+		color: var(--text-dim);
+		font-size: 12px;
+	}
+
+	.release-notes {
+		max-height: 180px;
+		overflow-y: auto;
+		white-space: pre-wrap;
+		color: var(--text-muted);
+		font-size: 13px;
+	}
+
+	.open-release-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0 14px;
+		border-color: rgba(228, 110, 88, 0.65);
+		background: rgba(228, 110, 88, 0.12);
+		text-decoration: none;
+	}
+
+	.updater-error,
+	.updater-empty {
+		margin: 18px 0 0;
+		color: var(--text-dim);
+	}
+
+	.updater-error {
+		color: #f19b88;
 	}
 
 	.header-resource-links :global(.resource-hpm-logo) {
