@@ -55,6 +55,7 @@
 	let showHighlightErrors = $state(true);
 	let previewHeight = $state(260);
 	let codePreviewElement = $state<HTMLElement | null>(null);
+	let editorErrorTooltip = $state<{ text: string; left: number; top: number } | null>(null);
 	let controlsDisabled = $derived(disabled || loading);
 	let editorDisabled = $derived(controlsDisabled || locked);
 	let resetDisabled = $derived(
@@ -154,7 +155,6 @@
 	}
 
 	function handleEditorPointerMove(event: PointerEvent): void {
-		if (!normalizedLockedRanges.length) return;
 		const textarea = event.currentTarget as HTMLTextAreaElement;
 		const style = getComputedStyle(textarea);
 		const rect = textarea.getBoundingClientRect();
@@ -183,11 +183,26 @@
 				Math.round((event.clientX - rect.left - paddingLeft + textarea.scrollLeft) / characterWidth)
 			)
 		);
-		onLockedRangeHover?.(findLockedRange(lineStart + column, lineStart + column + 1) ?? null);
+		const offset = lineStart + column;
+		onLockedRangeHover?.(findLockedRange(offset, offset + 1) ?? null);
+
+		if (showHighlightErrors) {
+			const errorRange = errorRanges.find((range) => offset >= range.start && offset <= range.end);
+			editorErrorTooltip = errorRange
+				? {
+						text: errorRange.description,
+						left: Math.min(event.clientX + 12, window.innerWidth - 12),
+						top: Math.min(event.clientY + 18, window.innerHeight - 12)
+					}
+				: null;
+		} else {
+			editorErrorTooltip = null;
+		}
 	}
 
 	function clearLockedRangeHover(): void {
 		onLockedRangeHover?.(null);
+		editorErrorTooltip = null;
 	}
 
 	function handleErrorPointerEnter(errorRange: ConfigErrorRange | undefined): void {
@@ -366,6 +381,16 @@
 				>
 					<LockKeyhole size={14} aria-hidden="true" />
 				</span>
+			{/if}
+			{#if editorErrorTooltip}
+				<div
+					class="config-error-tooltip"
+					role="tooltip"
+					style:left={`${editorErrorTooltip.left}px`}
+					style:top={`${editorErrorTooltip.top}px`}
+				>
+					{editorErrorTooltip.text}
+				</div>
 			{/if}
 		</div>
 	</div>
@@ -789,6 +814,22 @@
 		box-shadow:
 			inset 0 -1px 0 #e7a34f,
 			0 0 0 1px rgba(227, 151, 52, 0.5);
+	}
+
+	.config-error-tooltip {
+		position: fixed;
+		z-index: 10001;
+		max-width: min(320px, calc(100vw - 24px));
+		padding: 6px 8px;
+		border: 1px solid rgba(211, 232, 225, 0.18);
+		border-radius: 4px;
+		background: #17221f;
+		box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+		color: var(--text);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 12px;
+		line-height: 1.35;
+		pointer-events: none;
 	}
 
 	.config-preview-panel-fill-height .config-editable-diff .config-diff-pane,

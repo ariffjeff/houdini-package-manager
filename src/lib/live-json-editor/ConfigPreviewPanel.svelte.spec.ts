@@ -4,6 +4,32 @@ import { render } from 'vitest-browser-svelte';
 import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';
 
 describe('ConfigPreviewPanel.svelte', () => {
+	it('shows manual edit error descriptions without blocking text editing', async () => {
+		let editedText = '';
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "$MISSING/bin"\n}',
+			evaluatedVariables: {},
+			editable: true,
+			onEdit: (text: string) => (editedText = text)
+		});
+
+		const editor = page.getByRole('textbox', { name: 'Corrected package manifest JSON' });
+		const rect = editor.element().getBoundingClientRect();
+		editor.element().dispatchEvent(
+			new PointerEvent('pointermove', {
+				clientX: rect.left + 105,
+				clientY: rect.top + 40,
+				bubbles: true
+			})
+		);
+		await expect.element(page.getByRole('tooltip')).toBeInTheDocument();
+
+		await editor.fill('{"hpath":"C:/plugins"}');
+		await expect.element(editor).toHaveValue('{"hpath":"C:/plugins"}');
+		expect(editedText).toBe('{"hpath":"C:/plugins"}');
+	});
+
 	it('highlights unresolved variable calls by default and can disable highlighting', async () => {
 		render(ConfigPreviewPanel, {
 			originalText: '',
