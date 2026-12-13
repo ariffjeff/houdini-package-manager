@@ -107,9 +107,7 @@ describe('PluginInstallDialog.svelte', () => {
 			);
 			expect(aliasSelect).not.toBeNull();
 			expect(aliasSelect?.disabled).toBe(false);
-			expect(aliasSelect?.closest('label')?.classList.contains('config-fix-alias-choice')).toBe(
-				true
-			);
+			expect(aliasSelect?.closest('label')?.classList.contains('config-fix-toggle')).toBe(true);
 		}
 	});
 

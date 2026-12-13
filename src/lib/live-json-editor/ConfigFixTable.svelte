@@ -81,7 +81,7 @@
 					<td class:has-fatal={issue.severity === 'fatal'}>
 						<div class="config-table-issue">
 							{#if issueApplied(issue)}
-								<Check size={16} strokeWidth={2} aria-hidden="true" />
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
@@ -163,7 +163,7 @@
 								<label class="config-fix-toggle">
 									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 									<span>Replace with</span>
-									<label class="config-fix-alias-choice">
+									<span class="config-fix-alias-choice">
 										<select
 											aria-label="Replacement alias for deprecated path"
 											bind:value={state.legacyPathAlias}
@@ -172,7 +172,7 @@
 											<option value="hpath">hpath</option>
 											<option value="HOUDINI_PATH">HOUDINI_PATH</option>
 										</select>
-									</label>
+									</span>
 								</label>
 							</div>
 						{:else}
@@ -219,7 +219,7 @@
 					<td>
 						<div class="config-table-issue">
 							{#if state.applyPathAliasLocationFix}
-								<Check size={16} strokeWidth={2} aria-hidden="true" />
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
@@ -239,7 +239,7 @@
 					<td>
 						<div class="config-table-issue">
 							{#if state.applyPathAliasFix}
-								<Check size={16} strokeWidth={2} aria-hidden="true" />
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
@@ -259,7 +259,7 @@
 					<td>
 						<div class="config-table-issue">
 							{#if state.applySourcePathFix}
-								<Check size={16} strokeWidth={2} aria-hidden="true" />
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
@@ -293,7 +293,7 @@
 					<td>
 						<div class="config-table-issue">
 							{#if state.migrateLegacyPath}
-								<Check size={16} strokeWidth={2} aria-hidden="true" />
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
@@ -305,7 +305,7 @@
 							<label class="config-fix-toggle">
 								<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 								<span>Replace with</span>
-								<label class="config-fix-alias-choice">
+								<span class="config-fix-alias-choice">
 									<select
 										aria-label="Replacement alias for deprecated path"
 										bind:value={state.legacyPathAlias}
@@ -314,7 +314,7 @@
 										<option value="hpath">hpath</option>
 										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
 									</select>
-								</label>
+								</span>
 							</label>
 						</div>
 					</td>
@@ -409,6 +409,10 @@
 		flex: 0 0 auto;
 		margin-top: 1px;
 		color: #d7a84c;
+	}
+
+	.config-table-issue :global(.config-applied-check) {
+		color: #55b79d;
 	}
 
 	.config-fix-table td.has-fatal .config-table-issue :global(svg) {

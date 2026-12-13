@@ -121,7 +121,12 @@
 									]}
 								>
 									{#if issueApplied(issue)}
-										<Check size={14} strokeWidth={2} aria-hidden="true" />
+										<Check
+											class="config-applied-check"
+											size={14}
+											strokeWidth={2}
+											aria-hidden="true"
+										/>
 									{:else}
 										<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
 									{/if}
@@ -334,16 +339,16 @@
 										disabled={fixesDisabled}
 									/>
 									<span>Replace with</span>
-								</label>
-								<label class="config-fix-alias-choice">
-									<select
-										aria-label="Replacement alias for deprecated path"
-										bind:value={state.legacyPathAlias}
-										disabled={fixesDisabled}
-									>
-										<option value="hpath">hpath</option>
-										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-									</select>
+									<span class="config-fix-alias-choice">
+										<select
+											aria-label="Replacement alias for deprecated path"
+											bind:value={state.legacyPathAlias}
+											disabled={fixesDisabled}
+										>
+											<option value="hpath">hpath</option>
+											<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+										</select>
+									</span>
 								</label>
 							</div>
 						</div>
