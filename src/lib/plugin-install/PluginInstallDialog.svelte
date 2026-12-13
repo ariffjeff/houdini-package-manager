@@ -2175,8 +2175,9 @@
 
 	.install-package-chooser-row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-columns: auto auto;
 		align-items: center;
+		justify-content: start;
 		gap: 8px;
 	}
 
@@ -2438,6 +2439,7 @@
 	.install-manifest-select {
 		display: grid;
 		gap: 6px;
+		width: auto;
 		min-width: 0;
 		color: var(--text-muted);
 		font-size: 12px;
@@ -2455,6 +2457,14 @@
 		color: var(--text);
 		font: inherit;
 		font-size: 12px;
+	}
+
+	.install-manifest-select select {
+		width: max-content;
+		min-width: 180px;
+		height: 40px;
+		padding-top: 6px;
+		padding-bottom: 6px;
 	}
 
 	.install-manifest-select select:focus-visible,
@@ -3009,6 +3019,11 @@
 
 		.install-package-chooser-row {
 			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.install-manifest-select,
+		.install-manifest-select select {
+			width: 100%;
 		}
 
 		.install-manifest-mode-options {
