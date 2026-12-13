@@ -536,13 +536,6 @@
 </script>
 
 <div class="package-config-controls">
-	<header class="package-config-heading">
-		<div>
-			<strong>Package controls</strong>
-			<p>Edit recognized Houdini package keys without changing preserved JSON.</p>
-		</div>
-	</header>
-
 	{#if controls.length}
 		<section class="package-config-keyword-bank" aria-labelledby="package-keyword-bank-title">
 			<strong id="package-keyword-bank-title">Package keys</strong>
@@ -588,7 +581,32 @@
 							<p>{control.description}</p>
 						</div>
 						{#if present}
-							<span class="package-config-status">Configured</span>
+							{#if control.kind === 'environment'}
+								<div class="package-config-environment-history">
+									<button
+										type="button"
+										class="package-config-icon-button"
+										aria-label="Undo environment changes"
+										title="Undo environment changes"
+										disabled={disabled || environmentHistoryPast.length === 0}
+										onclick={undoEnvironmentChange}
+									>
+										<Undo2 size={14} strokeWidth={1.9} aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										class="package-config-icon-button"
+										aria-label="Redo environment changes"
+										title="Redo environment changes"
+										disabled={disabled || environmentHistoryFuture.length === 0}
+										onclick={redoEnvironmentChange}
+									>
+										<Redo2 size={14} strokeWidth={1.9} aria-hidden="true" />
+									</button>
+								</div>
+							{:else}
+								<span class="package-config-status">Configured</span>
+							{/if}
 						{/if}
 					</div>
 
@@ -965,28 +983,6 @@
 										<p class="package-config-empty-row">No environment variables configured.</p>
 									{/if}
 									<div class="package-config-environment-actions">
-										<div class="package-config-environment-history">
-											<button
-												type="button"
-												class="package-config-icon-button"
-												aria-label="Undo environment changes"
-												title="Undo environment changes"
-												disabled={disabled || environmentHistoryPast.length === 0}
-												onclick={undoEnvironmentChange}
-											>
-												<Undo2 size={14} strokeWidth={1.9} aria-hidden="true" />
-											</button>
-											<button
-												type="button"
-												class="package-config-icon-button"
-												aria-label="Redo environment changes"
-												title="Redo environment changes"
-												disabled={disabled || environmentHistoryFuture.length === 0}
-												onclick={redoEnvironmentChange}
-											>
-												<Redo2 size={14} strokeWidth={1.9} aria-hidden="true" />
-											</button>
-										</div>
 										<button
 											type="button"
 											class="package-config-button"
@@ -1063,7 +1059,6 @@
 		color: var(--text-muted);
 	}
 
-	.package-config-heading,
 	.package-config-preserved {
 		display: grid;
 		gap: 8px;
@@ -1073,13 +1068,11 @@
 		background: rgba(0, 0, 0, 0.1);
 	}
 
-	.package-config-heading strong,
 	.package-config-preserved strong {
 		color: var(--text-dim);
 		font-size: 12px;
 	}
 
-	.package-config-heading p,
 	.package-config-preserved p {
 		margin: 4px 0 0;
 		color: var(--text-muted);
@@ -1566,7 +1559,7 @@
 	.package-config-environment-actions {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 8px;
 	}
 
