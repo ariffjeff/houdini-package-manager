@@ -460,6 +460,104 @@ describe('InstallsPage.svelte', () => {
 			.not.toBeInTheDocument();
 	});
 
+	it('uses one font size for all textual content inside installation-history cards', () => {
+		const successDestination = 'C:/HPM/plugins/HistorySuccess';
+		const errorDestination = 'C:/HPM/plugins/HistoryError';
+		jobsMock.jobs = [
+			{
+				id: 'active-typography-job',
+				pluginId: 'active-typography-plugin',
+				pluginName: 'Active Typography Plugin',
+				version: 'v1.0.0',
+				installLabels: [],
+				status: 'working',
+				stage: 'installing',
+				message: 'Installing plugin files…'
+			},
+			{
+				id: 'history-success-typography-job',
+				pluginId: 'history-success-typography-plugin',
+				pluginName: 'History Success Plugin',
+				version: 'v1.0.0',
+				destinationPath: successDestination,
+				installLabels: ['Houdini 21.0'],
+				status: 'success',
+				stage: 'complete',
+				message: 'Installation completed.',
+				finishedAt: '2026-10-05T11:00:00.000Z',
+				recipe: makeRecipe(
+					'history-success-typography-plugin',
+					'History Success Plugin',
+					'v1.0.0',
+					'install:21.0',
+					successDestination
+				)
+			},
+			{
+				id: 'history-error-typography-job',
+				pluginId: 'history-error-typography-plugin',
+				pluginName: 'History Error Plugin',
+				version: 'v2.0.0',
+				destinationPath: errorDestination,
+				installLabels: ['Houdini 20.5'],
+				status: 'error',
+				stage: 'error',
+				message: 'The installation failed.',
+				finishedAt: '2026-10-06T11:00:00.000Z',
+				recipe: makeRecipe(
+					'history-error-typography-plugin',
+					'History Error Plugin',
+					'v2.0.0',
+					'install:20.5',
+					errorDestination
+				)
+			}
+		];
+		render(InstallsPage);
+
+		const history = page.getByRole('list', { name: 'Installation history' });
+		const successCard = history
+			.getByRole('listitem')
+			.filter({ hasText: 'History Success Plugin' })
+			.element();
+		const errorCard = history
+			.getByRole('listitem')
+			.filter({ hasText: 'History Error Plugin' })
+			.element();
+		const expectFontSize = (card: Element, selectors: string[]) => {
+			const fontSizes = selectors.map((selector) => {
+				const element = card.querySelector<HTMLElement>(selector);
+				expect(element, `Expected history card element matching "${selector}"`).not.toBeNull();
+				return getComputedStyle(element!).fontSize;
+			});
+
+			expect(fontSizes).toEqual(selectors.map(() => '12px'));
+		};
+
+		expectFontSize(successCard, [
+			'.history-title h3',
+			'.job-status',
+			'.history-summary',
+			'.history-targets',
+			'.history-destination',
+			'.history-footer time',
+			'.retry-button'
+		]);
+		expectFontSize(errorCard, [
+			'.history-title h3',
+			'.job-status',
+			'.history-summary',
+			'.history-targets',
+			'.history-message',
+			'.history-footer time',
+			'.retry-button'
+		]);
+		expect(
+			getComputedStyle(page.getByRole('heading', { name: 'Active Typography Plugin' }).element())
+				.fontSize
+		).toBe('15px');
+	});
+
 	it('separates working progress cards from compact, newest-first terminal history', async () => {
 		jobsMock.jobs = [
 			{

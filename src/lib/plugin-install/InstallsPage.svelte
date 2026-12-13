@@ -670,6 +670,7 @@
 		border: 1px solid var(--line);
 		border-radius: 7px;
 		background: rgba(255, 255, 255, 0.015);
+		font-size: 12px;
 	}
 
 	.history-item[data-status='success'] {
@@ -955,6 +956,18 @@
 
 	.retry-button {
 		padding: 6px 9px;
+	}
+
+	.history-item .history-title h3,
+	.history-item .job-status,
+	.history-item .history-summary,
+	.history-item .history-targets,
+	.history-item .history-message,
+	.history-item .history-destination,
+	.history-item .history-footer time,
+	.history-item .retry-button,
+	.history-item .job-action-error {
+		font-size: inherit;
 	}
 
 	.job-action-error {
