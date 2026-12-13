@@ -344,7 +344,6 @@
 				disabled={editor.state === 'loading' || editor.state === 'saving' || editMode === 'manual'}
 				idPrefix={`live-${install.id}`}
 				highlightedControllerId={hoveredConfigController}
-				onControllerHover={(controllerId) => (hoveredConfigController = controllerId)}
 			/>
 			<div class="editor-source-controls">
 				<label>

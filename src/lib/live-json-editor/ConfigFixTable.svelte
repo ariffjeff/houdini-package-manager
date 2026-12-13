@@ -11,7 +11,6 @@
 		manifestUninspected?: boolean;
 		manifestDraftError?: string;
 		highlightedControllerId?: string | null;
-		onControllerHover?: (controllerId: string | null) => void;
 	};
 
 	let {
@@ -21,8 +20,7 @@
 		manifestIssues = [],
 		manifestUninspected = false,
 		manifestDraftError = '',
-		highlightedControllerId = null,
-		onControllerHover
+		highlightedControllerId = null
 	}: Props = $props();
 
 	function issueFix(issue: PackageConfigIssue): string {
@@ -66,15 +64,6 @@
 									highlightedControllerId === 'manifest-draft-error')
 						}
 					]}
-					onpointerenter={() => {
-						if (issue.code === 'deprecated-path') onControllerHover?.('deprecated-path');
-						else if (issue.code === 'path-alias-conflict')
-							onControllerHover?.('path-alias-conflict');
-						else if (issue.code === 'path-alias-location')
-							onControllerHover?.('path-alias-location');
-						else if (issue.code === 'invalid-json') onControllerHover?.('manifest-draft-error');
-					}}
-					onpointerleave={() => onControllerHover?.(null)}
 				>
 					<td class:has-fatal={issue.severity === 'fatal'}>
 						<div class="config-table-issue">
@@ -194,8 +183,6 @@
 				<tr
 					class:config-fix-controller-highlighted={highlightedControllerId ===
 						'manifest-draft-error'}
-					onpointerenter={() => onControllerHover?.('manifest-draft-error')}
-					onpointerleave={() => onControllerHover?.(null)}
 				>
 					<td class="has-fatal"><span class="config-table-issue">{manifestDraftError}</span></td>
 					<td><span class="config-table-fix-note">Correct the JSON in the editor above.</span></td>
@@ -204,8 +191,6 @@
 			{#each state.undefinedVariableReferences as reference (reference)}
 				<tr
 					class:config-fix-controller-highlighted={highlightedControllerId === 'undefined-variable'}
-					onpointerenter={() => onControllerHover?.('undefined-variable')}
-					onpointerleave={() => onControllerHover?.(null)}
 				>
 					<td
 						><span class="config-table-issue">Undefined variable <code>${reference}</code></span
@@ -222,8 +207,6 @@
 				<tr
 					class:config-fix-controller-highlighted={highlightedControllerId ===
 						'path-alias-location'}
-					onpointerenter={() => onControllerHover?.('path-alias-location')}
-					onpointerleave={() => onControllerHover?.(null)}
 				>
 					<td><span class="config-table-issue">Path aliases are in invalid locations.</span></td>
 					<td>
@@ -235,11 +218,7 @@
 				</tr>
 			{/if}
 			{#if state.sourcePathFixCandidates.length}
-				<tr
-					class:config-fix-controller-highlighted={highlightedControllerId === 'source-path-fix'}
-					onpointerenter={() => onControllerHover?.('source-path-fix')}
-					onpointerleave={() => onControllerHover?.(null)}
-				>
+				<tr class:config-fix-controller-highlighted={highlightedControllerId === 'source-path-fix'}>
 					<td><span class="config-table-issue">The managed plugin source is missing.</span></td>
 					<td>
 						<label class="config-fix-toggle">
@@ -264,11 +243,7 @@
 				</tr>
 			{/if}
 			{#if state.config.path !== undefined && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
-				<tr
-					class:config-fix-controller-highlighted={highlightedControllerId === 'deprecated-path'}
-					onpointerenter={() => onControllerHover?.('deprecated-path')}
-					onpointerleave={() => onControllerHover?.(null)}
-				>
+				<tr class:config-fix-controller-highlighted={highlightedControllerId === 'deprecated-path'}>
 					<td><span class="config-table-issue">The deprecated path key is present.</span></td>
 					<td>
 						<label class="config-fix-toggle">

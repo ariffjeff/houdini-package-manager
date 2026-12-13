@@ -393,7 +393,6 @@
 						idPrefix="developer-config"
 						layout="stacked"
 						highlightedControllerId={hoveredConfigController}
-						onControllerHover={(controllerId) => (hoveredConfigController = controllerId)}
 					/>
 					<div class="developer-mode-switch">
 						<span id="developer-config-edit-mode-label">Edit mode</span>

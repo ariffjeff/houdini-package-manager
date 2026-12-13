@@ -912,7 +912,6 @@
 							manifestUninspected={!selectedManifestPreflight}
 							{manifestDraftError}
 							highlightedControllerId={hoveredConfigController}
-							onControllerHover={(controllerId) => (hoveredConfigController = controllerId)}
 						/>
 					{/if}
 				{:else}
