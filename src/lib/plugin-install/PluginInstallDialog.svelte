@@ -816,6 +816,28 @@
 		);
 	}
 
+	type BadgeTextSegment = {
+		text: string;
+		badge: boolean;
+	};
+
+	function badgeTextSegments(text: string): BadgeTextSegment[] {
+		const pattern =
+			/\$[A-Za-z_][A-Za-z0-9_]*|\bhpath\b|\bHOUDINI_PATH\b|\bpath\b|[A-Za-z]:[\\/][^\s]+|\b[v]?\d+(?:\.\d+)*\b|[^\s:;,]+\.json\b/g;
+		const segments: BadgeTextSegment[] = [];
+		let offset = 0;
+		for (const match of text.matchAll(pattern)) {
+			const start = match.index;
+			if (start > offset) {
+				segments.push({ text: text.slice(offset, start), badge: false });
+			}
+			segments.push({ text: match[0], badge: true });
+			offset = start + match[0].length;
+		}
+		if (offset < text.length) segments.push({ text: text.slice(offset), badge: false });
+		return segments;
+	}
+
 	function manifestIssueController(issueCode: string): ConfigControllerId {
 		switch (issueCode) {
 			case 'path-alias-location':
@@ -1560,7 +1582,12 @@
 								onpointerleave={() => (hoveredConfigController = null)}
 							>
 								<span class="install-config-issue-mark" aria-hidden="true"></span>
-								<span>{manifestDraftError}</span>
+								<span>
+									{#each badgeTextSegments(manifestDraftError) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
+										{#if segment.badge}<span class="install-text-badge">{segment.text}</span
+											>{:else}{segment.text}{/if}
+									{/each}
+								</span>
 							</li>
 						{:else}
 							{#each manifestIssues as issue, issueIndex (`${issue.code}:${issueIndex}`)}
@@ -1571,7 +1598,12 @@
 									onpointerleave={() => (hoveredConfigController = null)}
 								>
 									<span class="install-config-issue-mark" aria-hidden="true"></span>
-									<span>{issue.message}</span>
+									<span>
+										{#each badgeTextSegments(issue.message) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
+											{#if segment.badge}<span class="install-text-badge">{segment.text}</span
+												>{:else}{segment.text}{/if}
+										{/each}
+									</span>
 								</li>
 							{/each}
 						{/if}
@@ -1582,7 +1614,12 @@
 								onpointerleave={() => (hoveredConfigController = null)}
 							>
 								<span class="install-config-issue-mark" aria-hidden="true"></span>
-								<span>{unresolvedConfigIssueCount} unresolved config issues</span>
+								<span>
+									{#each badgeTextSegments(`${unresolvedConfigIssueCount} unresolved config issues`) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
+										{#if segment.badge}<span class="install-text-badge">{segment.text}</span
+											>{:else}{segment.text}{/if}
+									{/each}
+								</span>
 							</li>
 						{/if}
 						{#each generatedConfigWarnings as warning (warning)}
@@ -1593,7 +1630,12 @@
 								onpointerleave={() => (hoveredConfigController = null)}
 							>
 								<span class="install-config-issue-mark" aria-hidden="true"></span>
-								<span>{warning}</span>
+								<span>
+									{#each badgeTextSegments(warning) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
+										{#if segment.badge}<span class="install-text-badge">{segment.text}</span
+											>{:else}{segment.text}{/if}
+									{/each}
+								</span>
 							</li>
 						{/each}
 						{#if selectedInstallCount > 0 && !manifestDraftError && manifestIssues.length === 0 && unresolvedConfigIssueCount === 0 && generatedConfigWarnings.length === 0}
@@ -1624,7 +1666,12 @@
 										{#if change.kind === 'added'}+{:else if change.kind === 'removed'}−{:else}<span
 											></span>{/if}
 									</span>
-									<span>{change.label}</span>
+									<span>
+										{#each badgeTextSegments(change.label) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
+											{#if segment.badge}<span class="install-text-badge">{segment.text}</span
+												>{:else}{segment.text}{/if}
+										{/each}
+									</span>
 								</li>
 							{/each}
 						</ul>
@@ -2022,6 +2069,19 @@
 		flex: 0 0 auto;
 		border-radius: 50%;
 		background: #f08a24;
+	}
+
+	.install-text-badge {
+		display: inline;
+		padding: 1px 5px;
+		border: 1px solid rgba(211, 232, 225, 0.16);
+		border-radius: 4px;
+		background: rgba(211, 232, 225, 0.07);
+		color: var(--text);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 11px;
+		line-height: 1.25;
+		white-space: nowrap;
 	}
 
 	.install-config-issues.is-config-issue-highlighted .install-config-issues-list {

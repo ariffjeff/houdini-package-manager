@@ -227,6 +227,8 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect.element(page.getByText('Houdini targets: 1', { exact: true })).toBeInTheDocument();
+		const targetChange = page.getByText('Houdini targets: 1', { exact: true }).element();
+		expect(targetChange.querySelector('.install-text-badge')?.textContent?.trim()).toBe('1');
 
 		const changeItem = page
 			.getByText('Houdini targets: 1', { exact: true })
@@ -569,6 +571,11 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText(/unresolved variable value.*\$MISSING_ROOT/i))
 			.toBeVisible();
+		const variableBadge = page
+			.getByText(/unresolved variable value.*\$MISSING_ROOT/i)
+			.element()
+			.querySelector('.install-text-badge');
+		expect(variableBadge?.textContent?.trim()).toBe('$MISSING_ROOT');
 	});
 
 	it('warns when the generated config keeps a path alias in an invalid JSON location', async () => {
