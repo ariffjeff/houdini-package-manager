@@ -1,0 +1,351 @@
+import { page } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import type { ActivationTarget } from '$lib/activation-map/types';
+import type { HoudiniInstall, PackageManifestPreflight } from '$lib/houdini/types';
+import PluginInstallDialog from './PluginInstallDialog.svelte';
+
+const clientMocks = vi.hoisted(() => ({
+	runHoudiniPluginAction: vi.fn()
+}));
+
+vi.mock('$lib/houdini/client', () => clientMocks);
+
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+const install: HoudiniInstall = {
+	id: 'install:21.0',
+	label: 'Houdini 21.0',
+	version: '21.0',
+	build: '455',
+	platform: 'Windows',
+	architecture: 'x86_64',
+	role: 'Detected by hconfig',
+	hfs: 'C:/Program Files/Side Effects Software/Houdini 21.0.455',
+	hconfig: 'C:/Program Files/Side Effects Software/Houdini 21.0.455/bin/hconfig.exe',
+	userPreferences: 'C:/Users/test/Documents/houdini21.0',
+	packageDirectory: 'C:/Users/test/Documents/houdini21.0/packages',
+	packageRoots: [],
+	packageCount: 0,
+	packageFiles: [],
+	houdiniPath: [],
+	variables: {},
+	health: 'ready',
+	diagnostics: [],
+	scannedAt: '2026-09-06T00:00:00.000Z'
+};
+const discoveredSource = 'C:/Users/test/Desktop/plugins/ajtools';
+const hpmDestination = 'C:/Users/test/Documents/HPM/plugins/houdini-tools';
+
+function renderDialog(
+	onInstall = vi.fn(),
+	options: {
+		manifestPreflight?: Record<string, PackageManifestPreflight>;
+		targets?: ActivationTarget[];
+	} = {}
+) {
+	return render(PluginInstallDialog, {
+		plugin: {
+			id: 'github:example/houdini-tools',
+			name: 'Houdini Tools',
+			packageFile: 'houdini-tools.json',
+			manifestPreflight: options.manifestPreflight
+		},
+		versions: [{ value: 'v1.0.0', kind: 'tag' }],
+		installs: [install],
+		targets: options.targets ?? [],
+		remoteSourceOptions: [discoveredSource, hpmDestination],
+		hpmPluginDestination: hpmDestination,
+		installState: 'idle',
+		message: '',
+		presentation: 'page',
+		onClose: vi.fn(),
+		onCancel: vi.fn(),
+		onInstall
+	});
+}
+
+describe('PluginInstallDialog.svelte', () => {
+	it('shows the count of unresolved manifest and dynamic config issues without double counting rows', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy","hpath":"$MISSING","HOUDINI_PATH":"$MISSING"}',
+					recognized: true,
+					fatal: false,
+					issues: [
+						{
+							code: 'path-alias-location',
+							severity: 'warning',
+							message: 'Invalid alias location.'
+						},
+						{ code: 'path-alias-conflict', severity: 'warning', message: 'Duplicate aliases.' },
+						{ code: 'deprecated-path', severity: 'warning', message: 'Deprecated path.' }
+					]
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'warning',
+					artifactVersion: null,
+					packageFile: 'houdini-tools.json',
+					packagePath: null,
+					origin: null,
+					note: '',
+					undefinedVariableReferences: ['MISSING']
+				}
+			]
+		});
+
+		await expect
+			.element(page.getByText('3 unresolved config issues', { exact: true }))
+			.toBeInTheDocument();
+	});
+
+	it('reserves the warning space but hides it when there is a target and no unresolved rows', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'warning',
+					artifactVersion: null,
+					packageFile: 'houdini-tools.json',
+					packagePath: null,
+					origin: null,
+					note: '',
+					undefinedVariableReferences: []
+				}
+			]
+		});
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+
+		const warningLine = page.getByTestId('install-warning-line');
+		await expect.element(warningLine).toHaveAttribute('aria-hidden', 'true');
+		await expect.element(warningLine).toHaveAttribute('style', 'visibility: hidden;');
+		await expect
+			.element(page.getByText('0 unresolved config issues', { exact: true }))
+			.not.toBeVisible();
+	});
+
+	it('shows the missing install target warning when there are no config issues', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.toBeVisible();
+		await expect
+			.element(page.getByText('0 unresolved config issues', { exact: true }))
+			.not.toBeInTheDocument();
+	});
+
+	it('highlights only the Houdini installs fieldset until an install target is selected', async () => {
+		renderDialog();
+
+		const installsFieldset = page.getByRole('group', { name: /Houdini installs/ });
+		const normalBorderColor = getComputedStyle(
+			page.getByRole('group', { name: /After install/ }).element()
+		).borderColor;
+		expect(getComputedStyle(installsFieldset.element()).borderColor).toBe('rgb(240, 138, 36)');
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+
+		expect(getComputedStyle(installsFieldset.element()).borderColor).toBe(normalBorderColor);
+	});
+
+	it('highlights the config issues section until its unresolved issue is fixed', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy"}',
+					recognized: true,
+					fatal: false,
+					issues: [{ code: 'deprecated-path', severity: 'warning', message: 'Deprecated path.' }]
+				}
+			}
+		});
+
+		const configIssuesTable = page.getByRole('table', { name: 'Manifest issues and fixes' }).element();
+		const configIssuesSection = configIssuesTable.closest('.config-fix-table-shell') as HTMLElement;
+		const manifestColumn = configIssuesTable.closest('.install-manifest-column') as HTMLElement;
+		const normalBorderColor = getComputedStyle(
+			page.getByRole('group', { name: /After install/ }).element()
+		).borderColor;
+		expect(manifestColumn.classList.contains('has-unresolved-config-issues')).toBe(true);
+		expect(getComputedStyle(configIssuesSection).borderColor).toBe('rgb(240, 138, 36)');
+		await expect
+			.element(page.getByText('1 unresolved config issues', { exact: true }))
+			.toBeInTheDocument();
+
+		await page.getByRole('checkbox', { name: 'Replace deprecated path' }).click();
+
+		expect(manifestColumn.classList.contains('has-unresolved-config-issues')).toBe(false);
+		expect(getComputedStyle(configIssuesSection).borderColor).toBe(normalBorderColor);
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.toBeVisible();
+	});
+
+	it('shows the missing install target and config issue warnings together', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy"}',
+					recognized: true,
+					fatal: false,
+					issues: [{ code: 'deprecated-path', severity: 'warning', message: 'Deprecated path.' }]
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.toBeVisible();
+		await expect
+			.element(page.getByText('1 unresolved config issues', { exact: true }))
+			.toBeVisible();
+	});
+
+	it('hides the missing install target warning after selecting a target and retains the config count', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy"}',
+					recognized: true,
+					fatal: false,
+					issues: [{ code: 'deprecated-path', severity: 'warning', message: 'Deprecated path.' }]
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.toBeVisible();
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByText('1 unresolved config issues', { exact: true }))
+			.toBeVisible();
+	});
+
+	it('updates and removes the count as selected auto-fixes resolve issues', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy","hpath":"C:/plugins","HOUDINI_PATH":"C:/plugins"}',
+					recognized: true,
+					fatal: false,
+					issues: [
+						{ code: 'path-alias-conflict', severity: 'warning', message: 'Duplicate aliases.' },
+						{ code: 'deprecated-path', severity: 'warning', message: 'Deprecated path.' }
+					]
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText('2 unresolved config issues', { exact: true }))
+			.toBeInTheDocument();
+
+		await page.getByRole('checkbox', { name: 'Resolve duplicate path aliases' }).click();
+		await expect
+			.element(page.getByText('1 unresolved config issues', { exact: true }))
+			.toBeInTheDocument();
+
+		await page.getByRole('checkbox', { name: 'Replace deprecated path' }).click();
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.toBeVisible();
+	});
+
+	it('updates the count when editing the current draft resolves a preflight issue', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy"}',
+					recognized: true,
+					fatal: false,
+					issues: [{ code: 'deprecated-path', severity: 'warning', message: 'Deprecated path.' }]
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText('1 unresolved config issues', { exact: true }))
+			.toBeInTheDocument();
+
+		await page.getByRole('radio', { name: 'Manual edit' }).click();
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill('{"hpath":"C:/plugins"}');
+
+		await expect
+			.element(page.getByText('No Houdini install target selected', { exact: true }))
+			.toBeVisible();
+	});
+
+	it('opens the HPM folder without selecting its destination or submitting installation', async () => {
+		clientMocks.runHoudiniPluginAction.mockResolvedValue({
+			message: 'Opened HPM plugin folder.'
+		});
+		const onInstall = vi.fn();
+		renderDialog(onInstall);
+
+		const discoveredRadio = page.getByRole('radio', { name: /Discovered source/ });
+		const hpmRadio = page.getByRole('radio', { name: /HPM/ });
+		const openButton = page.getByRole('button', { name: 'Open HPM plugin folder' });
+		await expect.element(discoveredRadio).toBeChecked();
+		await expect.element(hpmRadio).not.toBeChecked();
+		await expect.element(openButton).toHaveAttribute('type', 'button');
+
+		await openButton.click();
+
+		expect(clientMocks.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'open-hpm-plugin-folder',
+			pluginId: 'github:example/houdini-tools',
+			installId: install.id
+		});
+		await expect.element(discoveredRadio).toBeChecked();
+		await expect.element(hpmRadio).not.toBeChecked();
+		await expect
+			.element(page.getByText('Opened HPM plugin folder.', { exact: true }))
+			.not.toBeInTheDocument();
+		expect(onInstall).not.toHaveBeenCalled();
+	});
+
+	it('surfaces errors when opening the HPM folder fails', async () => {
+		clientMocks.runHoudiniPluginAction.mockRejectedValue(new Error('Could not open folder.'));
+		renderDialog();
+
+		await page.getByRole('button', { name: 'Open HPM plugin folder' }).click();
+
+		await expect.element(page.getByRole('alert')).toHaveTextContent('Could not open folder.');
+	});
+});

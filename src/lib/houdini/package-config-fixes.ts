@@ -5,10 +5,17 @@ export type PackagePathAliasLocationIssue = {
 	houdiniPath: boolean;
 };
 
+export type PackagePathAliasConflict = {
+	hpathUsedAsVariable: boolean;
+	houdiniPathUsedAsVariable: boolean;
+};
+
 export type PackageConfigFixPlan = {
 	hpath?: string;
+	destinationOverride?: string;
 	pathAlias?: PackagePathAlias;
 	writeHpath?: boolean;
+	preserveVersion?: boolean;
 	migrateLegacyPath?: boolean;
 	preservePathAliases?: boolean;
 	keepPathAlias?: PackagePathAlias;
@@ -42,14 +49,32 @@ export function findPathAliasLocationIssue(
 	return issue.hpath || issue.houdiniPath ? issue : null;
 }
 
+export function findPathAliasConflict(
+	value: Record<string, unknown>
+): PackagePathAliasConflict | null {
+	if (!hasJsonKey(value, 'hpath') || !hasJsonKey(value, 'HOUDINI_PATH')) return null;
+
+	const references = new Set<string>();
+	collectVariableReferences(value, references);
+	return {
+		hpathUsedAsVariable: references.has('hpath'),
+		houdiniPathUsedAsVariable: references.has('HOUDINI_PATH')
+	};
+}
+
 export function applyPackageConfigFixes(
 	config: Record<string, unknown>,
 	plan: PackageConfigFixPlan
 ): Record<string, unknown> {
 	const packageValue = cloneJsonRecord(config);
-	delete packageValue.version;
+	if (plan.preserveVersion !== true) delete packageValue.version;
 	const shouldWriteHpath = plan.writeHpath !== false;
 	const targetAlias = plan.pathAlias ?? 'hpath';
+	const preserveLegacyPath =
+		plan.destinationOverride !== undefined &&
+		Object.prototype.hasOwnProperty.call(packageValue, 'path') &&
+		plan.migrateLegacyPath !== true;
+	if (preserveLegacyPath) packageValue.path = plan.destinationOverride;
 
 	if (plan.migrateLegacyPath !== false) {
 		rewritePackageVariableReferences(packageValue, 'path', targetAlias);
@@ -60,7 +85,9 @@ export function applyPackageConfigFixes(
 		}
 	}
 
-	if (plan.replacePathAlias) {
+	if (preserveLegacyPath) {
+		return packageValue;
+	} else if (plan.replacePathAlias) {
 		const replacedAlias = oppositePathAlias(plan.replacePathAlias);
 		rewritePackageVariableReferences(packageValue, replacedAlias, plan.replacePathAlias);
 		removePackageVariable(packageValue, replacedAlias);
@@ -91,7 +118,11 @@ function setPathAlias(
 	if (!value) return;
 	if (alias === 'HOUDINI_PATH') {
 		removeJsonKey(packageValue, alias);
-		const env = Array.isArray(packageValue.env) ? packageValue.env.filter(isRecord) : [];
+		const env = Array.isArray(packageValue.env)
+			? packageValue.env.filter(isRecord)
+			: isRecord(packageValue.env)
+				? [packageValue.env]
+				: [];
 		if (!env.length) env.push({});
 		env[0][alias] = value;
 		packageValue.env = env;
@@ -145,6 +176,30 @@ function rewritePackageVariableReferences(
 ): void {
 	const reference = new RegExp(`\\$${from}(?![A-Za-z0-9_])`, 'g');
 	rewriteJsonStrings(packageValue, reference, `$${to}`);
+}
+
+function hasJsonKey(value: unknown, key: string): boolean {
+	if (Array.isArray(value)) return value.some((entry) => hasJsonKey(entry, key));
+	if (!isRecord(value)) return false;
+	return (
+		Object.prototype.hasOwnProperty.call(value, key) ||
+		Object.values(value).some((entry) => hasJsonKey(entry, key))
+	);
+}
+
+function collectVariableReferences(value: unknown, references: Set<string>): void {
+	if (typeof value === 'string') {
+		for (const match of value.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)/g)) {
+			references.add(match[1]);
+		}
+		return;
+	}
+	if (Array.isArray(value)) {
+		for (const entry of value) collectVariableReferences(entry, references);
+		return;
+	}
+	if (!isRecord(value)) return;
+	for (const entry of Object.values(value)) collectVariableReferences(entry, references);
 }
 
 function rewriteJsonStrings(value: unknown, pattern: RegExp, replacement: string): void {

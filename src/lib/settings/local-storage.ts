@@ -4,7 +4,8 @@ export const HPM_STORAGE_KEYS = {
 	activityHistory: 'hpm:activity-history',
 	activitySettings: 'hpm:activity-settings',
 	lastSelectedNode: 'hpm:last-selected-node',
-	pinnedPluginUpdates: 'hpm:pinned-plugin-updates'
+	pinnedPluginUpdates: 'hpm:pinned-plugin-updates',
+	dismissedInstallHistory: 'hpm:install-history-dismissed'
 } as const;
 
 export type HpmLocalDataKind = 'activity' | 'pinned-updates' | 'all';
@@ -32,6 +33,7 @@ export function clearHpmLocalData(
 	if (kind === 'activity') {
 		storage.removeItem(HPM_STORAGE_KEYS.activityHistory);
 		storage.removeItem(HPM_STORAGE_KEYS.activitySettings);
+		storage.removeItem(HPM_STORAGE_KEYS.dismissedInstallHistory);
 		return;
 	}
 

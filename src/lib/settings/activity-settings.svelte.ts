@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import type { ActivityEvent } from '$lib/activity/types';
+import { recordActivityEvent, trimActivityHistory } from '$lib/activity/activity-history.svelte';
 
 export const DEFAULT_ACTIVITY_HISTORY_RETENTION = 100;
 export const MIN_ACTIVITY_HISTORY_RETENTION = 0;
@@ -26,14 +26,14 @@ export function normalizeActivityHistoryRetention(value: number) {
 function trimStoredActivityHistory(retention: number) {
 	try {
 		const stored = localStorage.getItem(activityHistoryStorageKey);
-		if (!stored) return;
-
-		const parsed: unknown = JSON.parse(stored);
-		if (Array.isArray(parsed)) {
-			localStorage.setItem(activityHistoryStorageKey, JSON.stringify(parsed.slice(0, retention)));
+		if (stored) {
+			const parsed: unknown = JSON.parse(stored);
+			if (Array.isArray(parsed)) {
+				localStorage.setItem(activityHistoryStorageKey, JSON.stringify(parsed.slice(0, retention)));
+			}
 		}
 	} catch {
-		return;
+		// Settings remain usable when browser storage is unavailable.
 	}
 }
 
@@ -64,6 +64,7 @@ export function getActivityHistoryRetention() {
 export function setActivityHistoryRetention(value: number) {
 	const retention = normalizeActivityHistoryRetention(value);
 	settings.activityHistoryRetention = retention;
+	trimActivityHistory(retention);
 
 	if (!browser) return retention;
 
@@ -83,25 +84,13 @@ export function setActivityHistoryRetention(value: number) {
 export function recordActivitySettingsSaved(retention: number) {
 	if (!browser || retention <= 0) return;
 
-	try {
-		const stored = localStorage.getItem(activityHistoryStorageKey);
-		const parsed: unknown = stored ? JSON.parse(stored) : [];
-		const existingEvents = Array.isArray(parsed) ? parsed : [];
-		const timestamp = new Date().toISOString();
-		const event: ActivityEvent = {
-			id: `${timestamp}-settings`,
-			timestamp,
+	recordActivityEvent(
+		{
 			kind: 'config',
 			status: 'success',
 			title: 'Settings saved',
 			detail: `Activity history retention set to ${retention} event${retention === 1 ? '' : 's'}`
-		};
-
-		localStorage.setItem(
-			activityHistoryStorageKey,
-			JSON.stringify([event, ...existingEvents].slice(0, retention))
-		);
-	} catch {
-		return;
-	}
+		},
+		retention
+	);
 }

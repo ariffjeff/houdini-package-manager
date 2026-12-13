@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import { readJsonObject, sendJson } from '../http-json.js';
 import type {
 	HoudiniPluginAction,
 	HoudiniScanRequest,
@@ -12,12 +13,14 @@ import {
 	scanHoudiniWorkspace
 } from './discovery.js';
 import { installHoudiniPlugin, runHoudiniPluginAction } from './installer.js';
+import type { InstallProgress } from '../../houdini/types.js';
 
 const endpoint = '/__hpm/houdini/installs';
 const snapshotEndpoint = '/__hpm/houdini/snapshot';
 const clearCacheEndpoint = '/__hpm/houdini/clear-cache';
 const scanEndpoint = '/__hpm/houdini/scan';
 const installEndpoint = '/__hpm/houdini/install';
+const installProgressEndpoint = '/__hpm/houdini/install-progress';
 const pluginActionEndpoint = '/__hpm/houdini/plugin-action';
 
 export function houdiniDiscoveryPlugin(): Plugin {
@@ -27,6 +30,11 @@ export function houdiniDiscoveryPlugin(): Plugin {
 		next: (error?: unknown) => void
 	) => {
 		const url = new URL(request.url ?? '/', 'http://localhost');
+		if (request.method === 'POST' && url.pathname === installProgressEndpoint) {
+			await handleInstallProgressRequest(request, response);
+			return;
+		}
+
 		const isDiscoveryRequest = request.method === 'GET' && url.pathname === endpoint;
 		const isSnapshotRequest = request.method === 'GET' && url.pathname === snapshotEndpoint;
 		const isClearCacheRequest = request.method === 'POST' && url.pathname === clearCacheEndpoint;
@@ -60,34 +68,27 @@ export function houdiniDiscoveryPlugin(): Plugin {
 					: isClearCacheRequest
 						? await clearHoudiniDiscoveryCache()
 						: isScanRequest
-							? await scanHoudiniWorkspace(await readJsonBody<HoudiniScanRequest>(request))
+							? await scanHoudiniWorkspace(
+									await readJsonObject<HoudiniScanRequest>(request, 'Install')
+								)
 							: isInstallRequest
 								? await installHoudiniPlugin(
-										await readJsonBody<InstallPluginRequest>(request),
+										await readJsonObject<InstallPluginRequest>(request, 'Install'),
 										abortController.signal
 									)
 								: await runHoudiniPluginAction(
-										await readJsonBody<HoudiniPluginAction>(request),
+										await readJsonObject<HoudiniPluginAction>(request, 'Install'),
 										abortController.signal
 									);
 			if (isSnapshotRequest && !result) {
-				response.statusCode = 404;
-				response.setHeader('content-type', 'application/json; charset=utf-8');
-				response.end(JSON.stringify({ error: 'No saved Houdini discovery snapshot exists.' }));
+				sendJson(response, 404, { error: 'No saved Houdini discovery snapshot exists.' });
 				return;
 			}
-			response.statusCode = 200;
-			response.setHeader('content-type', 'application/json; charset=utf-8');
-			response.setHeader('cache-control', 'no-store');
-			response.end(JSON.stringify(isClearCacheRequest ? { cleared: true } : result));
+			sendJson(response, 200, isClearCacheRequest ? { cleared: true } : result, 'no-store');
 		} catch (error) {
-			response.statusCode = 500;
-			response.setHeader('content-type', 'application/json; charset=utf-8');
-			response.end(
-				JSON.stringify({
-					error: error instanceof Error ? error.message : String(error)
-				})
-			);
+			sendJson(response, 500, {
+				error: error instanceof Error ? error.message : String(error)
+			});
 		}
 	};
 
@@ -102,17 +103,63 @@ export function houdiniDiscoveryPlugin(): Plugin {
 	};
 }
 
-async function readJsonBody<T>(request: IncomingMessage): Promise<T> {
-	let body = '';
-	for await (const chunk of request) {
-		body += chunk.toString();
-		if (body.length > 64 * 1024) throw new Error('Install request is too large.');
-	}
-	const value: unknown = JSON.parse(body);
-	if (!isRecord(value)) throw new Error('Install request must be a JSON object.');
-	return value as T;
-}
+async function handleInstallProgressRequest(
+	request: IncomingMessage,
+	response: ServerResponse
+): Promise<void> {
+	try {
+		const installRequest = await readJsonObject<InstallPluginRequest>(request, 'Install');
+		const abortController = new AbortController();
+		const abortInstall = () => {
+			if (!response.writableEnded) abortController.abort();
+		};
+		request.once('aborted', abortInstall);
+		response.once('close', abortInstall);
+		response.writeHead(200, {
+			'content-type': 'application/x-ndjson; charset=utf-8',
+			'cache-control': 'no-store',
+			'x-accel-buffering': 'no'
+		});
+		response.flushHeaders();
+		const writeEvent = (
+			event:
+				| { type: 'progress'; progress: InstallProgress }
+				| {
+						type: 'complete';
+						result: Awaited<ReturnType<typeof installHoudiniPlugin>>;
+				  }
+				| { type: 'error'; error: string }
+		) => {
+			if (response.destroyed || response.writableEnded) return;
+			response.write(`${JSON.stringify(event)}\n`);
+		};
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
+		try {
+			const result = await installHoudiniPlugin(
+				installRequest,
+				abortController.signal,
+				(progress) => writeEvent({ type: 'progress', progress })
+			);
+			writeEvent({ type: 'complete', result });
+		} catch (error) {
+			writeEvent({
+				type: 'error',
+				error: error instanceof Error ? error.message : String(error)
+			});
+		}
+		if (!response.destroyed && !response.writableEnded) response.end();
+	} catch (error) {
+		if (!response.headersSent) {
+			sendJson(response, 500, {
+				error: error instanceof Error ? error.message : String(error)
+			});
+		} else if (!response.destroyed && !response.writableEnded) {
+			response.end(
+				`${JSON.stringify({
+					type: 'error',
+					error: error instanceof Error ? error.message : String(error)
+				})}\n`
+			);
+		}
+	}
 }

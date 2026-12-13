@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { scanHoudiniWorkspace } from './discovery.js';
 import { applyPackageConfigFixes } from '../../houdini/package-config-fixes.js';
@@ -13,6 +13,8 @@ export async function runPluginAction(
 	request: Exclude<HoudiniPluginAction, { action: 'migrate-configs' | 'run-hconfig' }>
 ): Promise<HoudiniPluginActionResponse> {
 	if (request.action === 'open-path') return openInstallPath(request);
+	if (request.action === 'open-hpm-plugin-folder') return openHpmPluginFolder(request);
+	if (request.action === 'open-install-destination') return openInstallDestination(request);
 	if (!request || typeof request.pluginId !== 'string' || !request.pluginId.trim()) {
 		throw new Error('A plugin id is required.');
 	}
@@ -68,6 +70,16 @@ export async function runPluginAction(
 		};
 	}
 	if (request.action === 'update-config') {
+		if (request.configText !== undefined) {
+			if (typeof request.configText !== 'string' || !request.configText.trim()) {
+				throw new Error('Manual config text must be a non-empty JSON string.');
+			}
+			await writePackageConfigText(target.packagePath, request.configText);
+			return {
+				message: `Updated ${target.packageFile}.`,
+				discovery: await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] })
+			};
+		}
 		if (
 			request.writeHpath !== false &&
 			request.keepPathAlias !== 'HOUDINI_PATH' &&
@@ -138,6 +150,24 @@ export async function readPackageValue(packagePath: string): Promise<Record<stri
 	}
 }
 
+export async function writePackageConfigText(
+	packagePath: string,
+	configText: string
+): Promise<void> {
+	if (!configText.trim()) throw new Error('Manual config text must be a non-empty JSON string.');
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(configText) as unknown;
+	} catch (error) {
+		throw new Error(
+			`Manual config text must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+			{ cause: error }
+		);
+	}
+	if (!isRecord(parsed)) throw new Error('Manual config JSON root must be an object.');
+	await writeFile(packagePath, `${configText.trimEnd()}\n`, 'utf8');
+}
+
 export async function writePackageValue(
 	packagePath: string,
 	packageValue: Record<string, unknown>
@@ -177,6 +207,93 @@ async function openInstallPath(
 	return { message: `Opened ${path.basename(pathToOpen)}.` };
 }
 
+async function openHpmPluginFolder(
+	request: Extract<HoudiniPluginAction, { action: 'open-hpm-plugin-folder' }>
+): Promise<HoudiniPluginActionResponse> {
+	if (typeof request.pluginId !== 'string' || !request.pluginId.trim())
+		throw new Error('A plugin id is required.');
+	if (typeof request.installId !== 'string' || !request.installId.trim())
+		throw new Error('An install id is required.');
+
+	const pluginIdParts = request.pluginId.trim().split(':');
+	let pluginSlug: string | undefined;
+	if (pluginIdParts.length === 2 && pluginIdParts[0] === 'package') {
+		const packageSlug = pluginIdParts[1];
+		if (/^[a-z0-9-]+$/.test(packageSlug)) pluginSlug = packageSlug;
+	} else if (pluginIdParts.length === 2 && pluginIdParts[0] === 'github') {
+		const repositoryParts = pluginIdParts[1].split('/');
+		if (
+			repositoryParts.length === 2 &&
+			repositoryParts.every((part) => /^[a-z0-9_.-]+$/i.test(part) && part !== '.' && part !== '..')
+		) {
+			pluginSlug = repositoryParts[1].toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+		}
+	}
+	if (
+		!pluginSlug ||
+		pluginSlug === '.' ||
+		pluginSlug === '..' ||
+		/[\\/:*?"<>|\0]/.test(pluginSlug)
+	) {
+		throw new Error('The plugin id cannot be used as an HPM folder name.');
+	}
+
+	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const install = current.installs.find((candidate) => candidate.id === request.installId);
+	if (!install) throw new Error('The Houdini install was not found.');
+	if (!install.userPreferences || !path.isAbsolute(install.userPreferences)) {
+		throw new Error('The Houdini install has no valid user preferences folder.');
+	}
+
+	const pluginsDirectory = path.join(path.dirname(install.userPreferences), 'HPM', 'plugins');
+	await mkdir(pluginsDirectory, { recursive: true });
+	const pluginDirectory = path.join(pluginsDirectory, pluginSlug);
+	const target = (await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory;
+	await openPath(target);
+	return {
+		message: target === pluginDirectory ? 'Opened HPM plugin folder.' : 'Opened HPM plugins folder.'
+	};
+}
+
+async function openInstallDestination(
+	request: Extract<HoudiniPluginAction, { action: 'open-install-destination' }>
+): Promise<HoudiniPluginActionResponse> {
+	if (typeof request.pluginId !== 'string' || !request.pluginId.trim()) {
+		throw new Error('A plugin id is required.');
+	}
+	if (typeof request.installId !== 'string' || !request.installId.trim()) {
+		throw new Error('An install id is required.');
+	}
+	if (
+		typeof request.destinationPath !== 'string' ||
+		!request.destinationPath.trim() ||
+		/[\0\r\n]/.test(request.destinationPath) ||
+		!path.isAbsolute(request.destinationPath)
+	) {
+		throw new Error('An absolute plugin destination path is required.');
+	}
+	if (request.mode !== 'open' && request.mode !== 'reveal') {
+		throw new Error('A valid plugin destination action mode is required.');
+	}
+
+	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const install = current.installs.find((candidate) => candidate.id === request.installId);
+	if (!install) throw new Error('The Houdini install was not found.');
+
+	const destinationPath = path.normalize(request.destinationPath);
+	const destinationExists = await isDirectory(destinationPath);
+	const folderToOpen = destinationExists ? destinationPath : path.dirname(destinationPath);
+	if (!destinationExists) await mkdir(folderToOpen, { recursive: true });
+	await openPath(folderToOpen, destinationExists ? request.mode : 'open');
+	return {
+		message: destinationExists
+			? request.mode === 'reveal'
+				? 'Revealed plugin installation folder.'
+				: 'Opened plugin installation folder.'
+			: 'Opened the parent folder for plugin installation.'
+	};
+}
+
 function validHpath(value: string | undefined): value is string {
 	return typeof value === 'string' && Boolean(value.trim()) && !/[\0\r\n]/.test(value);
 }
@@ -206,7 +323,7 @@ async function setPackageEnabled(packagePath: string, enabled: boolean): Promise
 	packageValue.enable = enabled;
 	await writePackageValue(packagePath, packageValue);
 }
-async function openPath(target: string): Promise<void> {
+async function openPath(target: string, mode: 'open' | 'reveal' = 'open'): Promise<void> {
 	let targetStats;
 	try {
 		targetStats = await stat(target);
@@ -219,12 +336,19 @@ async function openPath(target: string): Promise<void> {
 	const command =
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
 	const normalizedTarget = path.normalize(target);
+	const reveal = mode === 'reveal';
 	const args =
 		process.platform === 'win32'
-			? targetStats.isDirectory()
-				? ['/d', '/c', 'start', '', '/b', 'explorer.exe', normalizedTarget]
-				: ['/d', '/c', 'start', '', '/b', normalizedTarget]
-			: [normalizedTarget];
+			? reveal
+				? ['/d', '/c', 'start', '', '/b', 'explorer.exe', `/select,${normalizedTarget}`]
+				: targetStats.isDirectory()
+					? ['/d', '/c', 'start', '', '/b', 'explorer.exe', normalizedTarget]
+					: ['/d', '/c', 'start', '', '/b', normalizedTarget]
+			: process.platform === 'darwin'
+				? reveal
+					? ['-R', normalizedTarget]
+					: [normalizedTarget]
+				: [reveal ? path.dirname(normalizedTarget) : normalizedTarget];
 	const child = spawn(command, args, { stdio: 'ignore', windowsHide: true });
 	child.unref?.();
 }

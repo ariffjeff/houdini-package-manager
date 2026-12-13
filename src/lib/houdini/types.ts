@@ -105,6 +105,30 @@ export type PackagePathAliasConflict = {
 	houdiniPathUsedAsVariable: boolean;
 };
 
+export type PackageConfigIssueCode =
+	| 'invalid-json'
+	| 'non-object'
+	| 'unrecognized-config'
+	| 'path-alias-conflict'
+	| 'path-alias-location'
+	| 'deprecated-path'
+	| 'known-issue'
+	| 'inspection-unavailable'
+	| 'manifest-too-large';
+
+export type PackageConfigIssue = {
+	code: PackageConfigIssueCode;
+	severity: 'fatal' | 'warning';
+	message: string;
+};
+
+export type PackageManifestPreflight = {
+	content?: string;
+	recognized: boolean;
+	fatal: boolean;
+	issues: PackageConfigIssue[];
+};
+
 export type HoudiniDiscoveryResponse = {
 	installs: HoudiniInstall[];
 	plugins: PluginRecord[];
@@ -134,8 +158,16 @@ export type HoudiniDiscoveryResponse = {
 	diagnostics: HoudiniDiscoveryDiagnostic[];
 };
 
-export type InstallPluginRequest = {
-	pluginId: string;
+export type InstallPluginIdentity =
+	| { pluginId: string; repositoryUrl?: never; packageFile?: string }
+	| { repositoryUrl: string; pluginId?: never; packageFile?: string };
+
+export type InstallPluginRequest = InstallPluginIdentity & {
+	packageFile?: string;
+	generatedConfigText?: string;
+	correctedConfigText?: string;
+	includeHpmMetadata?: boolean;
+	pluginName?: string;
 	version: string;
 	installIds: string[];
 	destinationPath: string;
@@ -144,6 +176,12 @@ export type InstallPluginRequest = {
 export type InstallPluginResponse = {
 	message: string;
 	discovery: HoudiniDiscoveryResponse;
+};
+
+export type InstallProgress = {
+	stage: 'downloading' | 'resolving' | 'checking-out' | 'installing';
+	percentage?: number;
+	message: string;
 };
 
 export type HoudiniPluginMigrationRequest = {
@@ -159,12 +197,21 @@ export type HoudiniPluginAction =
 	| HoudiniPluginMigrationRequest
 	| { action: 'run-hconfig'; installId: string; expandShortPaths?: boolean }
 	| { action: 'open-path'; installId: string; path: string }
+	| { action: 'open-hpm-plugin-folder'; pluginId: string; installId: string }
+	| {
+			action: 'open-install-destination';
+			pluginId: string;
+			installId: string;
+			destinationPath: string;
+			mode: 'open' | 'reveal';
+	  }
 	| { action: 'open-config'; pluginId: string; installId: string }
 	| { action: 'get-config'; pluginId: string; installId: string }
 	| ({
 			action: 'update-config';
 			pluginId: string;
 			installId: string;
+			configText?: string;
 	  } & PackageConfigFixPlan)
 	| { action: 'open-package-folder'; pluginId: string; installId: string }
 	| { action: 'open-source'; pluginId: string; sourcePath: string }

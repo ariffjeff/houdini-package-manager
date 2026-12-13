@@ -1,4 +1,5 @@
 import type { ActivityEvent } from './types';
+import { normalizeInstallJobRecipe } from '$lib/plugin-install/types';
 
 export const ACTIVITY_HISTORY_STORAGE_KEY = 'hpm:activity-history';
 
@@ -23,7 +24,23 @@ export function parseActivityEvents(value: string | null, retention: number): Ac
 
 	try {
 		const parsed: unknown = JSON.parse(value);
-		return Array.isArray(parsed) ? parsed.filter(isActivityEvent).slice(0, retention) : [];
+		if (!Array.isArray(parsed)) return [];
+
+		return parsed
+			.filter(isActivityEvent)
+			.map((event) => {
+				const install = event.install;
+				if (!install?.recipe) return event;
+
+				return {
+					...event,
+					install: {
+						...install,
+						recipe: normalizeInstallJobRecipe(install.recipe)
+					}
+				};
+			})
+			.slice(0, retention);
 	} catch {
 		return [];
 	}

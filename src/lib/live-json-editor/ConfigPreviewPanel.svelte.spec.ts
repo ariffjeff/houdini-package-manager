@@ -1,0 +1,76 @@
+import { page } from 'vitest/browser';
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';
+
+describe('ConfigPreviewPanel.svelte', () => {
+	it('shares diff, edit, and raw-original modes', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '{\n  "path": "old"\n}',
+			previewText: '{\n  "hpath": "new"\n}',
+			editable: true
+		});
+
+		const diffToggle = page.getByRole('checkbox', { name: 'Show diff' });
+		const rawToggle = page.getByRole('checkbox', { name: 'Show raw' });
+
+		await expect.element(diffToggle).not.toBeChecked();
+		await expect.element(page.getByText('"hpath": "new"')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
+			.toBeInTheDocument();
+
+		await diffToggle.click();
+		await expect.element(diffToggle).toBeChecked();
+		await expect.element(page.getByText('"path": "old"')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
+			.toBeInTheDocument();
+
+		await rawToggle.click();
+		await expect.element(diffToggle).not.toBeChecked();
+		await expect.element(page.getByText('"path": "old"')).toBeInTheDocument();
+	});
+
+	it('keeps editing on the canonical text when the diff contains removed rows', async () => {
+		const original = '{\n  "path": "old",\n  "enabled": true\n}';
+		const preview = '{\n  "hpath": "new",\n  "enabled": true\n}';
+		let editedText = '';
+
+		render(ConfigPreviewPanel, {
+			originalText: original,
+			previewText: preview,
+			editable: true,
+			onEdit: (text: string) => (editedText = text)
+		});
+
+		await page.getByRole('checkbox', { name: 'Show diff' }).click();
+		await expect.element(page.getByText('"path": "old"')).toBeInTheDocument();
+		const editor = page.getByRole('textbox', { name: 'Corrected package manifest JSON' });
+		const editedPreview = preview.replace('"new"', '"custom"');
+		await editor.fill(editedPreview);
+
+		await expect.element(editor).toHaveValue(editedPreview);
+		expect(editedText).toBe(editedPreview);
+	});
+
+	it('rejects edits that touch a controlled config range', async () => {
+		const source = '{\n  "path": "old",\n  "enabled": true\n}';
+		const pathStart = source.indexOf('"path"');
+		const pathEnd = source.indexOf(',', pathStart);
+		let editedText = '';
+
+		render(ConfigPreviewPanel, {
+			originalText: source,
+			previewText: source,
+			editable: true,
+			lockedRanges: [{ start: pathStart, end: pathEnd, controllerId: 'plugin-destination' }],
+			onEdit: (text: string) => (editedText = text)
+		});
+
+		const editor = page.getByRole('textbox', { name: 'Corrected package manifest JSON' });
+		await editor.fill(source.replace('"old"', '"custom"'));
+		await expect.element(editor).toHaveValue(source);
+		expect(editedText).toBe('');
+	});
+});

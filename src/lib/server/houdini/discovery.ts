@@ -24,7 +24,12 @@ import type {
 	PluginVersionSource
 } from '../../houdini/types.js';
 import { packageConfigIssueKinds, packageConfigIssueMessages } from '../../houdini/known-issues.js';
-import { findPathAliasLocationIssue } from '../../houdini/package-config-fixes.js';
+import {
+	findPathAliasConflict,
+	findPathAliasLocationIssue
+} from '../../houdini/package-config-fixes.js';
+
+export { findPathAliasConflict } from '../../houdini/package-config-fixes.js';
 
 const execFileAsync = promisify(execFile);
 const isWindows = process.platform === 'win32';
@@ -892,7 +897,7 @@ async function readPackageConfigs(
 			const packageConfig: PackageConfig = {
 				plugin: {
 					id: pluginId,
-					name: formatPackageName(entry.name),
+					name: repositoryNameFromUrl(git?.repositoryUrl) ?? formatPackageName(entry.name),
 					author: git?.author ?? undefined,
 					description: missingPaths.length
 						? existingPaths.length
@@ -1229,19 +1234,6 @@ export function findUndefinedVariableReferences(
 		.sort((left, right) => left.localeCompare(right));
 }
 
-export function findPathAliasConflict(
-	value: Record<string, unknown>
-): PackagePathAliasConflict | null {
-	if (!hasJsonKey(value, 'hpath') || !hasJsonKey(value, 'HOUDINI_PATH')) return null;
-
-	const references = new Set<string>();
-	collectVariableReferences(value, references);
-	return {
-		hpathUsedAsVariable: references.has('hpath'),
-		houdiniPathUsedAsVariable: references.has('HOUDINI_PATH')
-	};
-}
-
 function mergePathAliasConflicts(
 	left: PackagePathAliasConflict | null,
 	right: PackagePathAliasConflict | null
@@ -1542,6 +1534,19 @@ export function githubAccountFromRepositoryUrl(repositoryUrl: string | null): st
 
 		const account = url.pathname.split('/').filter(Boolean)[0];
 		return account ? decodeURIComponent(account) : null;
+	} catch {
+		return null;
+	}
+}
+
+export function repositoryNameFromUrl(repositoryUrl: string | null | undefined): string | null {
+	if (!repositoryUrl) return null;
+
+	try {
+		const url = new URL(repositoryUrl);
+		const repository = url.pathname.split('/').filter(Boolean).at(-1);
+		if (!repository) return null;
+		return decodeURIComponent(repository).replace(/\.git$/i, '') || null;
 	} catch {
 		return null;
 	}

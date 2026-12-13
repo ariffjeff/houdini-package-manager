@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { mkdir, readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,39 @@ const validInstallRequest = {
 	installIds: ['install:19.5'],
 	destinationPath: path.resolve('plugins', 'AJTools')
 };
+
+function mockGitCheckout(
+	packageFile: string,
+	manifest: Record<string, unknown> | string,
+	refs: { commit?: string; manifestBlobSha?: string } = {}
+) {
+	childProcessMocks.execFile.mockImplementation(
+		(
+			_command: string,
+			args: string[],
+			_options: object,
+			callback: (error: null, result: { stdout: string; stderr: string }) => void
+		) => {
+			if (args[0] === 'clone') {
+				const destination = args.at(-1);
+				if (destination) {
+					mkdirSync(destination, { recursive: true });
+					writeFileSync(
+						path.join(destination, packageFile),
+						typeof manifest === 'string' ? manifest : JSON.stringify(manifest)
+					);
+				}
+			}
+			const stdout =
+				args[0] === 'rev-parse' && args[1] === 'HEAD'
+					? (refs.commit ?? '')
+					: args[0] === 'rev-parse' && args[1] === `HEAD:${packageFile}`
+						? (refs.manifestBlobSha ?? '')
+						: '';
+			callback(null, { stdout, stderr: '' });
+		}
+	);
+}
 
 afterEach(async () => {
 	vi.clearAllMocks();
@@ -105,6 +139,195 @@ it('opens an existing discovered source folder', async () => {
 			: [path.normalize(sourcePath)],
 		{ stdio: 'ignore', windowsHide: true }
 	);
+});
+
+it.each([
+	{ pluginId: 'package:mops', pluginSlug: 'mops' },
+	{ pluginId: 'github:example/houdini-tools', pluginSlug: 'houdini-tools' }
+])('opens the HPM plugin folder for $pluginId', async ({ pluginId, pluginSlug }) => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-plugin-destination-'));
+	temporaryDirectories.push(root);
+	const installId = 'install:21.0';
+	const userPreferences = path.join(root, 'Documents', 'houdini21.0');
+	const pluginDirectory = path.join(root, 'Documents', 'HPM', 'plugins', pluginSlug);
+	await mkdir(pluginDirectory, { recursive: true });
+
+	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+		installs: [{ id: installId, userPreferences }]
+	} as unknown as HoudiniDiscoveryResponse);
+	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+	child.unref = vi.fn();
+	childProcessMocks.spawn.mockImplementation(() => child);
+
+	const result = await runHoudiniPluginAction({
+		action: 'open-hpm-plugin-folder',
+		pluginId,
+		installId
+	});
+
+	expect(result.message).toBe('Opened HPM plugin folder.');
+	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({ stage: 'installs' });
+	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
+		process.platform === 'win32'
+			? ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(pluginDirectory)]
+			: [path.normalize(pluginDirectory)],
+		{ stdio: 'ignore', windowsHide: true }
+	);
+});
+
+it('opens the HPM plugins directory when the selected plugin folder is not created yet', async () => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-new-plugin-destination-'));
+	temporaryDirectories.push(root);
+	const installId = 'install:21.0';
+	const userPreferences = path.join(root, 'Documents', 'houdini21.0');
+	const pluginsDirectory = path.join(root, 'Documents', 'HPM', 'plugins');
+
+	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+		installs: [{ id: installId, userPreferences }]
+	} as unknown as HoudiniDiscoveryResponse);
+	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+	child.unref = vi.fn();
+	childProcessMocks.spawn.mockImplementation(() => child);
+
+	const result = await runHoudiniPluginAction({
+		action: 'open-hpm-plugin-folder',
+		pluginId: 'package:ajtools',
+		installId
+	});
+
+	expect(result.message).toBe('Opened HPM plugins folder.');
+	expect(await stat(pluginsDirectory).then((details) => details.isDirectory())).toBe(true);
+	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
+		process.platform === 'win32'
+			? ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(pluginsDirectory)]
+			: [path.normalize(pluginsDirectory)],
+		{ stdio: 'ignore', windowsHide: true }
+	);
+});
+
+it.each([
+	{ mode: 'open' as const, expectedMessage: 'Opened plugin installation folder.' },
+	{ mode: 'reveal' as const, expectedMessage: 'Revealed plugin installation folder.' }
+])('opens the selected install destination in $mode mode', async ({ mode, expectedMessage }) => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-install-destination-'));
+	temporaryDirectories.push(root);
+	const installId = 'install:21.0';
+	const destinationPath = path.join(root, 'plugins', 'custom-plugin');
+	await mkdir(destinationPath, { recursive: true });
+
+	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+		installs: [{ id: installId }]
+	} as unknown as HoudiniDiscoveryResponse);
+	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+	child.unref = vi.fn();
+	childProcessMocks.spawn.mockImplementation(() => child);
+
+	const result = await runHoudiniPluginAction({
+		action: 'open-install-destination',
+		pluginId: 'package:custom-plugin',
+		installId,
+		destinationPath,
+		mode
+	});
+
+	expect(result.message).toBe(expectedMessage);
+	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({ stage: 'installs' });
+	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
+		process.platform === 'win32'
+			? mode === 'reveal'
+				? [
+						'/d',
+						'/c',
+						'start',
+						'',
+						'/b',
+						'explorer.exe',
+						`/select,${path.normalize(destinationPath)}`
+					]
+				: ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(destinationPath)]
+			: process.platform === 'darwin'
+				? mode === 'reveal'
+					? ['-R', path.normalize(destinationPath)]
+					: [path.normalize(destinationPath)]
+				: [
+						mode === 'reveal'
+							? path.normalize(path.dirname(destinationPath))
+							: path.normalize(destinationPath)
+					],
+		{ stdio: 'ignore', windowsHide: true }
+	);
+});
+
+it.each(['open', 'reveal'] as const)(
+	'opens the destination parent in open mode when the plugin folder is missing (%s request)',
+	async (mode) => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-missing-install-destination-'));
+		temporaryDirectories.push(root);
+		const installId = 'install:21.0';
+		const destinationPath = path.join(root, 'plugins', 'custom-plugin');
+		const parentPath = path.dirname(destinationPath);
+
+		discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+			installs: [{ id: installId }]
+		} as unknown as HoudiniDiscoveryResponse);
+		const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
+		child.unref = vi.fn();
+		childProcessMocks.spawn.mockImplementation(() => child);
+
+		const result = await runHoudiniPluginAction({
+			action: 'open-install-destination',
+			pluginId: 'package:custom-plugin',
+			installId,
+			destinationPath,
+			mode
+		});
+
+		expect(result.message).toBe('Opened the parent folder for plugin installation.');
+		expect((await stat(parentPath)).isDirectory()).toBe(true);
+		await expect(stat(destinationPath)).rejects.toMatchObject({ code: 'ENOENT' });
+		expect(childProcessMocks.spawn).toHaveBeenCalledWith(
+			process.platform === 'win32'
+				? 'cmd.exe'
+				: process.platform === 'darwin'
+					? 'open'
+					: 'xdg-open',
+			process.platform === 'win32'
+				? ['/d', '/c', 'start', '', '/b', 'explorer.exe', path.normalize(parentPath)]
+				: [path.normalize(parentPath)],
+			{ stdio: 'ignore', windowsHide: true }
+		);
+	}
+);
+
+it('rejects invalid install destinations before opening a folder', async () => {
+	await expect(
+		runHoudiniPluginAction({
+			action: 'open-install-destination',
+			pluginId: 'package:custom-plugin',
+			installId: 'install:21.0',
+			destinationPath: 'relative/path',
+			mode: 'open'
+		})
+	).rejects.toThrow('An absolute plugin destination path is required.');
+
+	expect(discoveryMocks.scanHoudiniWorkspace).not.toHaveBeenCalled();
+	expect(childProcessMocks.spawn).not.toHaveBeenCalled();
+});
+
+it('rejects HPM folder ids that could escape the derived plugin folder', async () => {
+	await expect(
+		runHoudiniPluginAction({
+			action: 'open-hpm-plugin-folder',
+			pluginId: 'package:../outside',
+			installId: 'install:21.0'
+		})
+	).rejects.toThrow('The plugin id cannot be used as an HPM folder name.');
+
+	expect(discoveryMocks.scanHoudiniWorkspace).not.toHaveBeenCalled();
+	expect(childProcessMocks.spawn).not.toHaveBeenCalled();
 });
 
 it('runs hconfig for the selected install and returns its output', async () => {
@@ -513,16 +736,12 @@ describe('Houdini plugin actions', () => {
 		discoveryMocks.discoverHoudiniWorkspace
 			.mockResolvedValueOnce(discovery)
 			.mockResolvedValueOnce(discovery);
-		childProcessMocks.execFile.mockImplementation(
-			(
-				_command: string,
-				_args: string[],
-				_options: object,
-				callback: (error: null, result: { stdout: string; stderr: string }) => void
-			) => {
-				callback(null, { stdout: '', stderr: '' });
-			}
-		);
+		mockGitCheckout('AJTools.json', {
+			hpath: '$AJTOOLS',
+			version: '2.0.0',
+			enable: false,
+			custom: { repository: true }
+		});
 
 		const result = await installHoudiniPlugin({
 			pluginId,
@@ -537,7 +756,13 @@ describe('Houdini plugin actions', () => {
 		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
 			1,
 			'git',
-			['clone', '--no-checkout', repositoryUrl, path.normalize(destinationPath)],
+			[
+				'clone',
+				'--no-checkout',
+				'--no-recurse-submodules',
+				repositoryUrl,
+				path.normalize(destinationPath)
+			],
 			expect.objectContaining({ cwd: undefined }),
 			expect.any(Function)
 		);
@@ -555,15 +780,409 @@ describe('Houdini plugin actions', () => {
 			) as Record<string, unknown>;
 			expect(packageValue).toMatchObject({
 				hpath: path.normalize(destinationPath),
-				hpm: { managed: true, repository: repositoryUrl, version: 'v1.0.0' }
+				version: '2.0.0',
+				enable: false,
+				custom: { repository: true },
+				hpm: {
+					managed: true,
+					repository: repositoryUrl,
+					version: 'v1.0.0'
+				}
 			});
-			expect(packageValue.version).toBeUndefined();
 			expect(packageValue.path).toBeUndefined();
-			expect(packageValue.enable).toBeUndefined();
 		}
 		await expect(
 			readFile(path.join(packageDirectories[1], 'AJTools.json'), 'utf8')
 		).rejects.toThrow();
+	});
+
+	it('reinstalls by cloning again when the installed destination has been deleted', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-reinstall-deleted-destination-'));
+		temporaryDirectories.push(root);
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		const destinationPath = path.join(root, 'custom', 'AJTools');
+		await mkdir(packageDirectory, { recursive: true });
+		await mkdir(destinationPath, { recursive: true });
+		await writeFile(path.join(destinationPath, 'old-file.txt'), 'previous install', 'utf8');
+		await rm(destinationPath, { recursive: true, force: true });
+
+		const installId = 'install:21.0';
+		const repositoryUrl = 'https://github.com/example/AJTools';
+		const discovery = {
+			installs: [
+				{
+					id: installId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:ajtools',
+					name: 'AJTools',
+					packageFile: 'AJTools.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+		mockGitCheckout('AJTools.json', { hpath: '$AJTOOLS' });
+
+		await installHoudiniPlugin({
+			pluginId: 'package:ajtools',
+			packageFile: 'AJTools.json',
+			version: 'v1.0.0',
+			installIds: [installId],
+			destinationPath
+		});
+
+		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
+			1,
+			'git',
+			[
+				'clone',
+				'--no-checkout',
+				'--no-recurse-submodules',
+				repositoryUrl,
+				path.normalize(destinationPath)
+			],
+			expect.objectContaining({ cwd: undefined }),
+			expect.any(Function)
+		);
+		expect(await readFile(path.join(destinationPath, 'AJTools.json'), 'utf8')).toBe(
+			'{"hpath":"$AJTOOLS"}'
+		);
+		expect(
+			JSON.parse(await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8'))
+		).toMatchObject({ hpath: path.normalize(destinationPath) });
+	});
+
+	it('installs a corrected manifest when the repository source is invalid', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-corrected-manifest-'));
+		temporaryDirectories.push(root);
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		const destinationPath = path.join(root, 'custom', 'AJTools');
+		await mkdir(packageDirectory, { recursive: true });
+		const installId = 'install:21.0';
+		const repositoryUrl = 'https://github.com/example/AJTools';
+		const discovery = {
+			installs: [
+				{
+					id: installId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:ajtools',
+					name: 'AJTools',
+					packageFile: 'AJTools.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+		mockGitCheckout('AJTools.json', '{"hpath":');
+
+		await installHoudiniPlugin({
+			pluginId: 'package:ajtools',
+			version: 'v1.0.0',
+			installIds: [installId],
+			destinationPath,
+			correctedConfigText: JSON.stringify({ path: '$AJTOOLS', enable: false, custom: true })
+		});
+
+		expect(
+			JSON.parse(await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8'))
+		).toMatchObject({
+			path: '$AJTOOLS',
+			enable: false,
+			custom: true,
+			hpm: { managed: true, repository: repositoryUrl, version: 'v1.0.0' }
+		});
+	});
+
+	it('writes the generated live config without changing variables or formatting', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-generated-manifest-'));
+		temporaryDirectories.push(root);
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		const destinationPath = path.join(root, 'custom', 'AJTools');
+		await mkdir(packageDirectory, { recursive: true });
+		const installId = 'install:21.0';
+		const repositoryUrl = 'https://github.com/example/AJTools';
+		const discovery = {
+			installs: [
+				{
+					id: installId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:ajtools',
+					name: 'AJTools',
+					packageFile: 'AJTools.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+		mockGitCheckout('AJTools.json', '{"hpath":');
+		const generatedConfigText =
+			'{\r\n' +
+			'    "hpath": "$AJTOOLS",\r\n' +
+			'\r\n' +
+			'    "enable": false,\r\n' +
+			'    "hpm": {\r\n' +
+			'        "managed": true,\r\n' +
+			'        "repository": "https://github.com/example/AJTools",\r\n' +
+			'        "version": "v1.0.0"\r\n' +
+			'    }\r\n' +
+			'}\r\n';
+
+		await installHoudiniPlugin({
+			pluginId: 'package:ajtools',
+			version: 'v1.0.0',
+			installIds: [installId],
+			destinationPath,
+			includeHpmMetadata: true,
+			generatedConfigText
+		});
+
+		expect(await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8')).toBe(
+			generatedConfigText
+		);
+	});
+
+	it('rejects an invalid repository manifest before writing installed package files', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-invalid-manifest-'));
+		temporaryDirectories.push(root);
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		const packagePath = path.join(packageDirectory, 'AJTools.json');
+		const destinationPath = path.join(root, 'custom', 'AJTools');
+		await mkdir(packageDirectory, { recursive: true });
+		await writeFile(packagePath, '{"enable":true}\n', 'utf8');
+		const installId = 'install:21.0';
+		const repositoryUrl = 'https://github.com/example/AJTools';
+		const discovery = {
+			installs: [
+				{
+					id: installId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:ajtools',
+					name: 'AJTools',
+					packageFile: 'AJTools.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace.mockResolvedValueOnce(discovery);
+		mockGitCheckout('AJTools.json', '{"hpath":');
+
+		await expect(
+			installHoudiniPlugin({
+				pluginId: 'package:ajtools',
+				version: 'v1.0.0',
+				installIds: [installId],
+				destinationPath
+			})
+		).rejects.toThrow('Cannot install AJTools: Package manifest is not valid JSON');
+		expect(await readFile(packagePath, 'utf8')).toBe('{"enable":true}\n');
+	});
+
+	it('verifies the pinned commit and manifest for curated plugins', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-curated-install-'));
+		temporaryDirectories.push(root);
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		const destinationPath = path.join(root, 'custom', 'MOPS');
+		await mkdir(packageDirectory, { recursive: true });
+		const installId = 'install:21.0';
+		const repositoryUrl = 'https://github.com/toadstorm/MOPS';
+		const pinnedCommit = 'c99890df1b007229ee46e08bd61a346da2702600';
+		const manifestBlobSha = 'ba2c6514d0762330300394ab87b6b8f69bd9766d';
+		const discovery = {
+			installs: [
+				{
+					id: installId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:mops',
+					name: 'MOPS',
+					packageFile: 'MOPS.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+		mockGitCheckout(
+			'MOPS.json',
+			{ hpath: '$MOPS', custom: { repository: true } },
+			{ commit: pinnedCommit, manifestBlobSha }
+		);
+
+		const result = await installHoudiniPlugin({
+			pluginId: 'package:mops',
+			version: pinnedCommit,
+			installIds: [installId],
+			destinationPath
+		});
+
+		const packageValue = JSON.parse(
+			await readFile(path.join(packageDirectory, 'MOPS.json'), 'utf8')
+		) as { hpm: Record<string, unknown> };
+		expect(packageValue.hpm).toMatchObject({
+			version: pinnedCommit,
+			commit: pinnedCommit,
+			manifestBlobSha,
+			verified: true,
+			approvedCommit: pinnedCommit,
+			approvedManifestBlobSha: manifestBlobSha
+		});
+		expect(result.message).toContain('Verified against curated provenance');
+
+		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
+			3,
+			'git',
+			['rev-parse', 'HEAD'],
+			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
+			expect.any(Function)
+		);
+		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
+			4,
+			'git',
+			['rev-parse', 'HEAD:MOPS.json'],
+			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
+			expect.any(Function)
+		);
+	});
+
+	it('installs an advertised curated tag and marks it unverified when provenance differs', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-curated-tag-install-'));
+		temporaryDirectories.push(root);
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		const destinationPath = path.join(root, 'custom', 'MOPS');
+		await mkdir(packageDirectory, { recursive: true });
+		const repositoryUrl = 'https://github.com/toadstorm/MOPS';
+		const pinnedCommit = 'c99890df1b007229ee46e08bd61a346da2702600';
+		const manifestBlobSha = 'ba2c6514d0762330300394ab87b6b8f69bd9766d';
+		const differentCommit = '1111111111111111111111111111111111111111';
+		const differentManifest = '2222222222222222222222222222222222222222';
+		const discovery = {
+			installs: [
+				{
+					id: 'install:21.0',
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:mops',
+					name: 'MOPS',
+					packageFile: 'MOPS.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+		mockGitCheckout(
+			'MOPS.json',
+			{ hpath: '$MOPS', custom: { repository: true } },
+			{ commit: differentCommit, manifestBlobSha: differentManifest }
+		);
+
+		const result = await installHoudiniPlugin({
+			pluginId: 'package:mops',
+			version: 'v1.0.0',
+			installIds: ['install:21.0'],
+			destinationPath
+		});
+
+		const packageValue = JSON.parse(
+			await readFile(path.join(packageDirectory, 'MOPS.json'), 'utf8')
+		) as { hpm: Record<string, unknown> };
+		expect(packageValue.hpm).toMatchObject({
+			version: 'v1.0.0',
+			commit: differentCommit,
+			manifestBlobSha: differentManifest,
+			verified: false,
+			approvedCommit: pinnedCommit,
+			approvedManifestBlobSha: manifestBlobSha
+		});
+		expect(result.message).toContain('unverified against the curated pin');
+	});
+
+	it('rejects plugin-id installs for unavailable curated versions', async () => {
+		const repositoryUrl = 'https://github.com/toadstorm/MOPS';
+		const discovery = {
+			installs: [],
+			plugins: [
+				{
+					id: 'package:mops',
+					name: 'MOPS',
+					packageFile: 'MOPS.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace.mockResolvedValue(discovery);
+
+		await expect(
+			installHoudiniPlugin({
+				pluginId: 'package:mops',
+				version: 'v9.9.9',
+				installIds: ['install:21.0'],
+				destinationPath: path.resolve('plugins', 'MOPS')
+			})
+		).rejects.toThrow('v9.9.9 is not an available Git version for MOPS.');
+		expect(childProcessMocks.execFile).not.toHaveBeenCalled();
 	});
 
 	it('updates only the selected minor-version package config without a Git scan', async () => {
@@ -748,16 +1367,11 @@ describe('Houdini plugin actions', () => {
 		discoveryMocks.discoverHoudiniWorkspace
 			.mockResolvedValueOnce(discovery)
 			.mockResolvedValueOnce(discovery);
-		childProcessMocks.execFile.mockImplementation(
-			(
-				_command: string,
-				_args: string[],
-				_options: object,
-				callback: (error: null, result: { stdout: string; stderr: string }) => void
-			) => {
-				callback(null, { stdout: '', stderr: '' });
-			}
-		);
+		mockGitCheckout('AJTools.json', {
+			HOUDINI_PATH: 'C:/source/AJTools',
+			enable: true,
+			custom: true
+		});
 
 		await installHoudiniPlugin({
 			pluginId,

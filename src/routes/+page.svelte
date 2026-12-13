@@ -1,17 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { resolve } from '$app/paths';
-	import ActivityConsole from '$lib/activity/ActivityConsole.svelte';
-	import { readActivityEvents, writeActivityEvents } from '$lib/activity/activity-history';
+	import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
 	import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
 	import ActivationWorkspace from '$lib/activation-map/ActivationWorkspace.svelte';
 	import ActivationDialogs from '$lib/activation-map/ActivationDialogs.svelte';
 	import type { TargetIssueDetails } from '$lib/activation-map/target-issue-dialog';
-	import {
-		getActivityHistoryRetention,
-		initializeActivitySettings
-	} from '$lib/settings/activity-settings.svelte';
+	import { getActivityHistoryRetention } from '$lib/settings/activity-settings.svelte';
 	import {
 		createActivationGraph,
 		isOfficialPlugin,
@@ -63,26 +58,22 @@
 	import { createScanOrchestrator } from '$lib/houdini/scan-orchestrator.svelte';
 	import type {
 		InstallDialogOptions,
-		InstallDialogRequest,
+		InstallDialogPlugin,
+		InstallDialogSelection,
 		InstallVersionOption
 	} from '$lib/plugin-install/types';
-	import GithubLogo from '$lib/assets/GithubLogo.svelte';
-	import HpmLogo from '$lib/assets/HpmLogo.svelte';
+	import AppHeader from '$lib/AppHeader.svelte';
 	import {
-		clearHoudiniDiscoveryCache,
-		fetchHoudiniDiscoverySnapshot,
-		installHoudiniPlugin,
-		runHoudiniPluginAction
-	} from '$lib/houdini/client';
-	import {
-		clearHpmLocalData,
-		HPM_STORAGE_KEYS,
-		type HpmLocalDataKind
-	} from '$lib/settings/local-storage';
+		libraryNavigationState,
+		readLibraryDiscoveryCache,
+		setLibraryDiscoveryCache
+	} from '$lib/library-state.svelte';
+	import { fetchHoudiniDiscoverySnapshot, runHoudiniPluginAction } from '$lib/houdini/client';
+	import { runPluginInstall } from '$lib/plugin-install/install-workflow';
+	import { HPM_STORAGE_KEYS } from '$lib/settings/local-storage';
 	import Tooltip from '$lib/Tooltip.svelte';
-	import { BookOpen } from '@lucide/svelte';
+	import { curatedPluginCatalog } from '$lib/plugin-discovery/catalog';
 
-	type ViewMode = 'map' | 'table';
 	type LiveJsonEditorContext = {
 		plugin: PluginRecord;
 		install: HoudiniInstall;
@@ -91,30 +82,25 @@
 
 	const selectedNodeStorageKey = HPM_STORAGE_KEYS.lastSelectedNode;
 	const pinnedPluginUpdatesStorageKey = HPM_STORAGE_KEYS.pinnedPluginUpdates;
+	const cachedDiscovery = readLibraryDiscoveryCache();
 
-	let view = $state<ViewMode>('map');
-	let searchQuery = $state('');
-	let selectedNodeId = $state<string | null>(null);
-	let connectionFilterNodeId = $state<string | null>(null);
-	let focusNodeId = $state<string | null>(null);
 	let activeScan = $state<ScanAction | null>(null);
 	let initialScanStarted = false;
-	let hasDiscoverySnapshot = $state(false);
-	let snapshotLoadState = $state<ScanState>('pending');
+	let hasDiscoverySnapshot = $state(cachedDiscovery !== null);
+	let snapshotLoadState = $state<ScanState>(cachedDiscovery ? 'ready' : 'pending');
 	let scanStatuses = $state<Record<ScanStage, ScanStatus>>({
 		installs: { state: 'pending', error: '', source: 'none', scannedAt: null },
 		plugins: { state: 'pending', error: '', source: 'none', scannedAt: null },
 		git: { state: 'pending', error: '', source: 'none', scannedAt: null }
 	});
-	let activationPlugins = $state<PluginRecord[]>([]);
-	let activationInstalls = $state<HoudiniInstall[]>([]);
-	let activationTargets = $state<ActivationTarget[]>([]);
+	let activationPlugins = $state<PluginRecord[]>(cachedDiscovery?.plugins ?? []);
+	let activationInstalls = $state<HoudiniInstall[]>(cachedDiscovery?.installs ?? []);
+	let activationTargets = $state<ActivationTarget[]>(cachedDiscovery?.targets ?? []);
 	let installDialogOpen = $state(false);
 	let installState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let installMessage = $state('');
 	let installController: AbortController | null = null;
 	let pluginMigratorOpen = $state(false);
-	let settingsDialogOpen = $state(false);
 	let migrationState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let migrationMessage = $state('');
 	let gitSyncState = $state<PluginDetailActionState>('idle');
@@ -128,9 +114,6 @@
 	let groupIssueBuilds = $state(false);
 	let targetIssueDetails = $state<TargetIssueDetails | null>(null);
 	let liveJsonEditorContext = $state<LiveJsonEditorContext | null>(null);
-	let activityEvents = $state<ActivityEvent[]>([]);
-	let activitySequence = 0;
-
 	let activationGraph = $derived(
 		createActivationGraph(activationPlugins, activationInstalls, activationTargets)
 	);
@@ -174,22 +157,25 @@
 	let issueConfigOptions = $derived(
 		createIssueConfigOptions(activationTargets, activationInstalls)
 	);
-	let normalizedQuery = $derived(searchQuery.trim().toLowerCase());
+	let normalizedQuery = $derived(libraryNavigationState.searchQuery.trim().toLowerCase());
 	let selectedGraphNodeId = $derived.by(() => {
-		if (!selectedNodeId) return null;
-		if (activationNodes.some((node) => node.id === selectedNodeId)) return selectedNodeId;
+		if (!libraryNavigationState.selectedNodeId) return null;
+		if (activationNodes.some((node) => node.id === libraryNavigationState.selectedNodeId)) {
+			return libraryNavigationState.selectedNodeId;
+		}
 
-		if (selectedNodeId.startsWith('plugin:')) {
-			const pluginId = selectedNodeId.slice('plugin:'.length);
+		if (libraryNavigationState.selectedNodeId.startsWith('plugin:')) {
+			const pluginId = libraryNavigationState.selectedNodeId.slice('plugin:'.length);
 			const plugin = activationPlugins.find((item) => item.id === pluginId);
 			if (plugin && isOfficialPlugin(plugin)) return OFFICIAL_NODE_ID;
 		}
 
-		return selectedNodeId;
+		return libraryNavigationState.selectedNodeId;
 	});
 	let filterButtonIsActive = $derived(
-		connectionFilterNodeId !== null &&
-			(selectedGraphNodeId === null || connectionFilterNodeId === selectedGraphNodeId)
+		libraryNavigationState.connectionFilterNodeId !== null &&
+			(selectedGraphNodeId === null ||
+				libraryNavigationState.connectionFilterNodeId === selectedGraphNodeId)
 	);
 	let selectedNode = $derived(
 		selectedGraphNodeId
@@ -209,9 +195,25 @@
 	let selectedOfficialPlugins = $derived(
 		selectedNode?.data.kind === 'official' ? activationPlugins.filter(isOfficialPlugin) : []
 	);
-	let selectedPluginVersions = $derived(selectedPlugin?.availableVersions ?? []);
+	let selectedPluginCatalogEntry = $derived(
+		selectedPlugin
+			? curatedPluginCatalog.find(
+					(entry) =>
+						entry.repositoryUrl.trim().toLowerCase() ===
+						selectedPlugin.repositoryUrl?.trim().toLowerCase()
+				)
+			: undefined
+	);
+	let selectedPluginVersions = $derived.by(() => {
+		if (!selectedPlugin) return [];
+		const curatedEntry = selectedPluginCatalogEntry;
+		return [
+			...(selectedPlugin.availableVersions ?? []),
+			...(curatedEntry ? [curatedEntry.pinnedCommit] : [])
+		].filter((version, index, versions) => versions.indexOf(version) === index);
+	});
 	let selectedPluginCommitOption = $derived(
-		selectedPlugin ? gitCommitOption(selectedPlugin) : null
+		selectedPlugin && !selectedPluginCatalogEntry ? gitCommitOption(selectedPlugin) : null
 	);
 	let selectedPluginVersionOptions = $derived<InstallVersionOption[]>(
 		[
@@ -259,6 +261,19 @@
 		const documentsPath = userPreferences.replace(/[\\/]houdini[^\\/]*$/i, '');
 		return `${documentsPath}${separator}HPM${separator}plugins${separator}${pluginSlug}`;
 	});
+	let installPlugin = $derived.by<InstallDialogPlugin | undefined>(() => {
+		if (!selectedPlugin || !selectedPluginCatalogEntry) return selectedPlugin;
+
+		return {
+			...selectedPlugin,
+			provenanceSource: 'catalog',
+			pinnedCommit: selectedPluginCatalogEntry.pinnedCommit,
+			manifestBlobSha: selectedPluginCatalogEntry.manifestBlobSha
+		};
+	});
+	let installVersionOptions = $derived<InstallVersionOption[]>(selectedPluginVersionOptions);
+	let installRemoteSourceOptions = $derived(remoteSourceOptions);
+	let installHpmPluginDestination = $derived(hpmPluginDestination);
 	let filteredPlugins = $derived.by(() => {
 		if (!normalizedQuery) return activationPlugins;
 
@@ -294,10 +309,13 @@
 	);
 	let visibleMapNodes = $derived.by(() => {
 		let candidateNodes = mapNodes;
-		if (connectionFilterNodeId) {
-			const connectedNodeIds = new SvelteSet([connectionFilterNodeId]);
+		if (libraryNavigationState.connectionFilterNodeId) {
+			const connectedNodeIds = new SvelteSet([libraryNavigationState.connectionFilterNodeId]);
 			for (const edge of activationEdges) {
-				if (edge.source === connectionFilterNodeId || edge.target === connectionFilterNodeId) {
+				if (
+					edge.source === libraryNavigationState.connectionFilterNodeId ||
+					edge.target === libraryNavigationState.connectionFilterNodeId
+				) {
 					connectedNodeIds.add(edge.source);
 					connectedNodeIds.add(edge.target);
 				}
@@ -446,6 +464,7 @@
 	}
 
 	function applyDiscovery(response: HoudiniDiscoveryResponse, liveStage?: ScanAction) {
+		setLibraryDiscoveryCache(response);
 		activationPlugins = response.plugins;
 		activationInstalls = response.installs;
 		activationTargets = response.targets;
@@ -479,23 +498,26 @@
 	}
 
 	function reconcileSelectedNode(response: HoudiniDiscoveryResponse) {
-		const selectionStillExists = selectedNodeId
-			? selectedNodeId === OFFICIAL_NODE_ID
+		const selectionStillExists = libraryNavigationState.selectedNodeId
+			? libraryNavigationState.selectedNodeId === OFFICIAL_NODE_ID
 				? response.plugins.some(isOfficialPlugin)
-				: response.plugins.some((plugin) => `plugin:${plugin.id}` === selectedNodeId) ||
-					response.installs.some((install) => install.id === selectedNodeId)
+				: response.plugins.some(
+						(plugin) => `plugin:${plugin.id}` === libraryNavigationState.selectedNodeId
+					) ||
+					response.installs.some((install) => install.id === libraryNavigationState.selectedNodeId)
 			: false;
 		if (selectionStillExists) return;
 
-		selectedNodeId = null;
+		libraryNavigationState.selectedNodeId = null;
 		persistSelectedNode(null);
 	}
 
 	function restoreSelectedNode() {
+		if (libraryNavigationState.selectedNodeId) return;
 		try {
-			selectedNodeId = localStorage.getItem(selectedNodeStorageKey);
+			libraryNavigationState.selectedNodeId = localStorage.getItem(selectedNodeStorageKey);
 		} catch {
-			selectedNodeId = null;
+			libraryNavigationState.selectedNodeId = null;
 		}
 	}
 
@@ -515,12 +537,6 @@
 		pinnedPluginUpdates = readPinnedPluginUpdates(localStorage, pinnedPluginUpdatesStorageKey);
 	}
 
-	async function clearLocalData(kind: HpmLocalDataKind | 'discovery-cache') {
-		if (kind === 'discovery-cache' || kind === 'all') await clearHoudiniDiscoveryCache();
-		if (kind !== 'discovery-cache') clearHpmLocalData(localStorage, kind);
-		window.location.reload();
-	}
-
 	function setScanStatus(
 		stage: ScanStage,
 		state: ScanState,
@@ -536,41 +552,12 @@
 	}
 
 	function recordActivity(event: Omit<ActivityEvent, 'id' | 'timestamp'>) {
-		const timestamp = new Date().toISOString();
-		activityEvents = [
-			{
-				...event,
-				id: `${timestamp}-${activitySequence++}`,
-				timestamp
-			},
-			...activityEvents
-		];
-		persistActivityEvents();
-	}
-
-	function restoreActivityEvents() {
-		try {
-			activityEvents = readActivityEvents(localStorage, getActivityHistoryRetention());
-		} catch {
-			activityEvents = [];
-		}
-	}
-
-	function persistActivityEvents() {
-		try {
-			activityEvents = writeActivityEvents(
-				localStorage,
-				activityEvents,
-				getActivityHistoryRetention()
-			);
-		} catch {
-			return;
-		}
+		recordActivityEvent(event, getActivityHistoryRetention());
 	}
 
 	function selectNode(id: string | null) {
 		installDialogOpen = false;
-		selectedNodeId = id;
+		libraryNavigationState.selectedNodeId = id;
 		persistSelectedNode(id);
 		installState = 'idle';
 		installMessage = '';
@@ -582,11 +569,13 @@
 
 	function toggleConnectionFilter() {
 		if (!selectedGraphNodeId) {
-			connectionFilterNodeId = null;
+			libraryNavigationState.connectionFilterNodeId = null;
 			return;
 		}
-		connectionFilterNodeId =
-			connectionFilterNodeId === selectedGraphNodeId ? null : selectedGraphNodeId;
+		libraryNavigationState.connectionFilterNodeId =
+			libraryNavigationState.connectionFilterNodeId === selectedGraphNodeId
+				? null
+				: selectedGraphNodeId;
 	}
 
 	function openIssuesDialog(target?: ActivationTarget) {
@@ -631,15 +620,15 @@
 
 	function selectPluginUpdate(update: PluginUpdateItem) {
 		closeUpdatesDialog();
-		view = 'map';
+		libraryNavigationState.view = 'map';
 		selectNode(`plugin:${update.pluginId}`);
 	}
 
 	function selectIssue(issue: IssueItem, target: ActivationTarget) {
-		view = 'map';
-		searchQuery = '';
+		libraryNavigationState.view = 'map';
+		libraryNavigationState.searchQuery = '';
 		closeIssuesDialog();
-		focusNodeId = issue.nodeId;
+		libraryNavigationState.focusNodeId = issue.nodeId;
 		selectNode(issue.nodeId);
 		const install = activationInstalls.find((item) => item.id === target.installId);
 		if (install) openTargetIssueDetails(install, target);
@@ -719,20 +708,8 @@
 		pluginMigratorOpen = false;
 	}
 
-	function openSettingsDialog() {
-		settingsDialogOpen = true;
-	}
-
-	function closeSettingsDialog() {
-		settingsDialogOpen = false;
-	}
-
 	function handleWindowKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Escape') return;
-		if (settingsDialogOpen) {
-			closeSettingsDialog();
-			return;
-		}
 		if (pluginMigratorOpen && migrationState !== 'working') {
 			closePluginMigrator();
 			return;
@@ -828,89 +805,29 @@
 	}
 
 	async function installSelectedPlugin(
-		request: InstallDialogRequest,
+		selection: InstallDialogSelection,
 		options: InstallDialogOptions
 	) {
-		const plugin = selectedPlugin;
 		if (
-			!plugin ||
-			request.pluginId !== plugin.id ||
-			!selectedPluginVersions.includes(request.version) ||
-			!request.installIds.length ||
-			!request.destinationPath
+			!selectedPlugin ||
+			!installPlugin ||
+			!selectedPluginVersions.includes(selection.version) ||
+			!selection.installIds.length ||
+			!selection.destinationPath
 		) {
 			return;
 		}
-
-		installState = 'working';
-		installMessage = '';
-		const destinationLabels = request.installIds.map(
-			(installId) =>
-				activationInstalls.find((install) => install.id === installId)?.label ?? installId
-		);
-		const controller = new AbortController();
-		installController = controller;
-		try {
-			const result = await installHoudiniPlugin(request, controller.signal);
-			applyDiscovery(result.discovery, 'all');
-			installState = 'success';
-			const postInstallMessages = [result.message];
-			installDialogOpen = false;
-			if (options.openInstalledFolder) {
-				try {
-					await runHoudiniPluginAction({
-						pluginId: plugin.id,
-						action: 'open-source',
-						sourcePath: request.destinationPath
-					});
-				} catch (error) {
-					postInstallMessages.push(getErrorMessage(error));
-				}
-			}
-			if (options.openInstalledConfig) {
-				try {
-					await runHoudiniPluginAction({
-						pluginId: plugin.id,
-						action: 'open-config',
-						installId: request.installIds[0]
-					});
-				} catch (error) {
-					postInstallMessages.push(getErrorMessage(error));
-				}
-			}
-			installMessage = postInstallMessages.join(' ');
-			recordActivity({
-				kind: 'install',
-				status: 'success',
-				title: `Installed ${plugin.name}`,
-				detail: `${request.version} · ${destinationLabels.join(', ')}`
-			});
-		} catch (error) {
-			if (
-				controller.signal.aborted ||
-				(error instanceof DOMException && error.name === 'AbortError')
-			) {
-				installState = 'idle';
-				installMessage = 'Installation cancelled.';
-				recordActivity({
-					kind: 'install',
-					status: 'cancelled',
-					title: `Installation cancelled for ${plugin.name}`,
-					detail: `${request.version} · ${destinationLabels.join(', ')}`
-				});
-			} else {
-				installState = 'error';
-				installMessage = getErrorMessage(error);
-				recordActivity({
-					kind: 'install',
-					status: 'error',
-					title: `Installation failed for ${plugin.name}`,
-					detail: installMessage
-				});
-			}
-		} finally {
-			if (installController === controller) installController = null;
-		}
+		await runPluginInstall(installPlugin, selection, options, activationInstalls, {
+			applyDiscovery: (response) => {
+				applyDiscovery(response, 'all');
+				installDialogOpen = false;
+			},
+			setState: (state) => (installState = state),
+			setMessage: (message) => (installMessage = message),
+			setController: (controller) => (installController = controller),
+			recordActivity,
+			getErrorMessage
+		});
 	}
 
 	function cancelInstall() {
@@ -936,6 +853,14 @@
 	}
 
 	async function loadInitialDiscovery() {
+		const cachedDiscovery = readLibraryDiscoveryCache();
+		if (cachedDiscovery) {
+			snapshotLoadState = 'ready';
+			applyDiscovery(cachedDiscovery);
+			reconcileSelectedNode(cachedDiscovery);
+			return;
+		}
+
 		snapshotLoadState = 'loading';
 		try {
 			const snapshot = await fetchHoudiniDiscoverySnapshot();
@@ -978,10 +903,8 @@
 	const runGlobalScan = scanOrchestrator.runGlobalScan;
 
 	onMount(() => {
-		initializeActivitySettings();
 		restoreSelectedNode();
 		restorePinnedPluginUpdates();
-		restoreActivityEvents();
 		void loadInitialDiscovery();
 	});
 </script>
@@ -998,68 +921,16 @@
 
 <div class="page-shell px-3.5 pb-4 sm:px-6 lg:px-10">
 	<Tooltip />
-	<header class="app-header mx-auto border-white/10 py-4.5 lg:py-5.5">
-		<a class="app-logo flex items-center" href={resolve('/')} aria-label="HPM home">
-			<HpmLogo class="h-7.5 w-auto" color="var(--accent-orange)" aria-hidden="true" />
-		</a>
-		<nav class="app-nav flex items-center gap-6.5 overflow-x-auto" aria-label="Primary navigation">
-			<a class="active" href="#library">Library</a>
-			<a href="#discover">Discover</a>
-			<a
-				href={resolve('/settings')}
-				aria-haspopup="dialog"
-				aria-expanded={settingsDialogOpen}
-				onclick={(event) => {
-					event.preventDefault();
-					openSettingsDialog();
-				}}>Settings</a
-			>
-		</nav>
-		<ul class="header-resource-links flex flex-row gap-4" aria-label="Resources">
-			<li>
-				<a
-					href="https://houpm.com"
-					target="_blank"
-					rel="noopener noreferrer"
-					title="houpm.com"
-					aria-label="houpm.com"
-				>
-					<HpmLogo class="resource-hpm-logo" color="var(--text-muted)" aria-hidden="true" />
-				</a>
-			</li>
-			<li>
-				<a
-					href="https://github.com/ariffjeff/houdini-package-manager"
-					target="_blank"
-					rel="noopener noreferrer"
-					title="HPM GitHub repo"
-					aria-label="HPM GitHub repo"
-				>
-					<GithubLogo class="resource-github-logo" color="var(--text-muted)" aria-hidden="true" />
-				</a>
-			</li>
-			<li>
-				<a
-					href="https://www.sidefx.com/docs/houdini/ref/plugins.html"
-					target="_blank"
-					rel="noopener noreferrer"
-					title="Houdini package docs"
-					aria-label="Houdini package docs"
-				>
-					<BookOpen size={18} strokeWidth={1.8} aria-hidden="true" />
-				</a>
-			</li>
-		</ul>
-	</header>
+	<AppHeader activeSection="library" />
 
 	<main class="page-main mx-auto">
 		<ActivationWorkspace
-			{view}
-			{searchQuery}
-			{selectedNodeId}
+			view={libraryNavigationState.view}
+			searchQuery={libraryNavigationState.searchQuery}
+			selectedNodeId={libraryNavigationState.selectedNodeId}
 			{selectedGraphNodeId}
-			{connectionFilterNodeId}
-			{focusNodeId}
+			connectionFilterNodeId={libraryNavigationState.connectionFilterNodeId}
+			focusNodeId={libraryNavigationState.focusNodeId}
 			{isScanActive}
 			{scanStages}
 			{scanStatuses}
@@ -1106,11 +977,11 @@
 			onOpenIssues={() => openIssuesDialog()}
 			onOpenUpdates={openUpdatesDialog}
 			onToggleConnectionFilter={toggleConnectionFilter}
-			onClearSearch={() => (searchQuery = '')}
-			onSearchQueryChange={(value) => (searchQuery = value)}
+			onClearSearch={() => (libraryNavigationState.searchQuery = '')}
+			onSearchQueryChange={(value) => (libraryNavigationState.searchQuery = value)}
 			onSelectNode={selectNode}
-			onFocusComplete={() => (focusNodeId = null)}
-			onViewChange={(nextView) => (view = nextView)}
+			onFocusComplete={() => (libraryNavigationState.focusNodeId = null)}
+			onViewChange={(nextView) => (libraryNavigationState.view = nextView)}
 			onRescanPluginConfigs={() => void rescanSelectedPluginConfigs()}
 			onRescanInstall={() => rescanSelectedInstall()}
 			onSyncGit={() => void syncSelectedPluginGit()}
@@ -1135,17 +1006,15 @@
 				});
 			}}
 		/>
-		<ActivityConsole events={activityEvents} />
 	</main>
 	<ActivationDialogs
-		{settingsDialogOpen}
 		{installDialogOpen}
-		{selectedPlugin}
-		{selectedPluginVersionOptions}
+		{installPlugin}
+		{installVersionOptions}
 		{activationInstalls}
 		{activationTargets}
-		{remoteSourceOptions}
-		{hpmPluginDestination}
+		remoteSourceOptions={installRemoteSourceOptions}
+		hpmPluginDestination={installHpmPluginDestination}
 		{installState}
 		{installMessage}
 		{pluginMigratorOpen}
@@ -1164,9 +1033,6 @@
 		{isScanActive}
 		{targetIssueDetails}
 		{pluginActionState}
-		onCloseSettings={closeSettingsDialog}
-		onActivitySettingsSaved={restoreActivityEvents}
-		onClearLocalData={clearLocalData}
 		onCloseInstall={closeInstallDialog}
 		onCancelInstall={cancelInstall}
 		onInstall={(request, options) => void installSelectedPlugin(request, options)}
@@ -1197,81 +1063,16 @@
 		overflow: hidden;
 	}
 
+	:global(.app-shell.has-activity-footer) .page-shell {
+		height: calc(100dvh - var(--activity-footer-height));
+	}
+
 	.page-main {
 		display: flex;
 		min-height: 0;
 		flex: 1;
 		width: 100%;
 		flex-direction: column;
-	}
-
-	.app-header {
-		display: grid;
-		width: 100%;
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-		align-items: center;
-		gap: 24px;
-	}
-
-	.app-logo {
-		justify-self: start;
-	}
-
-	.app-nav {
-		justify-self: center;
-		justify-content: center;
-	}
-
-	.header-resource-links {
-		justify-self: end;
-		align-items: center;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.header-resource-links a {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: 6px;
-		border-radius: 4px;
-		color: var(--text-muted);
-	}
-
-	.header-resource-links a:hover,
-	.header-resource-links a:focus-visible {
-		background: rgba(255, 255, 255, 0.06);
-		color: var(--text);
-		outline: none;
-	}
-
-	.header-resource-links :global(.resource-hpm-logo) {
-		width: 30px;
-		height: 30px;
-	}
-
-	.header-resource-links :global(.resource-github-logo) {
-		width: 22px;
-		height: 22px;
-	}
-
-	.header-resource-links :global(svg) {
-		display: block;
-	}
-
-	@media (max-width: 760px) {
-		.app-header {
-			grid-template-columns: minmax(0, 1fr) auto;
-			gap: 12px;
-		}
-
-		.app-nav {
-			grid-column: 1 / -1;
-			grid-row: 2;
-			width: 100%;
-			justify-content: center;
-		}
 	}
 
 	:global {
@@ -1313,12 +1114,6 @@
 		.topbar-status span.status-error {
 			background: #df6d58;
 			box-shadow: 0 0 0 4px rgba(223, 109, 88, 0.12);
-		}
-
-		@media (max-width: 760px) {
-			nav a {
-				white-space: nowrap;
-			}
 		}
 	}
 </style>

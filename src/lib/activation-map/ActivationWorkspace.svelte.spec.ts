@@ -1,11 +1,23 @@
 import { page } from 'vitest/browser';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'vitest-browser-svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import { libraryNavigationState, resetLibraryDiscoveryCache } from '../library-state.svelte';
+import { activityHistoryState } from '../activity/activity-history.svelte';
+import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
 import Page from '../../routes/+page.svelte';
+import DiscoverPage from '../../routes/discover/+page.svelte';
+
+const navigationMocks = vi.hoisted(() => ({
+	goto: vi.fn()
+}));
+
+vi.mock('$app/navigation', () => ({ goto: navigationMocks.goto }));
 
 let scanRequests: Array<{ stage: string; pluginIds?: string[] }> = [];
 let installRequests: Array<{
-	pluginId: string;
+	pluginId?: string;
+	repositoryUrl?: string;
+	packageFile?: string;
 	version: string;
 	installIds: string[];
 	destinationPath: string;
@@ -30,6 +42,13 @@ let pluginActionRequests: Array<{
 let holdPluginAction = false;
 let releasePluginAction: (() => void) | null = null;
 let holdInstall = false;
+
+function ignoreResizeObserverError(event: ErrorEvent) {
+	if (event.message === 'ResizeObserver loop completed with undelivered notifications.') {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	}
+}
 
 const discoveryResponse = {
 	installs: [
@@ -161,7 +180,47 @@ const discoveryResponse = {
 	diagnostics: []
 };
 
-afterEach(() => {
+const pluginDiscoveryCandidate = {
+	id: 'github:example/houdini-tools',
+	source: 'github' as const,
+	name: 'Houdini Tools',
+	description: 'A test package resolved from GitHub.',
+	author: 'Example',
+	license: 'MIT',
+	repositoryUrl: 'https://github.com/example/houdini-tools',
+	owner: 'example',
+	repository: 'houdini-tools',
+	defaultBranch: 'main',
+	versions: [
+		{ value: 'v1.2.0', label: 'v1.2.0', kind: 'tag' as const, isLatest: true },
+		{ value: 'main', label: 'main', kind: 'commit' as const }
+	],
+	packageFile: 'houdini-tools.json',
+	packageFiles: ['houdini-tools.json'],
+	manifestPreflight: {
+		'houdini-tools.json': { content: '{}', recognized: true, fatal: false, issues: [] }
+	},
+	manifestSource: 'repository' as const,
+	warnings: [],
+	tags: ['github']
+};
+
+beforeEach(() => {
+	navigationMocks.goto.mockReset().mockResolvedValue(undefined);
+	activityHistoryState.events = [];
+	activityHistoryState.initialized = false;
+	window.addEventListener('error', ignoreResizeObserverError, true);
+});
+
+afterEach(async () => {
+	await cleanup();
+	window.removeEventListener('error', ignoreResizeObserverError, true);
+	resetLibraryDiscoveryCache();
+	libraryNavigationState.view = 'map';
+	libraryNavigationState.searchQuery = '';
+	libraryNavigationState.selectedNodeId = null;
+	libraryNavigationState.connectionFilterNodeId = null;
+	libraryNavigationState.focusNodeId = null;
 	localStorage.removeItem('hpm:last-selected-node');
 	localStorage.removeItem('hpm:activity-history');
 	localStorage.removeItem('hpm:activity-settings');
@@ -188,6 +247,38 @@ function stubDiscovery(
 		vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const requestUrl = typeof input === 'string' ? input : input.toString();
 			const requestPath = new URL(requestUrl, 'http://localhost').pathname;
+			if (requestPath === '/__hpm/plugin-discovery/catalog') {
+				return new Response(
+					JSON.stringify({
+						plugins: [
+							{
+								id: 'mops',
+								name: 'MOPS',
+								description: 'Motion operators for Houdini.',
+								author: 'toadstorm',
+								license: 'MIT',
+								repositoryUrl: 'https://github.com/toadstorm/MOPS',
+								packageFile: 'MOPS.json',
+								tags: ['motion', 'tools']
+							}
+						]
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				);
+			}
+			if (requestPath === '/__hpm/plugin-discovery/resolve') {
+				const request = JSON.parse(String(init?.body)) as { urls: string[] };
+				return new Response(
+					JSON.stringify({
+						results: request.urls.map((url) =>
+							url === pluginDiscoveryCandidate.repositoryUrl
+								? { input: url, candidate: pluginDiscoveryCandidate }
+								: { input: url, error: 'No valid Houdini package manifest was found.' }
+						)
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				);
+			}
 			if (requestPath === '/__hpm/houdini/snapshot') {
 				if (!snapshotResponse) return new Response(null, { status: 404 });
 				return new Response(
@@ -256,9 +347,14 @@ function stubDiscovery(
 					{ status: 200, headers: { 'content-type': 'application/json' } }
 				);
 			}
-			if (requestPath === '/__hpm/houdini/install') {
+			if (
+				requestPath === '/__hpm/houdini/install' ||
+				requestPath === '/__hpm/houdini/install-progress'
+			) {
 				const request = JSON.parse(String(init?.body)) as {
-					pluginId: string;
+					pluginId?: string;
+					repositoryUrl?: string;
+					packageFile?: string;
 					version: string;
 					installIds: string[];
 					destinationPath: string;
@@ -343,9 +439,11 @@ it('opens the Plugin Migrator and copies all available plugins to selected insta
 		]
 	} as typeof discoveryResponse;
 	stubDiscovery(migrationResponse);
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('3 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Open Plugin Migrator' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Plugin Migrator' });
 	await expect.element(dialog).toBeInTheDocument();
@@ -377,9 +475,11 @@ it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => 
 		HOUDINI_PATH: 'C:/Users/test/Documents/houdini21.0/packages',
 		enable: false
 	});
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 	await expect
 		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
@@ -394,16 +494,19 @@ it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => 
 		.element(page.getByRole('combobox', { name: 'Local plugin source alias' }))
 		.toHaveValue('hpath');
 
-	await page.getByText(/The deprecated path key will be removed and replaced with/).click();
+	await page.getByRole('checkbox', { name: /Remove deprecated path key/ }).click();
+	const editorDialog = page.getByRole('dialog', { name: 'Live JSON Editor' });
 	await expect
-		.element(page.getByText(/"path": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
-		.toHaveClass(/is-removed/);
+		.element(
+			editorDialog.getByText(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/houdini21\.0\/packages"/)
+		)
+		.not.toBeInTheDocument();
 	await expect
-		.element(page.getByText(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/houdini21\.0\/packages"/))
-		.toHaveClass(/is-removed/);
+		.element(editorDialog.getByText(/"hpath": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
+		.toBeInTheDocument();
 	await expect
-		.element(page.getByText(/"hpath": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
-		.toHaveClass(/is-changed/);
+		.element(editorDialog.getByText(/"path": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
+		.not.toBeInTheDocument();
 
 	await page.getByRole('button', { name: 'Save and close', exact: true }).click();
 	await expect
@@ -424,9 +527,11 @@ it('edits and switches a HOUDINI_PATH source alias with reference rewriting', as
 		env: { CUSTOM_ROOT: '$HOUDINI_PATH/bin' },
 		enable: false
 	});
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 	await expect
 		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
@@ -436,21 +541,20 @@ it('edits and switches a HOUDINI_PATH source alias with reference rewriting', as
 	await expect
 		.element(page.getByRole('combobox', { name: 'Local plugin source alias' }))
 		.toHaveValue('HOUDINI_PATH');
+	const editorDialog = page.getByRole('dialog', { name: 'Live JSON Editor' });
 	await sourceInput.fill('C:/Users/test/Plugins/MOPS');
 	await expect.element(sourceInput).toHaveValue('C:/Users/test/Plugins/MOPS');
 	await expect
-		.element(page.getByText(/"HOUDINI_PATH": "C:\/Users\/test\/Plugins\/MOPS",?/))
-		.toHaveClass(/is-changed/);
-	await expect.element(page.getByText(/"CUSTOM_ROOT": "\$HOUDINI_PATH\/bin"/)).toBeInTheDocument();
+		.element(editorDialog)
+		.toHaveTextContent(/"HOUDINI_PATH": "C:\/Users\/test\/Plugins\/MOPS",?/);
+	await expect.element(editorDialog).toHaveTextContent(/"CUSTOM_ROOT": "\$HOUDINI_PATH\/bin"/);
 
 	await page.getByRole('combobox', { name: 'Local plugin source alias' }).selectOptions('hpath');
 	await expect
-		.element(page.getByText(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops",/))
-		.toHaveClass(/is-removed/);
-	await expect
-		.element(page.getByText(/"hpath": "C:\/Users\/test\/Plugins\/MOPS"/))
-		.toHaveClass(/is-changed/);
-	await expect.element(page.getByText(/"CUSTOM_ROOT": "\$hpath\/bin"/)).toHaveClass(/is-changed/);
+		.element(editorDialog)
+		.not.toHaveTextContent(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/);
+	await expect.element(editorDialog).toHaveTextContent(/"hpath": "C:\/Users\/test\/Plugins\/MOPS"/);
+	await expect.element(editorDialog).toHaveTextContent(/"CUSTOM_ROOT": "\$hpath\/bin"/);
 
 	await page.getByRole('button', { name: 'Save and close', exact: true }).click();
 	await expect
@@ -472,9 +576,11 @@ it('uses the existing nested HOUDINI_PATH value when selecting that alias', asyn
 		env: [{ HOUDINI_PATH: 'C:/Users/test/Documents/houdini21.0/packages', OTHER: 'C:/other' }],
 		enable: false
 	});
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 	await expect
 		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
@@ -518,9 +624,11 @@ it('hides target-specific actions for a missing plugin target', async () => {
 		)
 	} as typeof discoveryResponse;
 	stubDiscovery(missingTargetResponse);
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await expect
 		.element(page.getByRole('button', { name: 'Rescan plugin configs', exact: true }).first())
 		.toBeInTheDocument();
@@ -600,9 +708,11 @@ it('shows invalid package JSON details for a plugin target', async () => {
 		)
 	} as typeof discoveryResponse;
 	stubDiscovery(invalidJsonResponse);
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await expect
 		.element(page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }))
 		.toBeInTheDocument();
@@ -671,9 +781,11 @@ it('groups repeated config issues and selects the matching plugin node', async (
 		]
 	} as typeof discoveryResponse;
 	stubDiscovery(issueResponse);
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('2 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	const issueTrigger = page.getByRole('button', { name: /1 Issues/ });
 	await issueTrigger.click();
 	await page
@@ -726,20 +838,16 @@ it('groups repeated config issues and selects the matching plugin node', async (
 
 it('hydrates a saved snapshot without running automatic scans', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
 	await expect
-		.element(page.getByRole('button', { name: /Discovery snapshot restored/ }))
-		.toBeInTheDocument();
-	await page.getByRole('button', { name: /Discovery snapshot restored/ }).click();
-	await expect
-		.element(page.getByRole('heading', { name: 'Activity history', exact: true }))
+		.element(page.getByRole('status', { name: 'Houdini Installs: Saved', exact: true }))
 		.toBeInTheDocument();
 	await expect
-		.element(page.getByText('Saved workspace snapshot', { exact: true }))
-		.toBeInTheDocument();
-	await page.getByRole('dialog').getByRole('button', { name: 'Close activity history' }).click();
+		.poll(() =>
+			activityHistoryState.events.some((event) => event.title === 'Discovery snapshot restored')
+		)
+		.toBe(true);
 	await expect.poll(() => scanRequests).toEqual([]);
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini installs: Saved' }))
@@ -749,15 +857,17 @@ it('hydrates a saved snapshot without running automatic scans', async () => {
 it('does not select a plugin when a scan completes without a saved selection', async () => {
 	stubDiscovery();
 	localStorage.removeItem('hpm:last-selected-node');
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await expect
 		.element(page.getByRole('heading', { name: 'MOPS', exact: true }))
 		.not.toBeInTheDocument();
 });
 
-it('restores activity history across page loads', async () => {
+it('preserves restored activity history when the home page records an event', async () => {
 	localStorage.setItem(
 		'hpm:activity-history',
 		JSON.stringify([
@@ -772,25 +882,20 @@ it('restores activity history across page loads', async () => {
 		])
 	);
 	stubDiscovery(discoveryResponse, discoveryResponse);
-	render(Page);
+	await render(Page);
 
 	await expect
-		.element(page.getByRole('button', { name: /Discovery snapshot restored/ }))
-		.toBeInTheDocument();
-	await page.getByRole('button', { name: /Discovery snapshot restored/ }).click();
-	const activityDialog = page.getByRole('dialog');
-	await expect
-		.element(activityDialog.getByText('Enabled MOPS', { exact: true }))
-		.toBeInTheDocument();
-	await expect
-		.element(activityDialog.getByText('Houdini 21.0', { exact: true }))
-		.toBeInTheDocument();
+		.poll(() => activityHistoryState.events.some((event) => event.id === 'stored-event'))
+		.toBe(true);
+	expect(JSON.parse(localStorage.getItem('hpm:activity-history') ?? '[]')).toContainEqual(
+		expect.objectContaining({ id: 'stored-event', title: 'Enabled MOPS' })
+	);
 });
 
 it('restores the last selected node from local storage', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	localStorage.setItem('hpm:last-selected-node', 'plugin:package:qlib');
-	render(Page);
+	await render(Page);
 
 	await expect
 		.element(page.getByRole('heading', { name: 'qLib', exact: true }))
@@ -830,9 +935,11 @@ it('groups plugin targets that share a Houdini minor version', async () => {
 		]
 	} as typeof discoveryResponse;
 	stubDiscovery(groupedResponse);
-	render(Page);
+	await render(Page);
 
-	await expect.element(page.getByText('3 installs scanned')).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
 	await expect.element(page.getByRole('img', { name: /2 versions installed/ })).toBeInTheDocument();
 	await expect.element(page.getByText('455', { exact: true })).toBeInTheDocument();
 	await expect.element(page.getByText('456', { exact: true })).toBeInTheDocument();
@@ -855,11 +962,13 @@ it('groups plugin targets that share a Houdini minor version', async () => {
 describe('activation workspace', () => {
 	it('selects an install from the map and updates the detail rail', async () => {
 		stubDiscovery();
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
 		await expect
-			.element(page.getByRole('link', { name: 'Houdini installs', exact: true }))
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('link', { name: 'Library', exact: true }))
 			.toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: 'Rescan all' })).toBeInTheDocument();
 		await expect
@@ -988,7 +1097,7 @@ describe('activation workspace', () => {
 			]
 		} as typeof discoveryResponse;
 		stubDiscovery(missingConfigResponse);
-		render(Page);
+		await render(Page);
 
 		await page.getByRole('group', { name: 'Houdini 21.0, 2 package configs' }).click();
 		const detailPanel = page.getByRole('complementary');
@@ -997,7 +1106,7 @@ describe('activation workspace', () => {
 
 	it('switches to the table and filters plugin rows', async () => {
 		stubDiscovery();
-		render(Page);
+		await render(Page);
 
 		await page.getByRole('button', { name: 'Table' }).click();
 		await expect.element(page.getByRole('table')).toBeInTheDocument();
@@ -1019,9 +1128,11 @@ describe('activation workspace', () => {
 
 	it('syncs Git metadata for the selected plugin', async () => {
 		stubDiscovery();
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('button', { name: 'Sync Git', exact: true }))
 			.toBeInTheDocument();
@@ -1050,10 +1161,17 @@ describe('activation workspace', () => {
 	it('cancels a remote plugin installation', async () => {
 		stubDiscovery();
 		holdInstall = true;
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Configure remote install for MOPS' }).click();
+		await page.getByRole('checkbox', { name: 'Show non-tagged commits' }).click();
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await expect
+			.element(page.getByRole('button', { name: 'Install plugin', exact: true }))
+			.not.toBeDisabled();
 		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
 		await expect.poll(() => installRequests).toHaveLength(1);
 		await expect
@@ -1074,20 +1192,6 @@ describe('activation workspace', () => {
 		const secondInstallId = 'install:houdini-22.0-100-test';
 		const multiInstallResponse = {
 			...discoveryResponse,
-			plugins: discoveryResponse.plugins.map((plugin) =>
-				plugin.id === 'package:mops'
-					? {
-							...plugin,
-							gitRef: 'v1.10.0-9-gdc60096',
-							gitCommit: 'dc60096',
-							sources: plugin.sources?.map((source) => ({
-								...source,
-								gitRef: 'v1.10.0-9-gdc60096',
-								gitTag: null
-							}))
-						}
-					: plugin
-			),
 			installs: [
 				...discoveryResponse.installs,
 				{
@@ -1099,66 +1203,39 @@ describe('activation workspace', () => {
 				}
 			],
 			targets: [
-				...discoveryResponse.targets.map((target) =>
-					target.pluginId === 'package:mops' ? { ...target, artifactVersion: 'v1.9.2e' } : target
-				),
+				...discoveryResponse.targets,
 				{
 					...discoveryResponse.targets[0],
 					installId: secondInstallId,
-					artifactVersion: 'v1.10.0',
 					packagePath: 'C:/Users/test/Documents/houdini22.0/packages/MOPS.json'
 				}
 			]
 		} as typeof discoveryResponse;
 		stubDiscovery(multiInstallResponse);
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('2 installs scanned')).toBeInTheDocument();
-		await expect.element(page.getByText('v1.9.2e', { exact: true })).toBeInTheDocument();
-		await expect.element(page.getByText('v1.10.0', { exact: true }).first()).toBeInTheDocument();
 		await expect
-			.element(page.getByRole('img', { name: 'Untagged commit version' }))
-			.toHaveLength(2);
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Configure remote install for MOPS' }).click();
 		await expect
 			.element(page.getByRole('heading', { name: 'Install MOPS', exact: true }))
 			.toBeInTheDocument();
-		await expect
-			.element(page.getByText('Use HPM plugin folder', { exact: true }))
-			.toBeInTheDocument();
-		await expect.element(page.getByText('→', { exact: true })).toHaveLength(2);
-		const commitOption = page.getByRole('option', {
-			name: 'v1.10.0-9-gdc60096 Latest',
-			exact: true
-		});
-		await expect
-			.element(page.getByRole('checkbox', { name: 'Show non-tagged commits' }))
-			.not.toBeChecked();
-
-		await page.getByRole('combobox', { name: 'Version' }).click();
-		await expect
-			.element(page.getByRole('option', { name: 'v1.10.0 Latest', exact: true }))
-			.not.toBeInTheDocument();
-		await expect.element(commitOption).not.toBeInTheDocument();
-		await page.getByRole('option', { name: 'v1.9.2e', exact: true }).click();
-		await expect.element(page.getByText('→', { exact: true })).toHaveLength(2);
 		await page.getByRole('checkbox', { name: 'Show non-tagged commits' }).click();
-		await page.getByRole('combobox', { name: 'Version' }).click();
-		await expect.element(commitOption).toBeInTheDocument();
-		await commitOption.click();
-		await expect
-			.element(page.getByRole('combobox', { name: /v1\.10\.0-9-gdc60096/ }))
-			.toBeInTheDocument();
-		await page.getByRole('combobox', { name: 'Version' }).click();
-		await page.getByRole('option', { name: 'v1.10.0', exact: true }).click();
+		await page.getByRole('button', { name: 'All', exact: true }).click();
+		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('→', { exact: true })).toHaveLength(2);
+		await expect.element(page.getByText('c99890d', { exact: true })).toHaveLength(1);
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect.element(page.getByText('→', { exact: true })).toHaveLength(1);
-		await page.getByRole('radio', { name: /Use a custom folder/ }).click();
+		await page.getByRole('radio', { name: /Custom folder/ }).click();
 		const destination = 'C:/Users/test/Plugins/MOPS';
 		await page.getByRole('textbox', { name: 'Custom plugin destination' }).fill(destination);
 		await expect.element(page.getByText('1 of 2 Houdini installs')).toBeInTheDocument();
-		await expect.element(page.getByText(destination, { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Custom plugin destination' }))
+			.toHaveValue(destination);
 
 		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
 		await expect
@@ -1167,11 +1244,59 @@ describe('activation workspace', () => {
 				pluginId: 'package:mops',
 				version: 'v1.10.0',
 				installIds: [secondInstallId],
-				destinationPath: destination
+				destinationPath: destination,
+				generatedConfigText: '',
+				includeHpmMetadata: true
 			});
 		await expect
 			.element(page.getByText(`MOPS v1.10.0 installed at ${destination}.`, { exact: true }))
 			.toBeInTheDocument();
+	});
+
+	it('resolves multiple GitHub repositories and hands a candidate to the shared installer', async () => {
+		stubDiscovery(discoveryResponse, discoveryResponse);
+		await render(DiscoverPage);
+
+		await page.getByRole('tab', { name: 'Resolver' }).click();
+		await expect
+			.element(page.getByRole('button', { name: 'Resolve repositories', exact: true }))
+			.toBeInTheDocument();
+		await page
+			.getByRole('textbox', { name: 'Public Repository URLs' })
+			.fill(
+				`${pluginDiscoveryCandidate.repositoryUrl}\nhttps://github.com/example/missing-package`
+			);
+		await page.getByRole('button', { name: 'Resolve repositories', exact: true }).click();
+
+		await expect
+			.element(page.getByRole('tab', { name: 'Resolver 2' }))
+			.toHaveAttribute('aria-selected', 'true');
+		await expect.element(page.getByText('Houdini Tools', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByText('No valid Houdini package manifest was found.', { exact: true }))
+			.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Add to Installer', exact: true }).click();
+		await expect
+			.element(page.getByRole('link', { name: 'Configure', exact: true }))
+			.toHaveAttribute('href', '/install');
+		await cleanup();
+		await render(PluginDiscoveryPage, { mode: 'install' });
+		await expect
+			.element(page.getByRole('heading', { name: 'Install Houdini Tools', exact: true }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+
+		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
+		await expect
+			.poll(() => installRequests.at(-1))
+			.toMatchObject({
+				repositoryUrl: pluginDiscoveryCandidate.repositoryUrl,
+				packageFile: pluginDiscoveryCandidate.packageFile,
+				version: 'v1.2.0',
+				installIds: ['install:houdini-21.0-455-test'],
+				destinationPath: 'C:/Users/test/Documents/HPM/plugins/houdini-tools'
+			});
 	});
 
 	it('shows undefined variable warnings in the target row and live editor', async () => {
@@ -1193,9 +1318,11 @@ describe('activation workspace', () => {
 			path: 'C:/Users/test/Documents/HPM/plugins/mops',
 			config: '$MISSING'
 		});
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 		await expect
 			.element(
@@ -1222,9 +1349,11 @@ describe('activation workspace', () => {
 
 	it('refreshes and toggles the selected plugin config', async () => {
 		stubDiscovery();
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Rescan plugin configs' }).first().click();
 		await expect
 			.poll(() => scanRequests.at(-1))
@@ -1264,9 +1393,6 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByText(/"hpath": "C:\/Users\/test\/Plugins\/MOPS"/))
 			.toBeInTheDocument();
-		await expect
-			.element(page.getByText(/"hpath": "C:\/Users\/test\/Plugins\/MOPS"/))
-			.toHaveClass(/is-changed/);
 		await page.getByRole('button', { name: 'Save and close', exact: true }).click();
 		await expect
 			.poll(() => pluginActionRequests.at(-1))
@@ -1402,9 +1528,11 @@ describe('activation workspace', () => {
 			]
 		} as typeof discoveryResponse;
 		stubDiscovery(multipleIssueResponse);
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 		await expect
 			.element(page.getByRole('heading', { name: 'Multiple issues' }))
@@ -1455,9 +1583,11 @@ describe('activation workspace', () => {
 			)
 		} as typeof discoveryResponse;
 		stubDiscovery(aliasConflictResponse);
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 		await page.getByRole('button', { name: 'Live JSON Editor', exact: true }).click();
 		await expect
@@ -1514,9 +1644,11 @@ describe('activation workspace', () => {
 			)
 		} as typeof discoveryResponse;
 		stubDiscovery(unusedAliasResponse);
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 		await expect
 			.element(
@@ -1551,21 +1683,19 @@ describe('activation workspace', () => {
 			]
 		} as typeof discoveryResponse;
 		stubDiscovery(sourceFixResponse);
-		render(Page);
+		await render(Page);
 
-		await expect.element(page.getByText('1 installs scanned')).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 		await expect
 			.element(page.getByRole('checkbox', { name: 'Restore source path from another config' }))
 			.not.toBeChecked();
 		await page.getByRole('checkbox', { name: 'Restore source path from another config' }).click();
 		await expect
-			.element(
-				page
-					.getByRole('dialog', { name: 'Live JSON Editor' })
-					.getByText('C:/Users/test/Desktop/DCC/MOPS', { exact: true })
-			)
-			.toBeInTheDocument();
+			.element(page.getByRole('dialog', { name: 'Live JSON Editor' }))
+			.toHaveTextContent('C:/Users/test/Desktop/DCC/MOPS');
 		await page.getByRole('button', { name: 'Save and close' }).click();
 		await expect
 			.poll(() => pluginActionRequests.at(-1))
