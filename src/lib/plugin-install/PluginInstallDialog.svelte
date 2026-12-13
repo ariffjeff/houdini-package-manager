@@ -22,6 +22,7 @@
 	import {
 		correctedConfigText,
 		createConfigFixState,
+		evaluateConfigVariables,
 		findConfigControlRanges,
 		type ConfigFixState,
 		updatePackageConfigText
@@ -254,6 +255,71 @@
 		)
 	);
 	let evaluatedVariables = $derived(installs[0]?.variables ?? {});
+	let generatedConfigWarnings = $derived.by(() => {
+		const inspection = inspectPackageConfig(installPreviewText);
+		if (!inspection.config || inspection.fatal) return [];
+
+		const config = inspection.config;
+		const environmentEntries = Array.isArray(config.env)
+			? config.env.filter(isConfigObject)
+			: isConfigObject(config.env)
+				? [config.env]
+				: [];
+		const hasHoudiniPath = environmentEntries.some((entry) =>
+			entry.var === 'HOUDINI_PATH'
+				? hasNonEmptyStringValue(entry.value)
+				: hasNonEmptyStringValue(entry.HOUDINI_PATH)
+		);
+		const hasHpath = hasNonEmptyStringValue(config.hpath);
+		const hasLegacyPath = hasNonEmptyStringValue(config.path);
+		const warnings: string[] = [];
+
+		if (!hasHpath && !hasLegacyPath && !hasHoudiniPath) {
+			warnings.push(
+				'Generated config has no effective Houdini load path. Add a non-empty top-level "hpath" or legacy "path", or "HOUDINI_PATH" inside an env[] object, to point Houdini at the plugin folder.'
+			);
+		}
+
+		const aliasLocationIssue = inspection.issues.find(
+			(issue) => issue.code === 'path-alias-location'
+		);
+		if (aliasLocationIssue) warnings.push(aliasLocationIssue.message);
+
+		const definedPathAliases: string[] = [];
+		if (hasHpath) definedPathAliases.push('hpath');
+		if (hasLegacyPath) definedPathAliases.push('path');
+		if (hasHoudiniPath) definedPathAliases.push('HOUDINI_PATH');
+		definedPathAliases.push('HOUDINI_PACKAGE_PATH');
+
+		const selectedInstalls = installs.filter((install) =>
+			draft.selectedInstallIds.includes(install.id)
+		);
+		const variableEnvironments = selectedInstalls.length
+			? selectedInstalls.map((install) => install.variables)
+			: [evaluatedVariables];
+		const unresolvedVariables: string[] = [];
+
+		for (const variables of variableEnvironments) {
+			const evaluatedText = evaluateConfigVariables(installPreviewText, variables);
+			for (const match of evaluatedText.matchAll(
+				/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g
+			)) {
+				const name = match[1] ?? match[2];
+				if (name && !definedPathAliases.includes(name) && !unresolvedVariables.includes(name)) {
+					unresolvedVariables.push(name);
+				}
+			}
+		}
+
+		if (unresolvedVariables.length) {
+			const references = unresolvedVariables.map((name) => `$${name}`).join(', ');
+			warnings.push(
+				`Generated config still contains unresolved variable value(s): ${references}. Define each variable in the Houdini environment or a package env[] entry before installing.`
+			);
+		}
+
+		return warnings;
+	});
 	let manifestHasFatalIssue = $derived.by(() => {
 		return (
 			Boolean(manifestDraftError) ||
@@ -410,6 +476,21 @@
 		} catch {
 			return null;
 		}
+	}
+
+	function isConfigObject(value: unknown): value is Record<string, unknown> {
+		return typeof value === 'object' && value !== null && !Array.isArray(value);
+	}
+
+	function hasNonEmptyStringValue(value: unknown): boolean {
+		if (typeof value === 'string') return Boolean(value.trim());
+		if (Array.isArray(value)) return value.some(hasNonEmptyStringValue);
+		if (isConfigObject(value)) {
+			return Object.entries(value).some(
+				([key, entry]) => key !== 'method' && hasNonEmptyStringValue(entry)
+			);
+		}
+		return false;
 	}
 
 	function manifestCorrectionContext(packageFile: string) {
@@ -629,6 +710,17 @@
 						>
 							Install plugin
 						</button>
+						{#if generatedConfigWarnings.length > 0}
+							<p
+								class="install-generated-config-warning"
+								role="status"
+								aria-live="polite"
+								data-testid="generated-config-warning"
+							>
+								<TriangleAlert size={13} strokeWidth={2} aria-hidden="true" />
+								<span>{generatedConfigWarnings.join(' ')}</span>
+							</p>
+						{/if}
 						<p
 							class="install-config-issue-count"
 							data-testid="install-warning-line"
@@ -959,7 +1051,12 @@
 				{/if}
 			</div>
 
-			<div class="install-dialog-column install-preview-column">
+			<div
+				class={[
+					'install-dialog-column install-preview-column',
+					{ 'has-generated-config-warning': generatedConfigWarnings.length > 0 }
+				]}
+			>
 				{#if packageFiles.length > 0}
 					<ConfigPreviewPanel
 						originalText={draft.manifestTextInitial}
@@ -1406,6 +1503,11 @@
 	.install-preview-column {
 		height: 100%;
 		overflow: hidden;
+	}
+
+	.install-preview-column.has-generated-config-warning :global(.config-preview-panel) {
+		outline: 1px solid #f08a24;
+		outline-offset: -1px;
 	}
 
 	.install-manifest-column > .install-hpm-metadata-section,
@@ -2251,6 +2353,25 @@
 		font-size: 11px;
 		line-height: 1.35;
 		text-align: right;
+	}
+
+	.install-generated-config-warning {
+		display: flex;
+		max-width: min(360px, 42vw);
+		align-items: flex-start;
+		justify-content: flex-end;
+		gap: 5px;
+		margin: 0;
+		color: #f08a24;
+		font-size: 11px;
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+		text-align: right;
+	}
+
+	.install-generated-config-warning :global(svg) {
+		flex: 0 0 auto;
+		margin-top: 1px;
 	}
 
 	.dialog-secondary-button,

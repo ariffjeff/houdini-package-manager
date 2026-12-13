@@ -348,4 +348,102 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await expect.element(page.getByRole('alert')).toHaveTextContent('Could not open folder.');
 	});
+
+	it('warns when the generated config has no load path, outlines its preview, and keeps installation enabled', async () => {
+		const onInstall = vi.fn();
+		renderDialog(onInstall, {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		const warning = page.getByText(/Generated config has no effective Houdini load path/);
+		await expect.element(warning).toBeVisible();
+
+		const installButton = page.getByRole('button', { name: 'Install plugin' });
+		const installButtonElement = installButton.element();
+		const warningElement = warning.element();
+		expect(
+			installButtonElement.compareDocumentPosition(warningElement) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+
+		const previewPanel = document.querySelector<HTMLElement>('.config-preview-panel');
+		expect(previewPanel).not.toBeNull();
+		expect(getComputedStyle(previewPanel!).outlineColor).toBe('rgb(240, 138, 36)');
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await expect.element(installButton).toBeEnabled();
+		expect(onInstall).not.toHaveBeenCalled();
+	});
+
+	it('warns when the generated config contains a variable that cannot be resolved', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins","env":[{"HOUDINI_PATH":"$MISSING_ROOT"}]}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText(/unresolved variable value.*\$MISSING_ROOT/i))
+			.toBeVisible();
+	});
+
+	it('warns when the generated config keeps a path alias in an invalid JSON location', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"nested":{"hpath":"C:/plugins"},"enable":true}',
+					recognized: false,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('radio', { name: 'Manual edit' }).click();
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill('{"nested":{"hpath":"C:/plugins"},"enable":true}');
+
+		const loadabilityWarning = page
+			.getByText(/Generated config has no effective Houdini load path/)
+			.element();
+		expect(loadabilityWarning.textContent).toMatch(/hpath is in an invalid JSON location/i);
+	});
+
+	it('does not warn or outline a valid generated load-path config', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await expect
+			.element(
+				page.getByText(
+					/Generated config has no effective Houdini load path|Generated config still contains unresolved variable value/
+				)
+			)
+			.not.toBeInTheDocument();
+
+		const previewColumn = document.querySelector<HTMLElement>('.install-preview-column');
+		expect(previewColumn).not.toBeNull();
+		expect(previewColumn!.classList.contains('has-generated-config-warning')).toBe(false);
+	});
 });
