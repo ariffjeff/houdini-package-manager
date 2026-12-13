@@ -20,6 +20,12 @@
 		recordActivitySettingsSaved,
 		setActivityHistoryRetention
 	} from '$lib/settings/activity-settings.svelte';
+	import {
+		DEFAULT_LIBRARY_VIEW,
+		persistDefaultLibraryView,
+		readDefaultLibraryView,
+		type LibraryViewMode
+	} from '$lib/settings/library-view-settings';
 	import type { HpmLocalDataKind } from '$lib/settings/local-storage';
 
 	let {
@@ -36,11 +42,16 @@
 	let activityHistoryRetention = $state(DEFAULT_ACTIVITY_HISTORY_RETENTION);
 	let editingRetention = $state(false);
 	let retentionDraft = $state(String(DEFAULT_ACTIVITY_HISTORY_RETENTION));
+	let savedLibraryView = $state<LibraryViewMode>(DEFAULT_LIBRARY_VIEW);
+	let libraryViewDraft = $state<LibraryViewMode>(DEFAULT_LIBRARY_VIEW);
 	let changesSaved = $state(false);
 	let isClearingLocalData = $state(false);
 	let clearLocalDataError = $state('');
-	let hasUnsavedChanges = $derived(
+	let hasUnsavedRetentionChanges = $derived(
 		normalizeActivityHistoryRetention(Number(retentionDraft)) !== activityHistoryRetention
+	);
+	let hasUnsavedChanges = $derived(
+		hasUnsavedRetentionChanges || libraryViewDraft !== savedLibraryView
 	);
 	let displayedRetention = $derived(normalizeActivityHistoryRetention(Number(retentionDraft)));
 	let isRetentionNonDefault = $derived(displayedRetention !== DEFAULT_ACTIVITY_HISTORY_RETENTION);
@@ -49,10 +60,12 @@
 		initializeActivitySettings();
 		activityHistoryRetention = getActivityHistoryRetention();
 		retentionDraft = String(activityHistoryRetention);
+		savedLibraryView = readDefaultLibraryView(localStorage);
+		libraryViewDraft = savedLibraryView;
 	});
 
 	function beginEditingRetention() {
-		if (!hasUnsavedChanges) retentionDraft = String(activityHistoryRetention);
+		if (!hasUnsavedRetentionChanges) retentionDraft = String(activityHistoryRetention);
 		editingRetention = true;
 		changesSaved = false;
 	}
@@ -78,17 +91,26 @@
 
 	function saveChanges() {
 		finishEditingRetention();
-		activityHistoryRetention = setActivityHistoryRetention(Number(retentionDraft));
-		retentionDraft = String(activityHistoryRetention);
-		recordActivitySettingsSaved(activityHistoryRetention);
-		onActivitySettingsSaved?.();
+		if (hasUnsavedRetentionChanges) {
+			activityHistoryRetention = setActivityHistoryRetention(Number(retentionDraft));
+			retentionDraft = String(activityHistoryRetention);
+			recordActivitySettingsSaved(activityHistoryRetention);
+			onActivitySettingsSaved?.();
+		}
+		savedLibraryView = persistDefaultLibraryView(localStorage, libraryViewDraft);
+		libraryViewDraft = savedLibraryView;
 		changesSaved = true;
 	}
 
 	function revertChanges() {
 		if (!hasUnsavedChanges) return;
 		retentionDraft = String(activityHistoryRetention);
+		libraryViewDraft = savedLibraryView;
 		editingRetention = false;
+		changesSaved = false;
+	}
+
+	function handleLibraryViewChange() {
 		changesSaved = false;
 	}
 
@@ -176,6 +198,46 @@
 			<h1 id="settings-dialog-title">Settings</h1>
 		</div>
 
+		<section class="settings-section" aria-labelledby="library-view-title">
+			<div class="section-heading">
+				<div>
+					<h2 id="library-view-title">Library view</h2>
+				</div>
+			</div>
+			<div class="setting-control library-view-control">
+				<p id="default-library-view-help">
+					Choose whether the library opens in Map or Table view. This preference is saved with Save
+					changes and takes effect the next time you visit HPM. It will not switch the view during
+					your current visit.
+				</p>
+				<fieldset class="library-view-options" aria-describedby="default-library-view-help">
+					<legend>Default library view</legend>
+					<label for="default-library-view-map">
+						<input
+							id="default-library-view-map"
+							type="radio"
+							name="default-library-view"
+							value="map"
+							bind:group={libraryViewDraft}
+							onchange={handleLibraryViewChange}
+						/>
+						Map
+					</label>
+					<label for="default-library-view-table">
+						<input
+							id="default-library-view-table"
+							type="radio"
+							name="default-library-view"
+							value="table"
+							bind:group={libraryViewDraft}
+							onchange={handleLibraryViewChange}
+						/>
+						Table
+					</label>
+				</fieldset>
+			</div>
+		</section>
+
 		<section class="settings-section" aria-labelledby="activity-settings-title">
 			<div class="section-heading">
 				<div>
@@ -216,7 +278,7 @@
 								max={MAX_ACTIVITY_HISTORY_RETENTION}
 								step="1"
 								bind:value={retentionDraft}
-								class:has-unsaved={hasUnsavedChanges}
+								class={{ 'has-unsaved': hasUnsavedRetentionChanges }}
 								aria-label="Events to retain"
 								aria-describedby="activity-history-help"
 								onblur={finishEditingRetention}
@@ -250,8 +312,7 @@
 					{:else}
 						<button
 							type="button"
-							class="retention-value"
-							class:has-unsaved={hasUnsavedChanges}
+							class={['retention-value', { 'has-unsaved': hasUnsavedRetentionChanges }]}
 							aria-label={`Edit history retention, currently ${displayedRetention} events`}
 							title="Edit history retention"
 							onclick={beginEditingRetention}
@@ -399,6 +460,47 @@
 		align-items: center;
 		gap: 8px;
 	}
+	.library-view-options {
+		display: flex;
+		min-width: 190px;
+		flex: 0 0 auto;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.library-view-options legend {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		clip-path: inset(50%);
+	}
+	.library-view-options label {
+		display: flex;
+		min-height: 39px;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 12px;
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: rgba(7, 14, 15, 0.48);
+		color: var(--text);
+		font-size: 14px;
+		cursor: pointer;
+	}
+	.library-view-options input[type='radio'] {
+		width: 16px;
+		height: 16px;
+		margin: 0;
+		accent-color: var(--accent-orange);
+	}
+	.library-view-options input[type='radio']:focus-visible {
+		outline: 2px solid var(--accent-orange);
+		outline-offset: 3px;
+	}
 	.default-indicator {
 		display: inline-flex;
 		width: 28px;
@@ -545,7 +647,7 @@
 		color: var(--text-dim);
 		cursor: not-allowed;
 	}
-	input,
+	input[type='number'],
 	.retention-value {
 		box-sizing: border-box;
 		width: 100px;
@@ -671,10 +773,16 @@
 		.retention-control {
 			width: 100%;
 		}
-		input,
+		input[type='number'],
 		.retention-value {
 			width: 100%;
 			text-align: left;
+		}
+		.library-view-options {
+			width: 100%;
+		}
+		.library-view-options label {
+			flex: 1 1 0;
 		}
 		.retention-value {
 			margin-right: 0;

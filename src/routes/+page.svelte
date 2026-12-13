@@ -64,6 +64,7 @@
 	} from '$lib/plugin-install/types';
 	import AppHeader from '$lib/AppHeader.svelte';
 	import {
+		initializeLibraryViewPreference,
 		libraryNavigationState,
 		readLibraryDiscoveryCache,
 		setLibraryDiscoveryCache
@@ -903,6 +904,7 @@
 	const runGlobalScan = scanOrchestrator.runGlobalScan;
 
 	onMount(() => {
+		initializeLibraryViewPreference(localStorage);
 		restoreSelectedNode();
 		restorePinnedPluginUpdates();
 		void loadInitialDiscovery();

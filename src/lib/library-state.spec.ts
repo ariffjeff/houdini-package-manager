@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HoudiniDiscoveryResponse } from './houdini/types';
 import {
+	initializeLibraryViewPreference,
+	libraryNavigationState,
 	readLibraryDiscoveryCache,
 	resetLibraryDiscoveryCache,
 	setLibraryDiscoveryCache
@@ -21,6 +23,7 @@ const response = {
 
 afterEach(() => {
 	resetLibraryDiscoveryCache();
+	libraryNavigationState.view = 'map';
 });
 
 describe('library discovery cache', () => {
@@ -47,5 +50,25 @@ describe('library discovery cache', () => {
 		resetLibraryDiscoveryCache();
 
 		expect(readLibraryDiscoveryCache()).toBeNull();
+	});
+});
+
+describe('library view preference initialization', () => {
+	it('applies the saved default once without overriding a later live view switch', () => {
+		const tablePreference = {
+			getItem: () => 'table'
+		};
+		const mapPreference = {
+			getItem: () => 'map'
+		};
+
+		initializeLibraryViewPreference(tablePreference);
+
+		expect(libraryNavigationState.view).toBe('table');
+
+		libraryNavigationState.view = 'map';
+		initializeLibraryViewPreference(mapPreference);
+
+		expect(libraryNavigationState.view).toBe('map');
 	});
 });

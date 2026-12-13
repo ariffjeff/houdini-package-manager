@@ -1,6 +1,8 @@
 import type { HoudiniDiscoveryResponse } from './houdini/types';
+import { readDefaultLibraryView } from './settings/library-view-settings';
+import type { LibraryViewMode } from './settings/library-view-settings';
 
-export type LibraryViewMode = 'map' | 'table';
+export type { LibraryViewMode } from './settings/library-view-settings';
 
 export const libraryNavigationState = $state({
 	view: 'map' as LibraryViewMode,
@@ -11,6 +13,14 @@ export const libraryNavigationState = $state({
 });
 
 let libraryDiscoveryCache = $state.raw<HoudiniDiscoveryResponse | null>(null);
+let libraryViewPreferenceInitialized = false;
+
+export function initializeLibraryViewPreference(storage: Pick<Storage, 'getItem'>): void {
+	if (libraryViewPreferenceInitialized) return;
+
+	libraryNavigationState.view = readDefaultLibraryView(storage);
+	libraryViewPreferenceInitialized = true;
+}
 
 export function readLibraryDiscoveryCache(): HoudiniDiscoveryResponse | null {
 	return libraryDiscoveryCache;

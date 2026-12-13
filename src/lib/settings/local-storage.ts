@@ -3,6 +3,7 @@ export const HPM_STORAGE_PREFIX = 'hpm:';
 export const HPM_STORAGE_KEYS = {
 	activityHistory: 'hpm:activity-history',
 	activitySettings: 'hpm:activity-settings',
+	defaultLibraryView: 'hpm:default-library-view',
 	lastSelectedNode: 'hpm:last-selected-node',
 	pinnedPluginUpdates: 'hpm:pinned-plugin-updates',
 	dismissedInstallHistory: 'hpm:install-history-dismissed'
