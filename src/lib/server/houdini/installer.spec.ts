@@ -947,7 +947,10 @@ describe('Houdini plugin actions', () => {
 		discoveryMocks.discoverHoudiniWorkspace
 			.mockResolvedValueOnce(discovery)
 			.mockResolvedValueOnce(discovery);
-		mockGitCheckout('AJTools.json', '{"hpath":');
+		mockGitCheckout('AJTools.json', '{"hpath":', {
+			commit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+			manifestBlobSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+		});
 		const generatedConfigText =
 			'{\r\n' +
 			'    "hpath": "$AJTOOLS",\r\n' +
@@ -969,9 +972,16 @@ describe('Houdini plugin actions', () => {
 			generatedConfigText
 		});
 
-		expect(await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8')).toBe(
-			generatedConfigText
-		);
+		const installedValue = JSON.parse(
+			await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8')
+		) as { hpm: Record<string, unknown> };
+		expect(installedValue.hpm).toMatchObject({
+			managed: true,
+			repository: 'https://github.com/example/AJTools',
+			version: 'v1.0.0',
+			commit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+			manifestBlobSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+		});
 	});
 
 	it('rejects an invalid repository manifest before writing installed package files', async () => {

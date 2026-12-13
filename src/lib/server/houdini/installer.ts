@@ -92,11 +92,7 @@ export async function installHoudiniPlugin(
 			? inspectPackageConfig(request.generatedConfigText)
 			: undefined;
 	const ingestion = generatedInspection
-		? {
-				inspection: generatedInspection,
-				config: generatedInspection.config,
-				text: request.generatedConfigText
-			}
+		? ingestPackageConfig(request.generatedConfigText!, ingestionOptions)
 		: ingestPackageConfig(manifestText, ingestionOptions);
 	if (!ingestion.config) {
 		const fatalIssues = ingestion.inspection.issues
