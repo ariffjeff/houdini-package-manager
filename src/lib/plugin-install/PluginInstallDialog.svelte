@@ -731,12 +731,25 @@
 				return 'path-alias-conflict';
 			case 'deprecated-path':
 				return 'deprecated-path';
+			case 'missing-source':
+			case 'removed-hpm-source':
+				return 'source-path-fix';
+			case 'undefined-variable-reference':
+				return 'undefined-variable';
 			case 'invalid-json':
 			case 'non-object':
+			case 'unrecognized-config':
+			case 'manifest-too-large':
+			case 'known-issue':
 				return 'manifest-editor';
 			default:
 				return 'manifest-editor';
 		}
+	}
+
+	function generatedWarningController(warning: string): string {
+		if (/source|path/i.test(warning)) return 'source-path-fix';
+		return 'plugin-destination';
 	}
 
 	function currentVersionLabel(installId: string) {
@@ -1472,7 +1485,8 @@
 						{#each generatedConfigWarnings as warning (warning)}
 							<li
 								role="presentation"
-								onpointerenter={() => (hoveredConfigController = 'plugin-destination')}
+								onpointerenter={() =>
+									(hoveredConfigController = generatedWarningController(warning))}
 								onpointerleave={() => (hoveredConfigController = null)}
 							>
 								<span class="install-config-issue-mark" aria-hidden="true"></span>
@@ -1790,8 +1804,7 @@
 	.version-panel.is-controller-highlighted,
 	.install-package-chooser.is-controller-highlighted,
 	.install-hpm-metadata-section.is-controller-highlighted {
-		border-color: #f08a24;
-		box-shadow: 0 0 0 1px rgba(240, 138, 36, 0.22);
+		background: rgba(240, 138, 36, 0.08);
 	}
 
 	.install-manifest-column > .install-hpm-metadata-section,
@@ -1954,8 +1967,7 @@
 	}
 
 	.install-dialog-fieldset.is-controller-highlighted {
-		border-color: rgba(239, 190, 83, 0.85);
-		box-shadow: 0 0 0 2px rgba(211, 155, 56, 0.16);
+		background: rgba(240, 138, 36, 0.08);
 	}
 
 	.install-dialog-fieldset.is-missing-install-target {
@@ -2238,7 +2250,6 @@
 	}
 
 	.install-hpm-metadata-toggle.is-controller-highlighted {
-		border-color: #f08a24;
 		background: rgba(240, 138, 36, 0.16);
 		color: #f8b35d;
 	}
@@ -2250,7 +2261,7 @@
 	}
 
 	.install-manifest-destination-section.is-controller-highlighted {
-		border-top-color: rgba(239, 190, 83, 0.85);
+		background: rgba(240, 138, 36, 0.08);
 	}
 
 	.install-manifest-subsection-heading {

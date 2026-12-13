@@ -455,6 +455,10 @@
 		background: rgba(223, 109, 88, 0.08);
 	}
 
+	.config-warnings.config-fix-controller-highlighted {
+		background: rgba(240, 138, 36, 0.14);
+	}
+
 	.config-warnings-heading {
 		display: flex;
 		align-items: flex-start;
@@ -529,8 +533,7 @@
 	}
 
 	.config-fix-option.config-fix-controller-highlighted {
-		border-color: rgba(239, 190, 83, 0.85);
-		box-shadow: 0 0 0 2px rgba(211, 155, 56, 0.16);
+		background: rgba(211, 155, 56, 0.14);
 	}
 
 	.config-fix-toggle {

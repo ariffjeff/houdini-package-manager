@@ -331,9 +331,6 @@
 
 	.config-fix-table tbody tr.config-fix-controller-highlighted td {
 		background: rgba(211, 155, 56, 0.14);
-		box-shadow:
-			inset 0 1px 0 rgba(239, 190, 83, 0.45),
-			inset 0 -1px 0 rgba(239, 190, 83, 0.45);
 	}
 
 	.config-fix-table td.has-fatal {

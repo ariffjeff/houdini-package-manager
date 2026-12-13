@@ -1179,8 +1179,7 @@
 	}
 
 	.package-config-card.package-config-card-highlighted {
-		border-color: #f08a24;
-		box-shadow: 0 0 0 1px rgba(240, 138, 36, 0.22);
+		background: rgba(240, 138, 36, 0.12);
 	}
 
 	.package-config-card.is-boolean-card {
