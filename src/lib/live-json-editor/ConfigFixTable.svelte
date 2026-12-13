@@ -146,16 +146,16 @@
 								<label class="config-fix-toggle">
 									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 									<span>Replace with</span>
-								</label>
-								<label class="config-fix-alias-choice">
-									<select
-										aria-label="Replacement alias for deprecated path"
-										bind:value={state.legacyPathAlias}
-										{disabled}
-									>
-										<option value="hpath">hpath</option>
-										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-									</select>
+									<label class="config-fix-alias-choice">
+										<select
+											aria-label="Replacement alias for deprecated path"
+											bind:value={state.legacyPathAlias}
+											{disabled}
+										>
+											<option value="hpath">hpath</option>
+											<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+										</select>
+									</label>
 								</label>
 							</div>
 						{:else}
@@ -378,6 +378,27 @@
 		display: flex;
 		align-items: center;
 		gap: 7px;
+	}
+
+	.config-deprecated-path-fix .config-fix-toggle {
+		align-items: center;
+		min-height: 32px;
+		padding-top: 7px;
+		padding-bottom: 7px;
+	}
+
+	.config-deprecated-path-fix .config-fix-toggle span {
+		line-height: 16px;
+	}
+
+	.config-deprecated-path-fix .config-fix-alias-choice {
+		margin: 0;
+	}
+
+	.config-deprecated-path-fix .config-fix-alias-choice select {
+		height: 32px;
+		box-sizing: border-box;
+		line-height: 16px;
 	}
 
 	.config-fix-alias-choice {
