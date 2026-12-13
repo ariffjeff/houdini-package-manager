@@ -114,7 +114,7 @@ describe('package config ingester', () => {
 		expect(inspection.issues).toContainEqual({
 			code: 'deprecated-path',
 			severity: 'warning',
-			message: 'Package config uses deprecated path; replace it with hpath.'
+			message: 'Config uses deprecated path key.'
 		});
 	});
 });

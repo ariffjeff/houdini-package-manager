@@ -113,10 +113,10 @@ export const knownIssueDefinitions: KnownIssueDefinition[] = [
 	},
 	{
 		kind: 'deprecated-path',
-		summary: 'Deprecated path key',
+		summary: 'Config uses deprecated path key',
 		category: 'config',
 		appliesTo: (context) => hasKind(context, 'deprecated-path') || Boolean(context.usesLegacyPath),
-		message: () => 'Package config uses deprecated path; replace it with hpath.'
+		message: () => 'Config uses deprecated path key.'
 	},
 	{
 		kind: 'duplicate-path-aliases',
@@ -225,8 +225,7 @@ export function targetIssueMessages(target: TargetIssue): string[] {
 		if (target.pathAliasConflict) messages.add(pathAliasConflictMessage(target.pathAliasConflict));
 		if (target.undefinedVariableReferences?.length)
 			messages.add(undefinedVariableReferenceMessage(target.undefinedVariableReferences));
-		if (target.usesLegacyPath)
-			messages.add('Package config uses deprecated path; replace it with hpath.');
+		if (target.usesLegacyPath) messages.add('Config uses deprecated path key.');
 		return [...messages];
 	}
 	if (target.note && !target.note.includes('discovered')) return [target.note];
@@ -248,7 +247,7 @@ export function targetIssueSummary(target: TargetIssue): string {
 	if (kinds.includes('duplicate-path-aliases')) return 'Duplicate path aliases';
 	if (kinds.includes('invalid-path-alias-location')) return 'Invalid path alias location';
 	if (kinds.includes('undefined-variable-reference')) return 'Undefined variable reference';
-	if (kinds.includes('deprecated-path')) return 'Deprecated path key';
+	if (kinds.includes('deprecated-path')) return 'Config uses deprecated path key';
 	if (kinds.includes('removed-hpm-source')) return 'Plugin source not found';
 	return 'Package config needs review';
 }

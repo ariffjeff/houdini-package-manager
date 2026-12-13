@@ -311,14 +311,9 @@
 									bind:checked={state.migrateLegacyPath}
 									disabled={fixesDisabled}
 								/>
-								<span>Remove deprecated <code>path</code> key</span>
-							</label>
-							<p class="config-fix-description">
-								The deprecated <code>path</code> key will be removed and references will use
-								<code>${state.legacyPathAlias}</code>.
-							</p>
-							<label class="config-fix-alias-choice">
 								<span>Replace with</span>
+							</label>
+							<label class="config-fix-alias-choice">
 								<select
 									aria-label="Replacement alias for deprecated path"
 									bind:value={state.legacyPathAlias}

@@ -256,7 +256,7 @@
 					? 'source-path-fix'
 					: undefined,
 			manifestFixState.migrateLegacyPath
-				? 'Remove deprecated path'
+				? 'Replace deprecated path'
 				: 'Restore source path from another config'
 		)
 	);

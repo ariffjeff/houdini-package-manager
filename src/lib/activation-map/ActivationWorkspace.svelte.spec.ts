@@ -958,7 +958,7 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 		await expect
-			.element(page.getByRole('heading', { name: 'Deprecated path key' }))
+			.element(page.getByRole('heading', { name: 'Config uses deprecated path key' }))
 			.toBeInTheDocument();
 		await expect
 			.element(
@@ -969,7 +969,7 @@ describe('activation workspace', () => {
 			)
 			.toBeInTheDocument();
 		await page
-			.getByRole('dialog', { name: 'Deprecated path key' })
+			.getByRole('dialog', { name: 'Config uses deprecated path key' })
 			.getByRole('button', { name: 'Close target issue dialog' })
 			.click();
 		await expect
@@ -1613,7 +1613,7 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await expect
 			.element(
-				page.getByText('Package config uses deprecated path; replace it with hpath.', {
+				page.getByText('Config uses deprecated path key.', {
 					exact: true
 				})
 			)

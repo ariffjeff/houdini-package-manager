@@ -30,7 +30,7 @@
 			case 'path-alias-conflict':
 				return 'Choose which duplicate path alias to keep.';
 			case 'deprecated-path':
-				return 'Migrate the deprecated path key to hpath.';
+				return 'Replace with hpath or HOUDINI_PATH.';
 			case 'invalid-json':
 			case 'non-object':
 				return 'Edit the manifest JSON above.';
@@ -145,10 +145,19 @@
 							<div class="config-table-fix">
 								<label class="config-fix-toggle">
 									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
-									<span>Replace deprecated <code>path</code></span>
+									<span>Replace with</span>
 								</label>
 								<label class="config-fix-alias-choice">
-									<span>Replace with</span>
+									<select
+										aria-label="Replacement alias for deprecated path"
+										bind:value={state.legacyPathAlias}
+										{disabled}
+									>
+										<option value="hpath">hpath</option>
+										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+									</select>
+								</label>
+								<label class="config-fix-alias-choice">
 									<select
 										aria-label="Replacement alias for deprecated path"
 										bind:value={state.legacyPathAlias}
@@ -244,11 +253,11 @@
 			{/if}
 			{#if state.config.path !== undefined && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
 				<tr class:config-fix-controller-highlighted={highlightedControllerId === 'deprecated-path'}>
-					<td><span class="config-table-issue">The deprecated path key is present.</span></td>
+					<td><span class="config-table-issue">Config uses deprecated path key.</span></td>
 					<td>
 						<label class="config-fix-toggle">
 							<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
-							<span>Remove deprecated <code>path</code></span>
+							<span>Replace with</span>
 						</label>
 					</td>
 				</tr>

@@ -262,7 +262,7 @@ export function findConfigErrorRanges(
 						description:
 							issueDescriptions[issueKind] ??
 							(issueKind === 'deprecated-path'
-								? 'Deprecated path key.'
+								? 'Config uses deprecated path key.'
 								: issueKind === 'duplicate-path-aliases'
 									? 'Duplicate path aliases.'
 									: 'Invalid path alias location.')

@@ -118,7 +118,7 @@ describe('config editor helpers', () => {
 			'plugin-destination',
 			'Plugin destination',
 			'deprecated-path',
-			'Remove deprecated path'
+			'Replace deprecated path'
 		);
 
 		expect(source.slice(ranges[0].start, ranges[0].end)).toBe('"path"');

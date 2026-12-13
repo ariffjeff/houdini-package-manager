@@ -282,7 +282,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByText('1 unresolved config issues', { exact: true }))
 			.toBeInTheDocument();
 
-		await page.getByRole('checkbox', { name: 'Replace deprecated path' }).click();
+		await page.getByRole('checkbox', { name: 'Replace with' }).click();
 
 		expect(manifestColumn.classList.contains('has-unresolved-config-issues')).toBe(false);
 		expect(getComputedStyle(configIssuesSection).borderColor).toBe(normalBorderColor);
@@ -361,7 +361,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByText('1 unresolved config issues', { exact: true }))
 			.toBeInTheDocument();
 
-		await page.getByRole('checkbox', { name: 'Replace deprecated path' }).click();
+		await page.getByRole('checkbox', { name: 'Replace with' }).click();
 		await expect
 			.element(page.getByText('No Houdini install target selected', { exact: true }))
 			.toBeVisible();
