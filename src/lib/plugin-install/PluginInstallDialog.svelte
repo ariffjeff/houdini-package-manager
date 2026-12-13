@@ -51,6 +51,10 @@
 	};
 
 	type ManifestEditMode = 'controls' | 'manual';
+	type CurrentChange = {
+		label: string;
+		controllerId: string;
+	};
 
 	let {
 		plugin,
@@ -110,6 +114,15 @@
 	let hpmFolderActionMessage = $state('');
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
+	let initialPackageFile = $state('');
+	let initialDraftVersion = $state('');
+	let initialSelectedInstallIds = $state<string[]>([]);
+	let initialDestinationChoice = $state('custom');
+	let initialCustomDestination = $state('');
+	let initialIncludeHpmMetadata = $state(true);
+	let initialOpenInstalledFolder = $state(false);
+	let initialOpenInstalledConfig = $state(false);
+	let initialManifestConfig = $state<Record<string, unknown> | null>(null);
 	let packageFiles = $derived(
 		plugin.packageFiles ?? (plugin.packageFile ? [plugin.packageFile] : [])
 	);
@@ -214,6 +227,80 @@
 		}
 
 		return count;
+	});
+	let currentChanges = $derived.by<CurrentChange[]>(() => {
+		const changes: CurrentChange[] = [];
+		if (draft.packageFile !== initialPackageFile) {
+			changes.push({ label: `Package file: ${draft.packageFile}`, controllerId: 'package-file' });
+		}
+		if (draft.version !== initialDraftVersion) {
+			changes.push({ label: `Version: ${draft.version}`, controllerId: 'package-version' });
+		}
+		const selectedIds = [...draft.selectedInstallIds].sort().join('|');
+		const initialIds = [...initialSelectedInstallIds].sort().join('|');
+		if (selectedIds !== initialIds) {
+			changes.push({
+				label: `Houdini targets: ${draft.selectedInstallIds.length}`,
+				controllerId: 'install-targets'
+			});
+		}
+		if (
+			draft.destinationChoice !== initialDestinationChoice ||
+			draft.customDestination !== initialCustomDestination
+		) {
+			changes.push({ label: 'Plugin destination', controllerId: 'plugin-destination' });
+		}
+		if (includeHpmMetadata !== initialIncludeHpmMetadata || hpmMetadataChanged) {
+			changes.push({ label: 'HPM metadata', controllerId: 'hpm-metadata' });
+		}
+		if (draft.openInstalledFolder !== initialOpenInstalledFolder) {
+			changes.push({ label: 'Open plugin folder', controllerId: 'after-install' });
+		}
+		if (draft.openInstalledConfig !== initialOpenInstalledConfig) {
+			changes.push({ label: 'Open plugin config', controllerId: 'after-install' });
+		}
+		if (manifestEditMode === 'manual' && draft.manifestText !== draft.manifestTextInitial) {
+			changes.push({ label: 'Manual manifest JSON', controllerId: 'manifest-editor' });
+		}
+		if (manifestFixState.applySourcePathFix) {
+			changes.push({ label: 'Restore source path', controllerId: 'source-path-fix' });
+		}
+		if (manifestFixState.applyPathAliasFix) {
+			changes.push({ label: 'Fix duplicate path aliases', controllerId: 'path-alias-conflict' });
+		}
+		if (manifestFixState.applyPathAliasLocationFix) {
+			changes.push({ label: 'Normalize path aliases', controllerId: 'path-alias-location' });
+		}
+		if (manifestFixState.migrateLegacyPath) {
+			changes.push({
+				label: `Replace path with ${manifestFixState.legacyPathAlias}`,
+				controllerId: 'deprecated-path'
+			});
+		}
+
+		const initialConfig = initialManifestConfig;
+		if (initialConfig && manifestConfig) {
+			const controlLabels: Record<string, string> = {
+				enable: 'Enable package',
+				load_package_once: 'Load package once',
+				process_order: 'Process order',
+				package_path: 'Package path',
+				env: 'Environment',
+				requires: 'Required packages',
+				recommends: 'Recommended packages',
+				preload_libraries: 'Preload libraries',
+				show: 'Show package'
+			};
+			for (const key of Object.keys(controlLabels)) {
+				if (JSON.stringify(initialConfig[key]) !== JSON.stringify(manifestConfig[key])) {
+					changes.push({
+						label: controlLabels[key],
+						controllerId: key === 'env' ? 'package-env' : `package-control-${key}`
+					});
+				}
+			}
+		}
+		return changes;
 	});
 	let manifestPreviewText = $derived(
 		manifestConfig
@@ -390,6 +477,17 @@
 		manifestDestination = configuredDestination;
 		resetManifestCorrection(manifestText, configuredDestination);
 		resetManifestEditMode(manifestText);
+		initialPackageFile = packageFile;
+		initialDraftVersion = draft.version;
+		initialSelectedInstallIds = [...draft.selectedInstallIds];
+		initialDestinationChoice = draft.destinationChoice;
+		initialCustomDestination = draft.customDestination;
+		initialIncludeHpmMetadata = includeHpmMetadata;
+		initialOpenInstalledFolder = draft.openInstalledFolder;
+		initialOpenInstalledConfig = draft.openInstalledConfig;
+		initialManifestConfig = manifestConfig
+			? (JSON.parse(JSON.stringify(manifestConfig)) as Record<string, unknown>)
+			: null;
 	}
 
 	function selectPackageFile(packageFile: string) {
@@ -749,7 +847,13 @@
 			</div>
 		</div>
 		<div class="install-dialog-layout">
-			<aside class="version-panel" aria-labelledby="install-version-label">
+			<aside
+				class={[
+					'version-panel',
+					{ 'is-controller-highlighted': hoveredConfigController === 'package-version' }
+				]}
+				aria-labelledby="install-version-label"
+			>
 				<div class="version-panel-heading">
 					<div>
 						<span class="install-dialog-kicker">Version</span>
@@ -820,7 +924,13 @@
 				]}
 			>
 				{#if packageFiles.length > 0}
-					<section class="install-package-chooser" aria-labelledby="install-package-file-title">
+					<section
+						class={[
+							'install-package-chooser',
+							{ 'is-controller-highlighted': hoveredConfigController === 'package-file' }
+						]}
+						aria-labelledby="install-package-file-title"
+					>
 						<strong id="install-package-file-title">Package file</strong>
 						<div class="install-package-chooser-row">
 							<section
@@ -924,7 +1034,10 @@
 				{:else}
 					{#if manifestEditMode === 'controls' && mode === 'install'}
 						<section
-							class="install-hpm-metadata-section"
+							class={[
+								'install-hpm-metadata-section',
+								{ 'is-controller-highlighted': hoveredConfigController === 'hpm-metadata' }
+							]}
 							aria-labelledby="install-hpm-metadata-title"
 						>
 							<label class="install-hpm-metadata-toggle">
@@ -1058,6 +1171,7 @@
 							config={manifestConfig}
 							disabled={installState === 'working'}
 							onChange={updateManifestConfig}
+							highlightedControllerId={hoveredConfigController}
 						/>
 					{/if}
 				{/if}
@@ -1066,7 +1180,10 @@
 			<div
 				class={[
 					'install-dialog-column install-preview-column',
-					{ 'has-generated-config-warning': generatedConfigWarnings.length > 0 }
+					{
+						'has-generated-config-warning': generatedConfigWarnings.length > 0,
+						'is-controller-highlighted': hoveredConfigController === 'manifest-editor'
+					}
 				]}
 			>
 				{#if packageFiles.length > 0}
@@ -1113,7 +1230,10 @@
 				<fieldset
 					class={[
 						'install-dialog-fieldset',
-						{ 'is-missing-install-target': selectedInstallCount === 0 }
+						{
+							'is-missing-install-target': selectedInstallCount === 0,
+							'is-controller-highlighted': hoveredConfigController === 'install-targets'
+						}
 					]}
 				>
 					<legend class="install-fieldset-heading">
@@ -1189,7 +1309,12 @@
 					</div>
 				</fieldset>
 
-				<fieldset class="install-dialog-fieldset">
+				<fieldset
+					class={[
+						'install-dialog-fieldset',
+						{ 'is-controller-highlighted': hoveredConfigController === 'after-install' }
+					]}
+				>
 					<legend>After install</legend>
 					<p>Choose which installed plugin locations to open when setup finishes.</p>
 					<label class="install-open-folder-option">
@@ -1298,6 +1423,28 @@
 							<li>No config issues</li>
 						{/if}
 					</ul>
+				</fieldset>
+				<fieldset
+					class="install-dialog-fieldset install-current-changes"
+					data-testid="current-changes-section"
+				>
+					<legend>Current changes</legend>
+					{#if currentChanges.length}
+						<ul class="install-current-changes-list" data-testid="current-changes-list">
+							{#each currentChanges as change (change.controllerId)}
+								<li
+									role="presentation"
+									onpointerenter={() => (hoveredConfigController = change.controllerId)}
+									onpointerleave={() => (hoveredConfigController = null)}
+								>
+									<span class="install-current-change-mark" aria-hidden="true"></span>
+									<span>{change.label}</span>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="install-current-changes-empty">No changes</p>
+					{/if}
 				</fieldset>
 			</div>
 		</div>
@@ -1576,6 +1723,14 @@
 		outline-offset: -1px;
 	}
 
+	.install-preview-column.is-controller-highlighted :global(.config-preview-panel),
+	.version-panel.is-controller-highlighted,
+	.install-package-chooser.is-controller-highlighted,
+	.install-hpm-metadata-section.is-controller-highlighted {
+		border-color: #f08a24;
+		box-shadow: 0 0 0 1px rgba(240, 138, 36, 0.22);
+	}
+
 	.install-manifest-column > .install-hpm-metadata-section,
 	.install-manifest-column > .install-manifest-destination-section {
 		margin-top: 0;
@@ -1673,6 +1828,46 @@
 
 	.install-config-issues.is-config-issue-highlighted .install-config-issues-list {
 		color: #f08a24;
+	}
+
+	.install-current-changes-list {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 1.35;
+	}
+
+	.install-current-changes-list li {
+		display: flex;
+		align-items: baseline;
+		gap: 7px;
+		padding: 3px 4px;
+		border-radius: 4px;
+		cursor: default;
+	}
+
+	.install-current-changes-list li:hover,
+	.install-current-changes-list li:focus-visible {
+		background: rgba(240, 138, 36, 0.12);
+		color: #f8b35d;
+	}
+
+	.install-current-change-mark {
+		width: 5px;
+		height: 5px;
+		flex: 0 0 auto;
+		border-radius: 50%;
+		background: #f08a24;
+	}
+
+	.install-current-changes-empty {
+		margin: 0;
+		color: var(--text-dim);
+		font-size: 12px;
 	}
 
 	.install-dialog-fieldset.is-controller-highlighted {

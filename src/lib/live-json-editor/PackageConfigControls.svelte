@@ -12,6 +12,7 @@
 		config: Record<string, unknown>;
 		disabled?: boolean;
 		onChange?: (config: Record<string, unknown>) => void;
+		highlightedControllerId?: string | null;
 	};
 
 	type EditableKey = Exclude<HoudiniPackageConfigKey, 'path' | 'hpath'>;
@@ -118,7 +119,12 @@
 	const destinationKeys = ['path', 'hpath', 'HOUDINI_PATH'] as const;
 	const editableKeySet = new Set<string>(controls.map((control) => control.key));
 
-	let { config = $bindable(), disabled = false, onChange }: Props = $props();
+	let {
+		config = $bindable(),
+		disabled = false,
+		onChange,
+		highlightedControllerId = null
+	}: Props = $props();
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
 	let preservedControlValues = $state<Record<string, unknown>>({});
@@ -568,6 +574,9 @@
 				<section
 					class="package-config-card"
 					class:is-boolean-card={control.kind === 'boolean' && typeof currentValue === 'boolean'}
+					class:package-config-card-highlighted={highlightedControllerId ===
+						`package-control-${control.key}` ||
+						(control.kind === 'environment' && highlightedControllerId === 'package-env')}
 					aria-labelledby={`${control.key}-control-title`}
 				>
 					<div class="package-config-card-heading">
@@ -1174,6 +1183,11 @@
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		background: rgba(0, 0, 0, 0.12);
+	}
+
+	.package-config-card.package-config-card-highlighted {
+		border-color: #f08a24;
+		box-shadow: 0 0 0 1px rgba(240, 138, 36, 0.22);
 	}
 
 	.package-config-card.is-boolean-card {

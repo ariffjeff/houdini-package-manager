@@ -188,6 +188,31 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeInTheDocument();
 	});
 
+	it('lists current changes and highlights their controls on hover', async () => {
+		renderDialog();
+
+		await expect.element(page.getByText('No changes', { exact: true })).toBeInTheDocument();
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await expect.element(page.getByText('Houdini targets: 1', { exact: true })).toBeInTheDocument();
+
+		const changeItem = page
+			.getByText('Houdini targets: 1', { exact: true })
+			.element()
+			.closest('li');
+		expect(changeItem).not.toBeNull();
+		changeItem!.dispatchEvent(new PointerEvent('pointerenter'));
+		const installsFieldset = page.getByRole('group', { name: /Houdini installs/ }).element();
+		await vi.waitFor(() =>
+			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(true)
+		);
+
+		changeItem!.dispatchEvent(new PointerEvent('pointerleave'));
+		await vi.waitFor(() =>
+			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(false)
+		);
+	});
+
 	it('shows no unresolved issue count in the Config issues section after selecting a resolved target', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
