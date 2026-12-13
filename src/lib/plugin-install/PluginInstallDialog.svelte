@@ -55,6 +55,7 @@
 	type CurrentChange = {
 		label: string;
 		controllerId: ConfigControllerId;
+		kind: 'added' | 'removed' | 'changed';
 	};
 
 	let {
@@ -124,6 +125,10 @@
 	let initialOpenInstalledFolder = $state(false);
 	let initialOpenInstalledConfig = $state(false);
 	let initialManifestConfig = $state<Record<string, unknown> | null>(null);
+	let initialApplySourcePathFix = $state(false);
+	let initialApplyPathAliasFix = $state(false);
+	let initialApplyPathAliasLocationFix = $state(false);
+	let initialMigrateLegacyPath = $state(false);
 	let packageFiles = $derived(
 		plugin.packageFiles ?? (plugin.packageFile ? [plugin.packageFile] : [])
 	);
@@ -232,53 +237,126 @@
 	let currentChanges = $derived.by<CurrentChange[]>(() => {
 		const changes: CurrentChange[] = [];
 		if (draft.packageFile !== initialPackageFile) {
-			changes.push({ label: `Package file: ${draft.packageFile}`, controllerId: 'package-file' });
+			changes.push({
+				label: `Package file: ${draft.packageFile}`,
+				controllerId: 'package-file',
+				kind: 'changed'
+			});
 		}
 		if (draft.version !== initialDraftVersion) {
-			changes.push({ label: `Version: ${draft.version}`, controllerId: 'package-version' });
+			changes.push({
+				label: `Version: ${draft.version}`,
+				controllerId: 'package-version',
+				kind: 'changed'
+			});
 		}
 		const selectedIds = [...draft.selectedInstallIds].sort().join('|');
 		const initialIds = [...initialSelectedInstallIds].sort().join('|');
 		if (selectedIds !== initialIds) {
 			changes.push({
 				label: `Houdini targets: ${draft.selectedInstallIds.length}`,
-				controllerId: 'install-targets'
+				controllerId: 'install-targets',
+				kind: 'changed'
 			});
 		}
 		if (
 			draft.destinationChoice !== initialDestinationChoice ||
 			draft.customDestination !== initialCustomDestination
 		) {
-			changes.push({ label: 'Plugin destination', controllerId: 'plugin-destination' });
+			changes.push({
+				label: 'Plugin destination',
+				controllerId: 'plugin-destination',
+				kind: 'changed'
+			});
 		}
 		if (
 			(mode === 'install' && includeHpmMetadata) ||
 			(mode === 'edit' && (includeHpmMetadata !== initialIncludeHpmMetadata || hpmMetadataChanged))
 		) {
-			changes.push({ label: 'HPM metadata', controllerId: 'hpm-metadata' });
+			changes.push({
+				label: 'HPM metadata',
+				controllerId: 'hpm-metadata',
+				kind:
+					mode === 'install'
+						? 'added'
+						: includeHpmMetadata && !initialIncludeHpmMetadata
+							? 'added'
+							: !includeHpmMetadata && initialIncludeHpmMetadata
+								? 'removed'
+								: 'changed'
+			});
 		}
 		if (draft.openInstalledFolder !== initialOpenInstalledFolder) {
-			changes.push({ label: 'Open plugin folder', controllerId: 'after-install' });
+			changes.push({
+				label: 'Open plugin folder',
+				controllerId: 'after-install',
+				kind: draft.openInstalledFolder ? 'added' : 'removed'
+			});
 		}
 		if (draft.openInstalledConfig !== initialOpenInstalledConfig) {
-			changes.push({ label: 'Open plugin config', controllerId: 'after-install' });
+			changes.push({
+				label: 'Open plugin config',
+				controllerId: 'after-install',
+				kind: draft.openInstalledConfig ? 'added' : 'removed'
+			});
 		}
 		if (manifestEditMode === 'manual' && draft.manifestText !== draft.manifestTextInitial) {
-			changes.push({ label: 'Manual manifest JSON', controllerId: 'manifest-editor' });
+			changes.push({
+				label: 'Manual manifest JSON',
+				controllerId: 'manifest-editor',
+				kind: 'changed'
+			});
 		}
 		if (manifestFixState.applySourcePathFix) {
-			changes.push({ label: 'Restore source path', controllerId: 'source-path-fix' });
+			changes.push({
+				label: 'Restore source path',
+				controllerId: 'source-path-fix',
+				kind: initialApplySourcePathFix ? 'changed' : 'added'
+			});
+		} else if (initialApplySourcePathFix) {
+			changes.push({
+				label: 'Restore source path',
+				controllerId: 'source-path-fix',
+				kind: 'removed'
+			});
 		}
 		if (manifestFixState.applyPathAliasFix) {
-			changes.push({ label: 'Fix duplicate path aliases', controllerId: 'path-alias-conflict' });
+			changes.push({
+				label: 'Fix duplicate path aliases',
+				controllerId: 'path-alias-conflict',
+				kind: initialApplyPathAliasFix ? 'changed' : 'added'
+			});
+		} else if (initialApplyPathAliasFix) {
+			changes.push({
+				label: 'Fix duplicate path aliases',
+				controllerId: 'path-alias-conflict',
+				kind: 'removed'
+			});
 		}
 		if (manifestFixState.applyPathAliasLocationFix) {
-			changes.push({ label: 'Normalize path aliases', controllerId: 'path-alias-location' });
+			changes.push({
+				label: 'Normalize path aliases',
+				controllerId: 'path-alias-location',
+				kind: initialApplyPathAliasLocationFix ? 'changed' : 'added'
+			});
+		} else if (initialApplyPathAliasLocationFix) {
+			changes.push({
+				label: 'Normalize path aliases',
+				controllerId: 'path-alias-location',
+				kind: 'removed'
+			});
 		}
 		if (manifestFixState.migrateLegacyPath) {
 			changes.push({
 				label: `Replace path with ${manifestFixState.legacyPathAlias}`,
-				controllerId: 'deprecated-path'
+				controllerId: 'deprecated-path',
+				kind: initialMigrateLegacyPath ? 'changed' : 'added'
+			});
+		} else if (initialMigrateLegacyPath) {
+			changes.push({
+				label: 'Deprecated path replacement',
+				controllerId: 'deprecated-path',
+				kind: 'removed'
 			});
 		}
 
@@ -296,10 +374,20 @@
 				show: 'Show package'
 			};
 			for (const key of Object.keys(controlLabels)) {
-				if (JSON.stringify(initialConfig[key]) !== JSON.stringify(manifestConfig[key])) {
+				const hadKey =
+					Object.prototype.hasOwnProperty.call(initialConfig, key) &&
+					initialConfig[key] !== undefined;
+				const hasKey =
+					Object.prototype.hasOwnProperty.call(manifestConfig, key) &&
+					manifestConfig[key] !== undefined;
+				if (
+					hadKey !== hasKey ||
+					JSON.stringify(initialConfig[key]) !== JSON.stringify(manifestConfig[key])
+				) {
 					changes.push({
 						label: controlLabels[key],
-						controllerId: key === 'env' ? 'package-env' : `package-control-${key}`
+						controllerId: key === 'env' ? 'package-env' : `package-control-${key}`,
+						kind: !hadKey && hasKey ? 'added' : hadKey && !hasKey ? 'removed' : 'changed'
 					});
 				}
 			}
@@ -492,6 +580,10 @@
 		initialManifestConfig = manifestConfig
 			? (JSON.parse(JSON.stringify(manifestConfig)) as Record<string, unknown>)
 			: null;
+		initialApplySourcePathFix = manifestFixState.applySourcePathFix;
+		initialApplyPathAliasFix = manifestFixState.applyPathAliasFix;
+		initialApplyPathAliasLocationFix = manifestFixState.applyPathAliasLocationFix;
+		initialMigrateLegacyPath = manifestFixState.migrateLegacyPath;
 	}
 
 	function selectPackageFile(packageFile: string) {
@@ -1525,7 +1617,13 @@
 									onpointerenter={() => (hoveredConfigController = change.controllerId)}
 									onpointerleave={() => (hoveredConfigController = null)}
 								>
-									<span class="install-current-change-mark" aria-hidden="true"></span>
+									<span
+										class={['install-current-change-mark', `is-${change.kind}`]}
+										aria-hidden="true"
+									>
+										{#if change.kind === 'added'}+{:else if change.kind === 'removed'}−{:else}<span
+											></span>{/if}
+									</span>
 									<span>{change.label}</span>
 								</li>
 							{/each}
@@ -1957,9 +2055,36 @@
 	}
 
 	.install-current-change-mark {
+		display: inline-flex;
+		width: 14px;
+		height: 14px;
+		flex: 0 0 auto;
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 12px;
+		font-weight: 800;
+		line-height: 1;
+	}
+
+	.install-current-change-mark.is-added {
+		background: rgba(57, 155, 130, 0.18);
+		color: #55b79d;
+	}
+
+	.install-current-change-mark.is-removed {
+		background: rgba(223, 109, 88, 0.18);
+		color: #ff9e8d;
+	}
+
+	.install-current-change-mark.is-changed {
+		background: transparent;
+	}
+
+	.install-current-change-mark.is-changed > span {
 		width: 5px;
 		height: 5px;
-		flex: 0 0 auto;
 		border-radius: 50%;
 		background: #f08a24;
 	}

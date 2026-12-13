@@ -215,6 +215,9 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect.element(page.getByText('HPM metadata', { exact: true })).toBeInTheDocument();
 		const hpmItem = page.getByText('HPM metadata', { exact: true }).element().closest('li');
 		expect(hpmItem).not.toBeNull();
+		expect(
+			hpmItem?.querySelector('.install-current-change-mark')?.classList.contains('is-added')
+		).toBe(true);
 		hpmItem!.dispatchEvent(new PointerEvent('pointerenter'));
 		const hpmToggle = document.querySelector<HTMLElement>('.install-hpm-metadata-toggle');
 		await vi.waitFor(() =>
