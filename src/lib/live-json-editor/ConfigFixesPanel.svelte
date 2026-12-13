@@ -88,8 +88,8 @@
 					class="config-warnings"
 					class:has-fatal={manifestFatal || Boolean(manifestDraftError)}
 					aria-labelledby={`${idPrefix}-config-warnings-title`}
-					class:config-fix-controller-highlighted={highlightedControllerId ===
-						'manifest-draft-error' || highlightedControllerId === 'undefined-variable'}
+					class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error' ||
+						highlightedControllerId === 'undefined-variable'}
 				>
 					<div class="config-warnings-heading">
 						<TriangleAlert size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -135,8 +135,7 @@
 					</div>
 					{#if state.pathAliasLocationIssue}
 						<div
-							class:config-fix-controller-highlighted={highlightedControllerId ===
-								'path-alias-location'}
+							class:hpm-controller-highlight={highlightedControllerId === 'path-alias-location'}
 							class="config-fix-option"
 							role="button"
 							tabindex="0"
@@ -169,8 +168,7 @@
 					{/if}
 					{#if state.sourcePathFixCandidates.length}
 						<div
-							class:config-fix-controller-highlighted={highlightedControllerId ===
-								'source-path-fix'}
+							class:hpm-controller-highlight={highlightedControllerId === 'source-path-fix'}
 							class="config-fix-option"
 							role="button"
 							tabindex="0"
@@ -212,8 +210,7 @@
 					{/if}
 					{#if state.pathAliasConflict}
 						<div
-							class:config-fix-controller-highlighted={highlightedControllerId ===
-								'path-alias-conflict'}
+							class:hpm-controller-highlight={highlightedControllerId === 'path-alias-conflict'}
 							class="config-fix-option"
 							role="button"
 							tabindex="0"
@@ -294,8 +291,7 @@
 					{/if}
 					{#if state.config.path !== undefined}
 						<div
-							class:config-fix-controller-highlighted={highlightedControllerId ===
-								'deprecated-path'}
+							class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}
 							class="config-fix-option"
 							role="button"
 							tabindex="0"
@@ -455,10 +451,6 @@
 		background: rgba(223, 109, 88, 0.08);
 	}
 
-	.config-warnings.config-fix-controller-highlighted {
-		background: rgba(240, 138, 36, 0.14);
-	}
-
 	.config-warnings-heading {
 		display: flex;
 		align-items: flex-start;
@@ -530,10 +522,6 @@
 	.config-fix-option:focus-visible {
 		border-color: rgba(57, 155, 130, 0.55);
 		outline: none;
-	}
-
-	.config-fix-option.config-fix-controller-highlighted {
-		background: rgba(211, 155, 56, 0.14);
 	}
 
 	.config-fix-toggle {

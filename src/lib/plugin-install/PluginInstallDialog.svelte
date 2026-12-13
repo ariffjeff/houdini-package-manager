@@ -882,7 +882,7 @@
 			<aside
 				class={[
 					'version-panel',
-					{ 'is-controller-highlighted': hoveredConfigController === 'package-version' }
+					{ 'hpm-controller-highlight': hoveredConfigController === 'package-version' }
 				]}
 				aria-labelledby="install-version-label"
 			>
@@ -959,7 +959,7 @@
 					<section
 						class={[
 							'install-package-chooser',
-							{ 'is-controller-highlighted': hoveredConfigController === 'package-file' }
+							{ 'hpm-controller-highlight': hoveredConfigController === 'package-file' }
 						]}
 						aria-labelledby="install-package-file-title"
 					>
@@ -1068,14 +1068,14 @@
 						<section
 							class={[
 								'install-hpm-metadata-section',
-								{ 'is-controller-highlighted': hoveredConfigController === 'hpm-metadata' }
+								{ 'hpm-controller-highlight': hoveredConfigController === 'hpm-metadata' }
 							]}
 							aria-labelledby="install-hpm-metadata-title"
 						>
 							<label
 								class={[
 									'install-hpm-metadata-toggle',
-									{ 'is-controller-highlighted': hoveredConfigController === 'hpm-metadata' }
+									{ 'hpm-controller-highlight': hoveredConfigController === 'hpm-metadata' }
 								]}
 							>
 								<span class="install-manifest-control-rail">
@@ -1103,7 +1103,7 @@
 						<section
 							class={[
 								'install-manifest-destination-section',
-								{ 'is-controller-highlighted': hoveredConfigController === 'plugin-destination' }
+								{ 'hpm-controller-highlight': hoveredConfigController === 'plugin-destination' }
 							]}
 							aria-labelledby="install-manifest-destination-title"
 						>
@@ -1219,7 +1219,7 @@
 					'install-dialog-column install-preview-column',
 					{
 						'has-generated-config-warning': generatedConfigWarnings.length > 0,
-						'is-controller-highlighted': hoveredConfigController === 'manifest-editor'
+						'hpm-controller-highlight': hoveredConfigController === 'manifest-editor'
 					}
 				]}
 			>
@@ -1269,7 +1269,7 @@
 						'install-dialog-fieldset',
 						{
 							'is-missing-install-target': selectedInstallCount === 0,
-							'is-controller-highlighted': hoveredConfigController === 'install-targets'
+							'hpm-controller-highlight': hoveredConfigController === 'install-targets'
 						}
 					]}
 				>
@@ -1349,7 +1349,7 @@
 				<fieldset
 					class={[
 						'install-dialog-fieldset',
-						{ 'is-controller-highlighted': hoveredConfigController === 'after-install' }
+						{ 'hpm-controller-highlight': hoveredConfigController === 'after-install' }
 					]}
 				>
 					<legend>After install</legend>
@@ -1800,13 +1800,6 @@
 		outline-offset: -1px;
 	}
 
-	.install-preview-column.is-controller-highlighted :global(.config-preview-panel),
-	.version-panel.is-controller-highlighted,
-	.install-package-chooser.is-controller-highlighted,
-	.install-hpm-metadata-section.is-controller-highlighted {
-		background: rgba(240, 138, 36, 0.08);
-	}
-
 	.install-manifest-column > .install-hpm-metadata-section,
 	.install-manifest-column > .install-manifest-destination-section {
 		margin-top: 0;
@@ -1910,7 +1903,7 @@
 	}
 
 	.install-config-issues-list li:hover {
-		background: rgba(240, 138, 36, 0.12);
+		background: var(--hpm-hover-bg-strong);
 		color: #f8b35d;
 	}
 
@@ -1948,7 +1941,7 @@
 
 	.install-current-changes-list li:hover,
 	.install-current-changes-list li:focus-visible {
-		background: rgba(240, 138, 36, 0.12);
+		background: var(--hpm-hover-bg-strong);
 		color: #f8b35d;
 	}
 
@@ -1964,10 +1957,6 @@
 		margin: 0;
 		color: var(--text-dim);
 		font-size: 12px;
-	}
-
-	.install-dialog-fieldset.is-controller-highlighted {
-		background: rgba(240, 138, 36, 0.08);
 	}
 
 	.install-dialog-fieldset.is-missing-install-target {
@@ -2249,19 +2238,10 @@
 		cursor: pointer;
 	}
 
-	.install-hpm-metadata-toggle.is-controller-highlighted {
-		background: rgba(240, 138, 36, 0.16);
-		color: #f8b35d;
-	}
-
 	.install-manifest-destination-section {
 		margin-top: 14px;
 		padding-top: 12px;
 		border-top: 1px solid var(--line);
-	}
-
-	.install-manifest-destination-section.is-controller-highlighted {
-		background: rgba(240, 138, 36, 0.08);
 	}
 
 	.install-manifest-subsection-heading {

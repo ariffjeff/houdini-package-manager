@@ -567,7 +567,7 @@
 				<section
 					class="package-config-card"
 					class:is-boolean-card={control.kind === 'boolean' && typeof currentValue === 'boolean'}
-					class:package-config-card-highlighted={highlightedControllerId ===
+					class:hpm-controller-highlight={highlightedControllerId ===
 						`package-control-${control.key}` ||
 						(control.kind === 'environment' && highlightedControllerId === 'package-env')}
 					aria-labelledby={`${control.key}-control-title`}
@@ -1176,10 +1176,6 @@
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		background: rgba(0, 0, 0, 0.12);
-	}
-
-	.package-config-card.package-config-card-highlighted {
-		background: rgba(240, 138, 36, 0.12);
 	}
 
 	.package-config-card.is-boolean-card {

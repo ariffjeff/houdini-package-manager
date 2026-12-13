@@ -90,12 +90,12 @@ describe('PluginInstallDialog.svelte', () => {
 		issueItem!.dispatchEvent(new PointerEvent('pointerenter'));
 		const installsFieldset = page.getByRole('group', { name: /Houdini installs/ }).element();
 		await vi.waitFor(() =>
-			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(true)
+			expect(installsFieldset.classList.contains('hpm-controller-highlight')).toBe(true)
 		);
 
 		issueItem!.dispatchEvent(new PointerEvent('pointerleave'));
 		await vi.waitFor(() =>
-			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(false)
+			expect(installsFieldset.classList.contains('hpm-controller-highlight')).toBe(false)
 		);
 	});
 
@@ -218,7 +218,7 @@ describe('PluginInstallDialog.svelte', () => {
 		hpmItem!.dispatchEvent(new PointerEvent('pointerenter'));
 		const hpmToggle = document.querySelector<HTMLElement>('.install-hpm-metadata-toggle');
 		await vi.waitFor(() =>
-			expect(hpmToggle?.classList.contains('is-controller-highlighted')).toBe(true)
+			expect(hpmToggle?.classList.contains('hpm-controller-highlight')).toBe(true)
 		);
 		hpmItem!.dispatchEvent(new PointerEvent('pointerleave'));
 
@@ -233,12 +233,12 @@ describe('PluginInstallDialog.svelte', () => {
 		changeItem!.dispatchEvent(new PointerEvent('pointerenter'));
 		const installsFieldset = page.getByRole('group', { name: /Houdini installs/ }).element();
 		await vi.waitFor(() =>
-			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(true)
+			expect(installsFieldset.classList.contains('hpm-controller-highlight')).toBe(true)
 		);
 
 		changeItem!.dispatchEvent(new PointerEvent('pointerleave'));
 		await vi.waitFor(() =>
-			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(false)
+			expect(installsFieldset.classList.contains('hpm-controller-highlight')).toBe(false)
 		);
 	});
 

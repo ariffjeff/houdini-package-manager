@@ -18,6 +18,13 @@
 	--text-muted: #98aaa4;
 	--text-dim: #71827c;
 	--accent-orange: #f60;
+	--hpm-warning: #f08a24;
+	--hpm-warning-text: #f8b35d;
+	--hpm-hover-bg: rgba(240, 138, 36, 0.08);
+	--hpm-hover-bg-strong: rgba(240, 138, 36, 0.14);
+	--hpm-error: #f08a24;
+	--hpm-error-bg: rgba(223, 109, 88, 0.08);
+	--hpm-error-outline: #f08a24;
 	--scrollbar-thumb: rgba(152, 170, 164, 0.38);
 	--scrollbar-thumb-hover: rgba(152, 170, 164, 0.62);
 }
@@ -84,4 +91,20 @@ button:focus-visible,
 input:focus-visible {
 	outline: 3px solid rgba(59, 155, 130, 0.34);
 	outline-offset: 2px;
+}
+
+.hpm-controller-highlight {
+	background: var(--hpm-hover-bg) !important;
+}
+
+.hpm-controller-highlight-strong {
+	background: var(--hpm-hover-bg-strong) !important;
+}
+
+.hpm-error-outline {
+	border-color: var(--hpm-error-outline) !important;
+}
+
+.hpm-error-bg {
+	background: var(--hpm-error-bg) !important;
 }

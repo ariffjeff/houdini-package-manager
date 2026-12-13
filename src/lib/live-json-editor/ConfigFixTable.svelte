@@ -53,7 +53,7 @@
 				<tr
 					class={[
 						{
-							'config-fix-controller-highlighted':
+							'hpm-controller-highlight':
 								(issue.code === 'deprecated-path' &&
 									highlightedControllerId === 'deprecated-path') ||
 								(issue.code === 'path-alias-conflict' &&
@@ -179,18 +179,13 @@
 				</tr>
 			{/if}
 			{#if manifestDraftError}
-				<tr
-					class:config-fix-controller-highlighted={highlightedControllerId ===
-						'manifest-draft-error'}
-				>
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
 					<td class="has-fatal"><span class="config-table-issue">{manifestDraftError}</span></td>
 					<td><span class="config-table-fix-note">Correct the JSON in the editor above.</span></td>
 				</tr>
 			{/if}
 			{#each state.undefinedVariableReferences as reference (reference)}
-				<tr
-					class:config-fix-controller-highlighted={highlightedControllerId === 'undefined-variable'}
-				>
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'undefined-variable'}>
 					<td
 						><span class="config-table-issue">Undefined variable <code>${reference}</code></span
 						></td
@@ -203,10 +198,7 @@
 				</tr>
 			{/each}
 			{#if state.pathAliasLocationIssue && !manifestIssues.some((issue) => issue.code === 'path-alias-location')}
-				<tr
-					class:config-fix-controller-highlighted={highlightedControllerId ===
-						'path-alias-location'}
-				>
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'path-alias-location'}>
 					<td><span class="config-table-issue">Path aliases are in invalid locations.</span></td>
 					<td>
 						<label class="config-fix-toggle">
@@ -217,7 +209,7 @@
 				</tr>
 			{/if}
 			{#if state.sourcePathFixCandidates.length}
-				<tr class:config-fix-controller-highlighted={highlightedControllerId === 'source-path-fix'}>
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'source-path-fix'}>
 					<td><span class="config-table-issue">The managed plugin source is missing.</span></td>
 					<td>
 						<label class="config-fix-toggle">
@@ -242,7 +234,7 @@
 				</tr>
 			{/if}
 			{#if state.config.path !== undefined && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
-				<tr class:config-fix-controller-highlighted={highlightedControllerId === 'deprecated-path'}>
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}>
 					<td><span class="config-table-issue">Config uses deprecated path key.</span></td>
 					<td>
 						<div class="config-table-fix config-deprecated-path-fix">
@@ -329,8 +321,8 @@
 		background: rgba(255, 255, 255, 0.018);
 	}
 
-	.config-fix-table tbody tr.config-fix-controller-highlighted td {
-		background: rgba(211, 155, 56, 0.14);
+	.config-fix-table tbody tr.hpm-controller-highlight td {
+		background: var(--hpm-hover-bg-strong);
 	}
 
 	.config-fix-table td.has-fatal {
