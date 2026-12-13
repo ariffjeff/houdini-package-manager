@@ -4,7 +4,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/types';
 import { cancelInstallJob, installJobsState } from '$lib/plugin-install/install-jobs.svelte';
 import type { PluginDiscoveryCandidate } from './types';
-import { pluginDiscoveryState } from './discovery-state.svelte';
+import { persistInstallQueue, pluginDiscoveryState } from './discovery-state.svelte';
 import PluginDiscoveryPage from './PluginDiscoveryPage.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -170,6 +170,42 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 
 		cancelInstallJob(installJobsState.jobs[0].id);
 		await vi.waitFor(() => expect(installJobsState.jobs[0].status).toBe('cancelled'));
+	});
+
+	it('removes an edit queue candidate permanently on refresh', async () => {
+		const base = candidate('Demo Plugin', 'demo');
+		const editCandidate: PluginDiscoveryCandidate = {
+			...base,
+			id: 'package:demo',
+			mode: 'edit',
+			editContext: {
+				pluginId: 'package:demo',
+				installId: install.id,
+				packageFile: base.packageFile,
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				[base.packageFile]: {
+					content: '{"hpath":"C:/plugins/demo"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		};
+		pluginDiscoveryState.installQueue = [editCandidate];
+		pluginDiscoveryState.activeInstallKey = 'edit:package:demo::install:21.0::demo.json';
+		pluginDiscoveryState.installCandidate = editCandidate;
+		pluginDiscoveryState.installDialogOpen = true;
+		persistInstallQueue();
+
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await page.getByRole('button', { name: 'Remove Demo Plugin from install queue' }).click();
+
+		expect(pluginDiscoveryState.installQueue).toEqual([]);
+		expect(localStorage.getItem('houdini-package-manager.install-queue')).toBeNull();
+		await expect.poll(() => mocks.goto).toHaveBeenCalledWith('/configure', { replaceState: true });
 	});
 
 	it('applies an edit queue candidate with update-config and a discovery rescan', async () => {

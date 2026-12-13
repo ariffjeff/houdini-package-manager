@@ -272,8 +272,21 @@
 		const nextCandidate = remaining[0];
 		if (nextCandidate) {
 			selectInstallCandidate(nextCandidate);
+			if (mode === 'configure') {
+				if (nextCandidate.mode === 'edit' && nextCandidate.editContext) {
+					const params = new URLSearchParams({
+						pluginId: nextCandidate.editContext.pluginId,
+						installId: nextCandidate.editContext.installId,
+						packageFile: nextCandidate.editContext.packageFile
+					});
+					void goto(resolve('/configure') + `?${params.toString()}`, { replaceState: true });
+				} else {
+					void goto(resolve('/configure'), { replaceState: true });
+				}
+			}
 			return;
 		}
+		if (mode === 'configure') void goto(resolve('/configure'), { replaceState: true });
 		closeInstallDialog();
 	}
 
