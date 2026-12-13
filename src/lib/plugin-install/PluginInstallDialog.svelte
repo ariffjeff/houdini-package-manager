@@ -1043,7 +1043,12 @@
 							]}
 							aria-labelledby="install-hpm-metadata-title"
 						>
-							<label class="install-hpm-metadata-toggle">
+							<label
+								class={[
+									'install-hpm-metadata-toggle',
+									{ 'is-controller-highlighted': hoveredConfigController === 'hpm-metadata' }
+								]}
+							>
 								<span class="install-manifest-control-rail">
 									<input
 										type="checkbox"
@@ -2148,9 +2153,19 @@
 		align-items: center;
 		flex: 0 0 auto;
 		gap: 6px;
+		min-height: 32px;
+		padding: 4px 6px;
+		border: 1px solid transparent;
+		border-radius: 4px;
 		color: var(--text-muted);
 		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.install-hpm-metadata-toggle.is-controller-highlighted {
+		border-color: #f08a24;
+		background: rgba(240, 138, 36, 0.16);
+		color: #f8b35d;
 	}
 
 	.install-manifest-destination-section {

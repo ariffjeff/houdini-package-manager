@@ -192,6 +192,14 @@ describe('PluginInstallDialog.svelte', () => {
 		renderDialog();
 
 		await expect.element(page.getByText('HPM metadata', { exact: true })).toBeInTheDocument();
+		const hpmItem = page.getByText('HPM metadata', { exact: true }).element().closest('li');
+		expect(hpmItem).not.toBeNull();
+		hpmItem!.dispatchEvent(new PointerEvent('pointerenter'));
+		const hpmToggle = document.querySelector<HTMLElement>('.install-hpm-metadata-toggle');
+		await vi.waitFor(() =>
+			expect(hpmToggle?.classList.contains('is-controller-highlighted')).toBe(true)
+		);
+		hpmItem!.dispatchEvent(new PointerEvent('pointerleave'));
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect.element(page.getByText('Houdini targets: 1', { exact: true })).toBeInTheDocument();
