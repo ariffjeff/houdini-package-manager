@@ -142,20 +142,10 @@
 								{/if}
 							</div>
 						{:else if issue.code === 'deprecated-path' && state.config.path !== undefined}
-							<div class="config-table-fix">
+							<div class="config-table-fix config-deprecated-path-fix">
 								<label class="config-fix-toggle">
 									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 									<span>Replace with</span>
-								</label>
-								<label class="config-fix-alias-choice">
-									<select
-										aria-label="Replacement alias for deprecated path"
-										bind:value={state.legacyPathAlias}
-										{disabled}
-									>
-										<option value="hpath">hpath</option>
-										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-									</select>
 								</label>
 								<label class="config-fix-alias-choice">
 									<select
@@ -255,10 +245,22 @@
 				<tr class:config-fix-controller-highlighted={highlightedControllerId === 'deprecated-path'}>
 					<td><span class="config-table-issue">Config uses deprecated path key.</span></td>
 					<td>
-						<label class="config-fix-toggle">
-							<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
-							<span>Replace with</span>
-						</label>
+						<div class="config-table-fix config-deprecated-path-fix">
+							<label class="config-fix-toggle">
+								<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
+								<span>Replace with</span>
+							</label>
+							<label class="config-fix-alias-choice">
+								<select
+									aria-label="Replacement alias for deprecated path"
+									bind:value={state.legacyPathAlias}
+									{disabled}
+								>
+									<option value="hpath">hpath</option>
+									<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+								</select>
+							</label>
+						</div>
 					</td>
 				</tr>
 			{/if}
@@ -369,6 +371,12 @@
 	.config-table-fix {
 		display: grid;
 		min-width: 0;
+		gap: 7px;
+	}
+
+	.config-deprecated-path-fix {
+		display: flex;
+		align-items: center;
 		gap: 7px;
 	}
 

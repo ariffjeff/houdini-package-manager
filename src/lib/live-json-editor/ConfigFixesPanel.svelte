@@ -305,24 +305,26 @@
 							onkeydown={(event) =>
 								toggleFixCard(event, () => (state.migrateLegacyPath = !state.migrateLegacyPath))}
 						>
-							<label class="config-fix-toggle">
-								<input
-									type="checkbox"
-									bind:checked={state.migrateLegacyPath}
-									disabled={fixesDisabled}
-								/>
-								<span>Replace with</span>
-							</label>
-							<label class="config-fix-alias-choice">
-								<select
-									aria-label="Replacement alias for deprecated path"
-									bind:value={state.legacyPathAlias}
-									disabled={fixesDisabled}
-								>
-									<option value="hpath">hpath</option>
-									<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-								</select>
-							</label>
+							<div class="config-deprecated-path-fix">
+								<label class="config-fix-toggle">
+									<input
+										type="checkbox"
+										bind:checked={state.migrateLegacyPath}
+										disabled={fixesDisabled}
+									/>
+									<span>Replace with</span>
+								</label>
+								<label class="config-fix-alias-choice">
+									<select
+										aria-label="Replacement alias for deprecated path"
+										bind:value={state.legacyPathAlias}
+										disabled={fixesDisabled}
+									>
+										<option value="hpath">hpath</option>
+										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+									</select>
+								</label>
+							</div>
 						</div>
 					{/if}
 				</div>
@@ -353,6 +355,12 @@
 		margin: 0 9px;
 		color: var(--text-muted);
 		font-size: 12px;
+	}
+
+	.config-deprecated-path-fix {
+		display: flex;
+		align-items: center;
+		gap: 7px;
 	}
 
 	.config-fix-alias-choice select {
