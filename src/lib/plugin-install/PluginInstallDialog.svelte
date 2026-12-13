@@ -1290,6 +1290,9 @@
 						{#each generatedConfigWarnings as warning (warning)}
 							<li>{warning}</li>
 						{/each}
+						{#if selectedInstallCount > 0 && !manifestDraftError && manifestIssues.length === 0 && unresolvedConfigIssueCount === 0 && generatedConfigWarnings.length === 0}
+							<li>No config issues</li>
+						{/if}
 					</ul>
 				</fieldset>
 			</div>

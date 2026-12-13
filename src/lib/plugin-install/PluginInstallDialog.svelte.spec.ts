@@ -78,6 +78,26 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('shows a no-issues state in the bottom-right Config issues section', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+
+		await expect
+			.element(page.getByRole('group', { name: 'Config issues', exact: true }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText('No config issues', { exact: true })).toBeVisible();
+	});
+
 	it('uses Configure heading for the full-page configuration presentation', async () => {
 		renderDialog();
 
