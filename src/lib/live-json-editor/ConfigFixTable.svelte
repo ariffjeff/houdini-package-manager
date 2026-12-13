@@ -163,16 +163,16 @@
 								<label class="config-fix-toggle">
 									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 									<span>Replace with</span>
-								</label>
-								<label class="config-fix-alias-choice">
-									<select
-										aria-label="Replacement alias for deprecated path"
-										bind:value={state.legacyPathAlias}
-										{disabled}
-									>
-										<option value="hpath">hpath</option>
-										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-									</select>
+									<label class="config-fix-alias-choice">
+										<select
+											aria-label="Replacement alias for deprecated path"
+											bind:value={state.legacyPathAlias}
+											{disabled}
+										>
+											<option value="hpath">hpath</option>
+											<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+										</select>
+									</label>
 								</label>
 							</div>
 						{:else}
@@ -305,16 +305,16 @@
 							<label class="config-fix-toggle">
 								<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
 								<span>Replace with</span>
-							</label>
-							<label class="config-fix-alias-choice">
-								<select
-									aria-label="Replacement alias for deprecated path"
-									bind:value={state.legacyPathAlias}
-									{disabled}
-								>
-									<option value="hpath">hpath</option>
-									<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-								</select>
+								<label class="config-fix-alias-choice">
+									<select
+										aria-label="Replacement alias for deprecated path"
+										bind:value={state.legacyPathAlias}
+										{disabled}
+									>
+										<option value="hpath">hpath</option>
+										<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+									</select>
+								</label>
 							</label>
 						</div>
 					</td>

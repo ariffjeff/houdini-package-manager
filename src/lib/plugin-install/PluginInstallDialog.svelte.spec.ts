@@ -78,6 +78,41 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('keeps the deprecated path replacement selector inside the fix toggle label', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy"}',
+					recognized: true,
+					fatal: false,
+					issues: [
+						{
+							code: 'deprecated-path',
+							severity: 'warning',
+							message: 'Config uses deprecated path key.'
+						}
+					]
+				}
+			}
+		});
+
+		const fixTable = page.getByRole('table', { name: 'Manifest issues and fixes' });
+		await expect
+			.element(fixTable.getByText('Config uses deprecated path key.', { exact: true }))
+			.toBeInTheDocument();
+		const fixToggle = document.querySelector('.config-deprecated-path-fix .config-fix-toggle');
+		if (fixToggle) {
+			const aliasSelect = fixToggle.querySelector<HTMLSelectElement>(
+				'select[aria-label="Replacement alias for deprecated path"]'
+			);
+			expect(aliasSelect).not.toBeNull();
+			expect(aliasSelect?.disabled).toBe(false);
+			expect(aliasSelect?.closest('label')?.classList.contains('config-fix-alias-choice')).toBe(
+				true
+			);
+		}
+	});
+
 	it('styles config issues and highlights their related controls on hover', async () => {
 		renderDialog();
 
