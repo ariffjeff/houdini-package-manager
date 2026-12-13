@@ -909,11 +909,18 @@
 	function formatVersionDate(value: string) {
 		const date = new Date(value);
 		if (Number.isNaN(date.getTime())) return value;
-		return new Intl.DateTimeFormat(undefined, {
-			year: 'numeric',
-			month: 'short',
-			day: 'numeric'
-		}).format(date);
+		const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+		return `${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+	}
+
+	function formatVersionDateTitle(value: string) {
+		const date = new Date(value);
+		if (Number.isNaN(date.getTime())) return value;
+		const dateLabel = formatVersionDate(value);
+		const hours = String(date.getUTCHours()).padStart(2, '0');
+		const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+		const seconds = String(date.getUTCSeconds()).padStart(2, '0');
+		return `${dateLabel} ${hours}:${minutes}:${seconds}`;
 	}
 </script>
 
@@ -1002,7 +1009,10 @@
 							>{selectedVersion?.label ?? selectedVersion?.value ?? 'Choose a version'}</strong
 						>
 						{#if selectedVersion?.date}
-							<span class="version-release-date" title={selectedVersion.date}>
+							<span
+								class="version-release-date"
+								title={formatVersionDateTitle(selectedVersion.date)}
+							>
 								{formatVersionDate(selectedVersion.date)}
 							</span>
 						{/if}

@@ -84,8 +84,8 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await vi.waitFor(() => {
 			const dateLabel = document.querySelector('.version-release-date');
-			expect(dateLabel?.getAttribute('title')).toBe('2026-10-12T00:00:00Z');
-			expect(dateLabel?.textContent?.trim()).not.toBe('');
+			expect(dateLabel?.textContent?.trim()).toBe('12 OCT 2026');
+			expect(dateLabel?.getAttribute('title')).toMatch(/^\d{2} OCT 2026 \d{2}:\d{2}:\d{2}$/);
 		});
 	});
 
