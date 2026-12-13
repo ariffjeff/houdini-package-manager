@@ -79,6 +79,11 @@ describe('PackageConfigControls.svelte', () => {
 		expect(nextConfig).toEqual({
 			env: [{ TOOL_ROOT: [{ "houdini_os == 'linux'": '$HOME/linux' }] }]
 		});
+
+		await page.getByRole('button', { name: 'Undo environment changes' }).click();
+		expect(nextConfig?.env).toEqual([{ TOOL_ROOT: [{ "houdini_os == 'windows'": '$HOME/tool' }] }]);
+		await page.getByRole('button', { name: 'Redo environment changes' }).click();
+		expect(nextConfig?.env).toEqual([{ TOOL_ROOT: [{ "houdini_os == 'linux'": '$HOME/linux' }] }]);
 	});
 
 	it('updates keyword values and environment names while typing', async () => {
@@ -118,5 +123,15 @@ describe('PackageConfigControls.svelte', () => {
 			requires: 'houdini-core',
 			env: [{ EXTRA: 'value' }, { NEW_VARIABLE: '' }]
 		});
+
+		await page.getByRole('button', { name: 'Undo environment changes' }).click();
+		expect(nextConfig?.env).toEqual([{ EXTRA: 'value' }]);
+		await page.getByRole('button', { name: 'Redo environment changes' }).click();
+		expect(nextConfig?.env).toEqual([{ EXTRA: 'value' }, { NEW_VARIABLE: '' }]);
+
+		await page.getByRole('button', { name: 'Undo environment changes' }).click();
+		expect(nextConfig?.env).toEqual([{ EXTRA: 'value' }]);
+		await page.getByRole('button', { name: 'Redo environment changes' }).click();
+		expect(nextConfig?.env).toEqual([{ EXTRA: 'value' }, { NEW_VARIABLE: '' }]);
 	});
 });

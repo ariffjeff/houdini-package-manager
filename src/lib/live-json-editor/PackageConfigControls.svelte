@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Plus, Trash2 } from '@lucide/svelte';
+	import { Plus, Redo2, Trash2, Undo2 } from '@lucide/svelte';
 	import CheckboxToggle from '$lib/CheckboxToggle.svelte';
 	import {
 		clonePackageConfig,
@@ -122,6 +122,9 @@
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
 	let preservedControlValues = $state<Record<string, unknown>>({});
+	let environmentHistoryPast = $state<unknown[]>([]);
+	let environmentHistoryFuture = $state<unknown[]>([]);
+	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
@@ -130,6 +133,14 @@
 				!destinationKeys.includes(key as (typeof destinationKeys)[number])
 		)
 	);
+
+	$effect(() => {
+		const signature = environmentValueSignature(config.env);
+		if (signature === environmentHistoryObservedSignature) return;
+		environmentHistoryPast = [];
+		environmentHistoryFuture = [];
+		environmentHistoryObservedSignature = signature;
+	});
 
 	function hasConfigValue(key: string): boolean {
 		return Object.prototype.hasOwnProperty.call(config, key) && config[key] !== undefined;
@@ -377,9 +388,50 @@
 		return clonePackageConfig({ env: config.env }).env;
 	}
 
+	function cloneEnvironmentSnapshot(value: unknown): unknown {
+		return clonePackageConfig({ env: value }).env;
+	}
+
+	function environmentValueSignature(value: unknown): string {
+		try {
+			return JSON.stringify(value) ?? 'undefined';
+		} catch {
+			return String(value);
+		}
+	}
+
+	function applyEnvironmentHistorySnapshot(snapshot: unknown): void {
+		const nextSnapshot = cloneEnvironmentSnapshot(snapshot);
+		environmentHistoryObservedSignature = environmentValueSignature(nextSnapshot);
+		commitConfigValue('env', nextSnapshot);
+	}
+
+	function undoEnvironmentChange(): void {
+		if (disabled || !environmentHistoryPast.length) return;
+		const previous = environmentHistoryPast.at(-1);
+		const current = cloneEnvironmentSnapshot(config.env);
+		environmentHistoryPast = environmentHistoryPast.slice(0, -1);
+		environmentHistoryFuture = [current, ...environmentHistoryFuture];
+		applyEnvironmentHistorySnapshot(previous);
+	}
+
+	function redoEnvironmentChange(): void {
+		if (disabled || !environmentHistoryFuture.length) return;
+		const next = environmentHistoryFuture[0];
+		const current = cloneEnvironmentSnapshot(config.env);
+		environmentHistoryFuture = environmentHistoryFuture.slice(1);
+		environmentHistoryPast = [...environmentHistoryPast, current];
+		applyEnvironmentHistorySnapshot(next);
+	}
+
 	function commitEnvironmentValue(mutator: (environment: unknown) => void): void {
+		const before = cloneEnvironmentSnapshot(config.env);
 		const nextEnvironment = clonedEnvironment();
 		mutator(nextEnvironment);
+		if (environmentValueSignature(before) === environmentValueSignature(nextEnvironment)) return;
+		environmentHistoryPast = [...environmentHistoryPast, before];
+		environmentHistoryFuture = [];
+		environmentHistoryObservedSignature = environmentValueSignature(nextEnvironment);
 		commitConfigValue('env', nextEnvironment);
 	}
 
@@ -387,8 +439,9 @@
 		const currentEnvironment = config.env;
 		const name = nextEnvironmentName(currentEnvironment);
 		if (Array.isArray(currentEnvironment)) {
-			const nextEnvironment = [...currentEnvironment, { [name]: '' }];
-			commitConfigValue('env', nextEnvironment);
+			commitEnvironmentValue((environment) => {
+				if (Array.isArray(environment)) environment.push({ [name]: '' });
+			});
 			return;
 		}
 		if (isRecord(currentEnvironment)) {
@@ -397,7 +450,12 @@
 			});
 			return;
 		}
-		commitConfigValue('env', [{ [name]: '' }]);
+		const before = cloneEnvironmentSnapshot(currentEnvironment);
+		const nextEnvironment = [{ [name]: '' }];
+		environmentHistoryPast = [...environmentHistoryPast, before];
+		environmentHistoryFuture = [];
+		environmentHistoryObservedSignature = environmentValueSignature(nextEnvironment);
+		commitConfigValue('env', nextEnvironment);
 	}
 
 	function updateEnvironmentVariable(
@@ -897,15 +955,39 @@
 									{:else}
 										<p class="package-config-empty-row">No environment variables configured.</p>
 									{/if}
-									<button
-										type="button"
-										class="package-config-button"
-										{disabled}
-										onclick={addEnvironmentRow}
-									>
-										<Plus size={14} strokeWidth={2} aria-hidden="true" />
-										<span>Add variable</span>
-									</button>
+									<div class="package-config-environment-actions">
+										<div class="package-config-environment-history">
+											<button
+												type="button"
+												class="package-config-icon-button"
+												aria-label="Undo environment changes"
+												title="Undo environment changes"
+												disabled={disabled || environmentHistoryPast.length === 0}
+												onclick={undoEnvironmentChange}
+											>
+												<Undo2 size={14} strokeWidth={1.9} aria-hidden="true" />
+											</button>
+											<button
+												type="button"
+												class="package-config-icon-button"
+												aria-label="Redo environment changes"
+												title="Redo environment changes"
+												disabled={disabled || environmentHistoryFuture.length === 0}
+												onclick={redoEnvironmentChange}
+											>
+												<Redo2 size={14} strokeWidth={1.9} aria-hidden="true" />
+											</button>
+										</div>
+										<button
+											type="button"
+											class="package-config-button"
+											{disabled}
+											onclick={addEnvironmentRow}
+										>
+											<Plus size={14} strokeWidth={2} aria-hidden="true" />
+											<span>Add variable</span>
+										</button>
+									</div>
 								</div>
 							{:else}
 								<label class="package-config-field">
@@ -1465,6 +1547,19 @@
 	.package-config-environment-action-cell .package-config-icon-button {
 		width: 28px;
 		height: 28px;
+	}
+
+	.package-config-environment-actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.package-config-environment-history {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
 	}
 
 	.package-config-environment-value {
