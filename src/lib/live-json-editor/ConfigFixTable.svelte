@@ -208,6 +208,23 @@
 					</td>
 				</tr>
 			{/if}
+			{#if state.pathAliasConflict && !manifestIssues.some((issue) => issue.code === 'path-alias-conflict')}
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'path-alias-conflict'}>
+					<td>
+						<span class="config-table-issue">
+							{state.applyPathAliasFix
+								? 'Duplicate path aliases replacement applied.'
+								: 'Duplicate path aliases'}
+						</span>
+					</td>
+					<td>
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyPathAliasFix} {disabled} />
+							<span>Resolve duplicate path aliases</span>
+						</label>
+					</td>
+				</tr>
+			{/if}
 			{#if state.sourcePathFixCandidates.length}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'source-path-fix'}>
 					<td><span class="config-table-issue">The managed plugin source is missing.</span></td>
@@ -233,9 +250,15 @@
 					</td>
 				</tr>
 			{/if}
-			{#if state.config.path !== undefined && !state.migrateLegacyPath && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
+			{#if state.config.path !== undefined && !manifestIssues.some((issue) => issue.code === 'deprecated-path')}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}>
-					<td><span class="config-table-issue">Config uses deprecated path key.</span></td>
+					<td>
+						<span class="config-table-issue">
+							{state.migrateLegacyPath
+								? 'Deprecated path replacement applied.'
+								: 'Config uses deprecated path key.'}
+						</span>
+					</td>
 					<td>
 						<div class="config-table-fix config-deprecated-path-fix">
 							<label class="config-fix-toggle">

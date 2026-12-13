@@ -289,7 +289,7 @@
 							{/if}
 						</div>
 					{/if}
-					{#if state.config.path !== undefined && !state.migrateLegacyPath}
+					{#if state.config.path !== undefined}
 						<div
 							class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}
 							class="config-fix-option"
