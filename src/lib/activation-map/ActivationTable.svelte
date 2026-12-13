@@ -14,9 +14,19 @@
 		targets: ActivationTarget[];
 		selectedId: string | null;
 		onselect: (id: string) => void;
+		hasActiveTextFilter: boolean;
+		onClearSearch: () => void;
 	};
 
-	let { plugins, installs, targets, selectedId, onselect }: Props = $props();
+	let {
+		plugins,
+		installs,
+		targets,
+		selectedId,
+		onselect,
+		hasActiveTextFilter,
+		onClearSearch
+	}: Props = $props();
 	let sortedPlugins = $derived(
 		[...plugins].sort(
 			(left, right) => Number(isOfficialPlugin(left)) - Number(isOfficialPlugin(right))
@@ -58,7 +68,7 @@
 				>
 					<th scope="row">
 						<div class="plugin-name">
-							<strong class:official-plugin-name={isOfficialPlugin(plugin)}>
+							<strong class={{ 'official-plugin-name': isOfficialPlugin(plugin) }}>
 								{#if isOfficialPlugin(plugin)}
 									<img src={houdiniBadge} alt="" aria-hidden="true" />
 								{/if}
@@ -83,7 +93,14 @@
 				</tr>
 			{:else}
 				<tr>
-					<td colspan={installs.length + 1} class="empty-row">No plugins match this filter.</td>
+					<td colspan={installs.length + 1} class="empty-row">
+						<div class="empty-state">
+							<span>No plugins match this filter.</span>
+							{#if hasActiveTextFilter}
+								<button type="button" onclick={onClearSearch}>Clear filter</button>
+							{/if}
+						</div>
+					</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -238,5 +255,29 @@
 		padding: 42px 18px;
 		color: var(--text-muted);
 		text-align: center;
+	}
+
+	.empty-state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.empty-state button {
+		padding: 8px 14px;
+		border: 1px solid var(--line-strong);
+		border-radius: 6px;
+		background: var(--surface-muted);
+		color: var(--text);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.empty-state button:hover,
+	.empty-state button:focus-visible {
+		border-color: var(--line-strong);
+		outline: 2px solid var(--text);
+		outline-offset: 2px;
 	}
 </style>

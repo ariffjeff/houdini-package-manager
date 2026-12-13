@@ -165,6 +165,8 @@
 		onHconfigEvent: (event: HconfigEvent) => void;
 	} = $props();
 
+	let hasActiveTextFilter = $derived(searchQuery.trim().length > 0);
+
 	function scanStateLabel(stage: ScanStage) {
 		const status = scanStatuses[stage];
 		if (status.state === 'loading') return stage === 'git' ? 'Syncing' : 'Scanning';
@@ -351,9 +353,9 @@
 	{:else if view === 'map'}
 		<div class="map-layout">
 			<div class="map-column">
-				{#if searchQuery || selectedGraphNodeId || connectionFilterNodeId}
+				{#if hasActiveTextFilter || selectedGraphNodeId || connectionFilterNodeId}
 					<div class="map-filter-actions">
-						{#if searchQuery}
+						{#if hasActiveTextFilter}
 							<button
 								type="button"
 								class="map-clear-filter-button search-clear-button"
@@ -387,6 +389,8 @@
 					nodes={visibleMapNodes}
 					edges={visibleMapEdges}
 					onselect={onSelectNode}
+					showNoResults={hasActiveTextFilter && visibleMapNodes.length === 0}
+					onClearSearch={onClearSearch}
 					{focusNodeId}
 					onfocuscomplete={onFocusComplete}
 				/>
@@ -437,6 +441,8 @@
 			targets={activationTargets}
 			selectedId={selectedNodeId}
 			onselect={onSelectNode}
+			{hasActiveTextFilter}
+			onClearSearch={onClearSearch}
 		/>
 	{/if}
 </section>

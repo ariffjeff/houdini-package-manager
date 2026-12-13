@@ -1210,6 +1210,66 @@ describe('activation workspace', () => {
 			.toHaveAttribute('aria-selected', 'true');
 	});
 
+	it('shows and clears the no-results state in map view', async () => {
+		stubDiscovery();
+		await render(Page);
+
+		const filter = page.getByRole('searchbox', { name: 'Filter plugins or installs' });
+		await filter.fill('no-matching-plugin');
+
+		const noResults = page.getByText('No plugins match this filter.', { exact: true });
+		await expect.element(noResults).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('group', { name: 'Plugin activation map' }))
+			.toBeInTheDocument();
+
+		await page.getByRole('button', { name: 'Clear filter', exact: true }).click();
+
+		await expect.element(filter).toHaveValue('');
+		await expect.element(noResults).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('group', { name: 'Plugin activation map' }))
+			.toBeInTheDocument();
+	});
+
+	it('shows and clears the no-match filter in table view', async () => {
+		stubDiscovery();
+		await render(Page);
+
+		await page.getByRole('button', { name: 'Table' }).click();
+		const filter = page.getByRole('searchbox', { name: 'Filter plugins or installs' });
+		await expect
+			.element(page.getByRole('button', { name: 'Clear filter', exact: true }))
+			.not.toBeInTheDocument();
+
+		await filter.fill('no-matching-plugin');
+		const noMatches = page.getByText('No plugins match this filter.', { exact: true });
+		await expect.element(noMatches).toBeInTheDocument();
+		await page.getByRole('button', { name: 'Clear filter', exact: true }).click();
+
+		await expect.element(filter).toHaveValue('');
+		await expect.element(noMatches).not.toBeInTheDocument();
+		await expect.element(page.getByRole('row', { name: /MOPS/ })).toBeInTheDocument();
+	});
+
+	it('keeps the empty table state without a clear button when no text filter is active', async () => {
+		const emptyLibraryResponse = { ...discoveryResponse, plugins: [], targets: [] };
+		stubDiscovery(emptyLibraryResponse);
+		await render(Page);
+
+		await expect
+			.element(page.getByText('No plugins match this filter.', { exact: true }))
+			.not.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Table' }).click();
+
+		await expect
+			.element(page.getByText('No plugins match this filter.', { exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Clear filter', exact: true }))
+			.not.toBeInTheDocument();
+	});
+
 	it('filters plugin rows by author name', async () => {
 		stubDiscovery();
 		await render(Page);
