@@ -244,6 +244,11 @@ describe('PluginInstallDialog.svelte', () => {
 		renderDialog();
 
 		await expect.element(page.getByText('HPM metadata', { exact: true })).toBeInTheDocument();
+		await page.getByRole('checkbox', { name: 'Open plugin folder' }).click();
+		await page.getByRole('checkbox', { name: 'Open plugin config' }).click();
+		const currentChangesList = document.querySelector('[data-testid="current-changes-list"]');
+		expect(currentChangesList?.textContent).not.toContain('Open plugin folder');
+		expect(currentChangesList?.textContent).not.toContain('Open plugin config');
 		const hpmItem = page.getByText('HPM metadata', { exact: true }).element().closest('li');
 		expect(hpmItem).not.toBeNull();
 		expect(

@@ -122,8 +122,6 @@
 	let initialDestinationChoice = $state('custom');
 	let initialCustomDestination = $state('');
 	let initialIncludeHpmMetadata = $state(true);
-	let initialOpenInstalledFolder = $state(false);
-	let initialOpenInstalledConfig = $state(false);
 	let initialManifestConfig = $state<Record<string, unknown> | null>(null);
 	let initialApplySourcePathFix = $state(false);
 	let initialApplyPathAliasFix = $state(false);
@@ -295,20 +293,6 @@
 							: !includeHpmMetadata && initialIncludeHpmMetadata
 								? 'removed'
 								: 'changed'
-			});
-		}
-		if (draft.openInstalledFolder !== initialOpenInstalledFolder) {
-			changes.push({
-				label: 'Open plugin folder',
-				controllerId: 'after-install',
-				kind: draft.openInstalledFolder ? 'added' : 'removed'
-			});
-		}
-		if (draft.openInstalledConfig !== initialOpenInstalledConfig) {
-			changes.push({
-				label: 'Open plugin config',
-				controllerId: 'after-install',
-				kind: draft.openInstalledConfig ? 'added' : 'removed'
 			});
 		}
 		if (manifestEditMode === 'manual' && draft.manifestText !== draft.manifestTextInitial) {
@@ -577,8 +561,6 @@
 		initialDestinationChoice = draft.destinationChoice;
 		initialCustomDestination = draft.customDestination;
 		initialIncludeHpmMetadata = includeHpmMetadata;
-		initialOpenInstalledFolder = draft.openInstalledFolder;
-		initialOpenInstalledConfig = draft.openInstalledConfig;
 		initialManifestConfig = manifestConfig
 			? (JSON.parse(JSON.stringify(manifestConfig)) as Record<string, unknown>)
 			: null;
