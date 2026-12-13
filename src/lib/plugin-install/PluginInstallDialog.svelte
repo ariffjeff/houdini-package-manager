@@ -489,7 +489,8 @@
 	}
 
 	function resetManifestEditMode(manifestText: string) {
-		manifestEditMode = parseManifestObject(manifestText) ? 'controls' : 'manual';
+		manifestEditMode =
+			manifestText.trim() && !parseManifestObject(manifestText) ? 'manual' : 'controls';
 		manifestModeError = '';
 	}
 
@@ -822,21 +823,21 @@
 					<section class="install-package-chooser" aria-labelledby="install-package-file-title">
 						<strong id="install-package-file-title">Package file</strong>
 						<div class="install-package-chooser-row">
-							<label class="install-manifest-select">
-								<select
-									aria-label="Houdini package manifest"
-									value={draft.packageFile}
-									disabled={installState === 'working' ||
-										manifestEditMode === 'manual' ||
-										mode === 'edit'}
-									onchange={(event) =>
-										selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
-								>
-									{#each packageFiles as packageFile (packageFile)}
-										<option value={packageFile}>{packageFile}</option>
-									{/each}
-								</select>
-							</label>
+							{#if manifestEditMode === 'controls'}
+								<label class="install-manifest-select">
+									<select
+										aria-label="Houdini package manifest"
+										value={draft.packageFile}
+										disabled={installState === 'working' || mode === 'edit'}
+										onchange={(event) =>
+											selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
+									>
+										{#each packageFiles as packageFile (packageFile)}
+											<option value={packageFile}>{packageFile}</option>
+										{/each}
+									</select>
+								</label>
+							{/if}
 							<section
 								class="install-manifest-mode-section"
 								aria-labelledby="install-manifest-mode-title"
@@ -899,19 +900,21 @@
 					</section>
 				{/if}
 				{#if packageFiles.length > 0}
-					<ConfigFixesPanel
-						bind:state={manifestFixState}
-						disabled={installState === 'working' || manifestEditMode === 'manual'}
-						fixesDisabled={installState === 'working' || manifestEditMode === 'manual'}
-						idPrefix="install-manifest"
-						layout="table"
-						{manifestIssues}
-						manifestFatal={selectedManifestPreflight?.fatal ?? false}
-						manifestUninspected={!selectedManifestPreflight}
-						{manifestDraftError}
-						highlightedControllerId={hoveredConfigController}
-						onControllerHover={(controllerId) => (hoveredConfigController = controllerId)}
-					/>
+					{#if manifestEditMode === 'controls'}
+						<ConfigFixesPanel
+							bind:state={manifestFixState}
+							disabled={installState === 'working'}
+							fixesDisabled={installState === 'working'}
+							idPrefix="install-manifest"
+							layout="table"
+							{manifestIssues}
+							manifestFatal={selectedManifestPreflight?.fatal ?? false}
+							manifestUninspected={!selectedManifestPreflight}
+							{manifestDraftError}
+							highlightedControllerId={hoveredConfigController}
+							onControllerHover={(controllerId) => (hoveredConfigController = controllerId)}
+						/>
+					{/if}
 				{:else}
 					<p class="install-manifest-empty">No package manifest is available.</p>
 				{/if}
@@ -920,7 +923,7 @@
 						No JSON package files were found in this repository. Installation is unavailable.
 					</p>
 				{:else}
-					{#if mode === 'install'}
+					{#if manifestEditMode === 'controls' && mode === 'install'}
 						<section
 							class="install-hpm-metadata-section"
 							aria-labelledby="install-hpm-metadata-title"
@@ -930,7 +933,7 @@
 									<input
 										type="checkbox"
 										checked={includeHpmMetadata}
-										disabled={installState === 'working' || manifestEditMode === 'manual'}
+										disabled={installState === 'working'}
 										onchange={(event) => {
 											includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
 											hpmMetadataChanged = includeHpmMetadata !== true;
@@ -947,108 +950,110 @@
 							</div>
 						</section>
 					{/if}
-					<section
-						class={[
-							'install-manifest-destination-section',
-							{ 'is-controller-highlighted': hoveredConfigController === 'plugin-destination' }
-						]}
-						aria-labelledby="install-manifest-destination-title"
-					>
-						<div class="install-manifest-subsection-heading">
-							<strong id="install-manifest-destination-title">Plugin destination</strong>
-							<p>Git will clone or update the remote source at this exact folder.</p>
-						</div>
-						{#each remoteSourceOptions as sourcePath (sourcePath)}
-							<div class="install-destination-row">
-								<label class="install-destination-card">
-									<span class="install-manifest-control-rail install-manifest-control-rail-radio">
-										<input
-											class="install-destination-radio"
-											type="radio"
-											name="install-destination"
-											checked={draft.destinationChoice === sourcePath}
-											disabled={installState === 'working'}
-											onchange={() => (draft.destinationChoice = sourcePath)}
-										/>
-										<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-									</span>
-									<span class="install-destination-content">
-										<strong
-											>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
-										>
-										<small>{sourcePath}</small>
-									</span>
-								</label>
-								{#if sourcePath === hpmPluginDestination}
-									<button
-										type="button"
-										class="install-destination-open-hpm"
-										title="Open HPM plugin folder"
-										aria-label="Open HPM plugin folder"
-										disabled={installState === 'working' ||
-											hpmFolderActionState === 'working' ||
-											!installs[0]}
-										onclick={openHpmPluginFolder}
-									>
-										<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
-									</button>
-								{/if}
+					{#if manifestEditMode === 'controls'}
+						<section
+							class={[
+								'install-manifest-destination-section',
+								{ 'is-controller-highlighted': hoveredConfigController === 'plugin-destination' }
+							]}
+							aria-labelledby="install-manifest-destination-title"
+						>
+							<div class="install-manifest-subsection-heading">
+								<strong id="install-manifest-destination-title">Plugin destination</strong>
+								<p>Git will clone or update the remote source at this exact folder.</p>
 							</div>
-							{#if sourcePath === hpmPluginDestination && hpmFolderActionMessage}
-								<p
-									class={[
-										'install-hpm-folder-message',
-										{ 'is-error': hpmFolderActionState === 'error' }
-									]}
-									role={hpmFolderActionState === 'error' ? 'alert' : 'status'}
-									aria-live={hpmFolderActionState === 'error' ? 'assertive' : 'polite'}
-								>
-									{hpmFolderActionMessage}
-								</p>
-							{/if}
-						{/each}
-						<label class="install-destination-card">
-							<span class="install-manifest-control-rail install-manifest-control-rail-radio">
-								<input
-									class="install-destination-radio"
-									type="radio"
-									name="install-destination"
-									checked={draft.destinationChoice === 'custom'}
-									disabled={installState === 'working'}
-									onchange={() => (draft.destinationChoice = 'custom')}
-								/>
-								<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-							</span>
-							<span class="install-destination-content">
-								<strong>Custom folder</strong>
-								<div class="install-destination-custom-control">
-									<input
-										class="install-destination-input"
-										type="text"
-										aria-label="Custom plugin destination"
-										value={draft.customDestination}
-										placeholder={`C:\\Plugins\\${plugin.name}`}
-										readonly={draft.destinationChoice !== 'custom'}
-										disabled={installState === 'working'}
-										onclick={activateCustomDestination}
-										onfocus={activateCustomDestination}
-										oninput={(event) =>
-											(draft.customDestination = (event.currentTarget as HTMLInputElement).value)}
-									/>
-									<button
-										type="button"
-										class="install-destination-reset"
-										title="Reset custom destination"
-										aria-label="Reset custom destination"
-										disabled={!customDestinationChanged}
-										onclick={resetCustomDestination}
-									>
-										<RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
-									</button>
+							{#each remoteSourceOptions as sourcePath (sourcePath)}
+								<div class="install-destination-row">
+									<label class="install-destination-card">
+										<span class="install-manifest-control-rail install-manifest-control-rail-radio">
+											<input
+												class="install-destination-radio"
+												type="radio"
+												name="install-destination"
+												checked={draft.destinationChoice === sourcePath}
+												disabled={installState === 'working'}
+												onchange={() => (draft.destinationChoice = sourcePath)}
+											/>
+											<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
+										</span>
+										<span class="install-destination-content">
+											<strong
+												>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
+											>
+											<small>{sourcePath}</small>
+										</span>
+									</label>
+									{#if sourcePath === hpmPluginDestination}
+										<button
+											type="button"
+											class="install-destination-open-hpm"
+											title="Open HPM plugin folder"
+											aria-label="Open HPM plugin folder"
+											disabled={installState === 'working' ||
+												hpmFolderActionState === 'working' ||
+												!installs[0]}
+											onclick={openHpmPluginFolder}
+										>
+											<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
+										</button>
+									{/if}
 								</div>
-							</span>
-						</label>
-					</section>
+								{#if sourcePath === hpmPluginDestination && hpmFolderActionMessage}
+									<p
+										class={[
+											'install-hpm-folder-message',
+											{ 'is-error': hpmFolderActionState === 'error' }
+										]}
+										role={hpmFolderActionState === 'error' ? 'alert' : 'status'}
+										aria-live={hpmFolderActionState === 'error' ? 'assertive' : 'polite'}
+									>
+										{hpmFolderActionMessage}
+									</p>
+								{/if}
+							{/each}
+							<label class="install-destination-card">
+								<span class="install-manifest-control-rail install-manifest-control-rail-radio">
+									<input
+										class="install-destination-radio"
+										type="radio"
+										name="install-destination"
+										checked={draft.destinationChoice === 'custom'}
+										disabled={installState === 'working'}
+										onchange={() => (draft.destinationChoice = 'custom')}
+									/>
+									<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
+								</span>
+								<span class="install-destination-content">
+									<strong>Custom folder</strong>
+									<div class="install-destination-custom-control">
+										<input
+											class="install-destination-input"
+											type="text"
+											aria-label="Custom plugin destination"
+											value={draft.customDestination}
+											placeholder={`C:\\Plugins\\${plugin.name}`}
+											readonly={draft.destinationChoice !== 'custom'}
+											disabled={installState === 'working'}
+											onclick={activateCustomDestination}
+											onfocus={activateCustomDestination}
+											oninput={(event) =>
+												(draft.customDestination = (event.currentTarget as HTMLInputElement).value)}
+										/>
+										<button
+											type="button"
+											class="install-destination-reset"
+											title="Reset custom destination"
+											aria-label="Reset custom destination"
+											disabled={!customDestinationChanged}
+											onclick={resetCustomDestination}
+										>
+											<RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
+										</button>
+									</div>
+								</span>
+							</label>
+						</section>
+					{/if}
 					{#if manifestEditMode === 'controls' && manifestConfig}
 						<PackageConfigControls
 							config={manifestConfig}
@@ -1651,9 +1656,9 @@
 		border-radius: 5px;
 	}
 
-	.install-config-issues {
+	/* .install-config-issues {
 		margin-top: auto;
-	}
+	} */
 
 	.install-config-issues-list {
 		margin: 0;

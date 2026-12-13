@@ -367,6 +367,34 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeVisible();
 	});
 
+	it('hides control-mode sections while manual edit is active', async () => {
+		renderDialog();
+
+		await expect
+			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
+
+		await page.getByRole('radio', { name: 'Manual edit' }).click();
+
+		await expect
+			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByText('Plugin destination', { exact: true }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByText('Apply HPM Metadata', { exact: true }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('table', { name: 'Manifest issues and fixes' }))
+			.not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
+			.toBeInTheDocument();
+	});
+
 	it('updates the count when editing the current draft resolves a preflight issue', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
