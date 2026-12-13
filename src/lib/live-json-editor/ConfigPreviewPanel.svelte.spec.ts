@@ -24,6 +24,26 @@ describe('ConfigPreviewPanel.svelte', () => {
 		expect(unresolved.classList.contains('config-error-variable')).toBe(false);
 	});
 
+	it('does not let raw or evaluated modes enable error highlighting', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '{\n  "hpath": "$ROOT/plugin/$MISSING/bin"\n}',
+			previewText: '{\n  "hpath": "$ROOT/plugin/$MISSING/bin"\n}',
+			evaluatedVariables: { ROOT: 'C:/plugins' },
+			editable: true
+		});
+
+		await page.getByRole('checkbox', { name: 'Highlight errors' }).click();
+		await page.getByRole('checkbox', { name: 'Show raw' }).click();
+		await expect
+			.element(page.getByText('$MISSING'))
+			.not.toHaveAttribute('data-tooltip', /Unresolved variable/);
+
+		await page.getByRole('checkbox', { name: 'Show evaluated' }).click();
+		await expect
+			.element(page.getByText('$MISSING'))
+			.not.toHaveAttribute('data-tooltip', /Unresolved variable/);
+	});
+
 	it('shares diff, edit, and raw-original modes', async () => {
 		render(ConfigPreviewPanel, {
 			originalText: '{\n  "path": "old"\n}',

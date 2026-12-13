@@ -823,21 +823,6 @@
 					<section class="install-package-chooser" aria-labelledby="install-package-file-title">
 						<strong id="install-package-file-title">Package file</strong>
 						<div class="install-package-chooser-row">
-							{#if manifestEditMode === 'controls'}
-								<label class="install-manifest-select">
-									<select
-										aria-label="Houdini package manifest"
-										value={draft.packageFile}
-										disabled={installState === 'working' || mode === 'edit'}
-										onchange={(event) =>
-											selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
-									>
-										{#each packageFiles as packageFile (packageFile)}
-											<option value={packageFile}>{packageFile}</option>
-										{/each}
-									</select>
-								</label>
-							{/if}
 							<section
 								class="install-manifest-mode-section"
 								aria-labelledby="install-manifest-mode-title"
@@ -896,6 +881,21 @@
 									<p class="install-manifest-mode-error" role="alert">{manifestModeError}</p>
 								{/if}
 							</section>
+							{#if manifestEditMode === 'controls'}
+								<label class="install-manifest-select">
+									<select
+										aria-label="Houdini package manifest"
+										value={draft.packageFile}
+										disabled={installState === 'working' || mode === 'edit'}
+										onchange={(event) =>
+											selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
+									>
+										{#each packageFiles as packageFile (packageFile)}
+											<option value={packageFile}>{packageFile}</option>
+										{/each}
+									</select>
+								</label>
+							{/if}
 						</div>
 					</section>
 				{/if}

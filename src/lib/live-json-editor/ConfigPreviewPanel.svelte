@@ -370,7 +370,7 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(originalText || '(empty)', 0, findConfigErrorRanges(originalText, evaluatedVariables, issueKinds, issueDescriptions)) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(originalText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(originalText, evaluatedVariables, issueKinds, issueDescriptions) : []) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
@@ -384,7 +384,7 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions)) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions) : []) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
