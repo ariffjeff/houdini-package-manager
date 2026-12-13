@@ -2175,7 +2175,7 @@
 
 	.install-package-chooser-row {
 		display: grid;
-		grid-template-columns: auto auto;
+		grid-template-columns: auto minmax(0, 1fr);
 		align-items: center;
 		justify-content: start;
 		gap: 8px;
@@ -2439,7 +2439,7 @@
 	.install-manifest-select {
 		display: grid;
 		gap: 6px;
-		width: auto;
+		width: 100%;
 		min-width: 0;
 		color: var(--text-muted);
 		font-size: 12px;
@@ -2460,8 +2460,8 @@
 	}
 
 	.install-manifest-select select {
-		width: max-content;
-		min-width: 180px;
+		width: 100%;
+		min-width: 0;
 		height: 40px;
 		padding-top: 6px;
 		padding-bottom: 6px;
