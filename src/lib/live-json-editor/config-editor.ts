@@ -18,6 +18,7 @@ import {
 	type Node,
 	type ParseError
 } from 'jsonc-parser';
+import type { ConfigControllerId } from './highlight-controller';
 
 export type PathAliasResolution =
 	'keep-hpath' | 'keep-HOUDINI_PATH' | 'replace-hpath' | 'replace-HOUDINI_PATH' | null;
@@ -64,7 +65,7 @@ export type JsonToken = {
 export type ConfigLockedRange = {
 	start: number;
 	end: number;
-	controllerId: string;
+	controllerId: ConfigControllerId;
 	label?: string;
 };
 
@@ -73,15 +74,15 @@ export type ConfigErrorRange = {
 	end: number;
 	kind: 'syntax' | 'variable' | 'config';
 	description: string;
-	controllerId?: string;
+	controllerId?: ConfigControllerId;
 };
 
 export function findConfigControlRanges(
 	text: string,
 	keys: readonly string[],
-	controllerId: string,
+	controllerId: ConfigControllerId,
 	label?: string,
-	keyControllerId?: string,
+	keyControllerId?: ConfigControllerId,
 	keyLabel?: string
 ): ConfigLockedRange[] {
 	const root = parseTree(text);

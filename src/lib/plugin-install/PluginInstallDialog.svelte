@@ -27,6 +27,7 @@
 		type ConfigFixState,
 		updatePackageConfigText
 	} from '$lib/live-json-editor/config-editor';
+	import type { ConfigControllerId } from '$lib/live-json-editor/highlight-controller';
 	import { configuredPluginDestination } from './destination';
 	import type {
 		ConfigureDialogEditContext,
@@ -53,7 +54,7 @@
 	type ManifestEditMode = 'controls' | 'manual';
 	type CurrentChange = {
 		label: string;
-		controllerId: string;
+		controllerId: ConfigControllerId;
 	};
 
 	let {
@@ -107,7 +108,7 @@
 	let manifestModeError = $state('');
 	let manifestDestination = $state('');
 	let manifestFixState = $state<ConfigFixState>(createConfigFixState({}, { defaultHpath: '' }));
-	let hoveredConfigController = $state<string | null>(null);
+	let hoveredConfigController = $state<ConfigControllerId | null>(null);
 	let includeHpmMetadata = $state(true);
 	let hpmMetadataChanged = $state(false);
 	let hpmFolderActionState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
@@ -723,7 +724,7 @@
 		);
 	}
 
-	function manifestIssueController(issueCode: string): string {
+	function manifestIssueController(issueCode: string): ConfigControllerId {
 		switch (issueCode) {
 			case 'path-alias-location':
 				return 'path-alias-location';
@@ -747,7 +748,7 @@
 		}
 	}
 
-	function generatedWarningController(warning: string): string {
+	function generatedWarningController(warning: string): ConfigControllerId {
 		if (/source|path/i.test(warning)) return 'source-path-fix';
 		return 'plugin-destination';
 	}
@@ -952,7 +953,10 @@
 			<div
 				class={[
 					'install-dialog-column install-manifest-column',
-					{ 'has-unresolved-config-issues': unresolvedConfigIssueCount > 0 }
+					{
+						'hpm-error-outline': unresolvedConfigIssueCount > 0,
+						'has-unresolved-config-issues': unresolvedConfigIssueCount > 0
+					}
 				]}
 			>
 				{#if packageFiles.length > 0}
@@ -1219,6 +1223,7 @@
 					'install-dialog-column install-preview-column',
 					{
 						'has-generated-config-warning': generatedConfigWarnings.length > 0,
+						'hpm-error-outline': generatedConfigWarnings.length > 0,
 						'hpm-controller-highlight': hoveredConfigController === 'manifest-editor'
 					}
 				]}
@@ -1269,6 +1274,7 @@
 						'install-dialog-fieldset',
 						{
 							'is-missing-install-target': selectedInstallCount === 0,
+							'hpm-error-outline': selectedInstallCount === 0,
 							'hpm-controller-highlight': hoveredConfigController === 'install-targets'
 						}
 					]}
@@ -1433,7 +1439,12 @@
 								selectedInstallCount === 0 ||
 								unresolvedConfigIssueCount > 0 ||
 								generatedConfigWarnings.length > 0 ||
-								manifestDraftError
+								manifestDraftError,
+							'hpm-error-outline':
+								selectedInstallCount === 0 ||
+								unresolvedConfigIssueCount > 0 ||
+								generatedConfigWarnings.length > 0 ||
+								Boolean(manifestDraftError)
 						}
 					]}
 					data-testid="config-issues-section"
