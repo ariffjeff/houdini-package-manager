@@ -1,5 +1,39 @@
-import { describe, expect, it } from 'vitest';
-import { parseGitProgressLine } from './git-checkout.js';
+import { execFile } from 'node:child_process';
+import { mkdtemp, mkdir, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ensureGitCheckout, parseGitProgressLine } from './git-checkout.js';
+
+const execFileAsync = promisify(execFile);
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+	await Promise.all(
+		temporaryDirectories
+			.splice(0)
+			.map((directory) => rm(directory, { recursive: true, force: true }))
+	);
+});
+
+async function git(cwd: string | undefined, args: string[]): Promise<string> {
+	const result = await execFileAsync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
+	return result.stdout.trim();
+}
+
+async function createRepository(root: string, name: string): Promise<{ repository: string; commit: string }> {
+	const repository = path.join(root, name);
+	await mkdir(repository, { recursive: true });
+	await git(repository, ['init', '-b', 'main']);
+	await git(repository, ['config', 'user.email', 'hpm-test@example.invalid']);
+	await git(repository, ['config', 'user.name', 'HPM Test']);
+	await writeFile(path.join(repository, 'Package.json'), '{"hpath":"$TEST"}\n', 'utf8');
+	await git(repository, ['add', 'Package.json']);
+	await git(repository, ['commit', '-m', 'test']);
+	await git(repository, ['tag', 'v1.0.0']);
+	return { repository, commit: await git(repository, ['rev-parse', 'HEAD']) };
+}
 
 describe('parseGitProgressLine', () => {
 	it('parses Git object transfer progress', () => {
@@ -9,6 +43,76 @@ describe('parseGitProgressLine', () => {
 			stage: 'downloading',
 			percentage: 47,
 			message: 'Receiving objects: 47% (47/100), 12.50 MiB | 2.40 MiB/s'
+		});
+	});
+
+	describe('ensureGitCheckout provenance', () => {
+		it('rejects a mismatched curated tag before checkout', async () => {
+			const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-curated-tag-'));
+			temporaryDirectories.push(root);
+			const source = await createRepository(root, 'source');
+			const destination = path.join(root, 'destination');
+
+			await expect(
+				ensureGitCheckout(
+					source.repository,
+					'v9.9.9',
+					destination,
+					undefined,
+					source.commit,
+					undefined,
+					'Package.json',
+					undefined,
+					'v1.0.0'
+				)
+			).rejects.toThrow('does not match approved tag');
+		});
+
+		it('re-clones a destination whose origin is different', async () => {
+			const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-origin-'));
+			temporaryDirectories.push(root);
+			const sourceA = await createRepository(root, 'source-a');
+			const sourceB = await createRepository(root, 'source-b');
+			await writeFile(path.join(sourceB.repository, 'origin.txt'), 'different origin\n', 'utf8');
+			await git(sourceB.repository, ['add', 'origin.txt']);
+			await git(sourceB.repository, ['commit', '-m', 'origin b']);
+			const destination = path.join(root, 'destination');
+
+			await ensureGitCheckout(sourceA.repository, 'v1.0.0', destination, undefined, undefined, undefined, 'Package.json');
+			await ensureGitCheckout(sourceB.repository, 'main', destination, undefined, undefined, undefined, 'Package.json');
+
+			expect(await git(destination, ['config', '--get', 'remote.origin.url'])).toBe(sourceB.repository);
+			expect(await git(destination, ['rev-parse', 'HEAD'])).toBe(
+				await git(sourceB.repository, ['rev-parse', 'HEAD'])
+			);
+		});
+
+		it('rejects a modified worktree package manifest', async () => {
+			const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-modified-manifest-'));
+			temporaryDirectories.push(root);
+			const source = await createRepository(root, 'source');
+			const destination = path.join(root, 'destination');
+			await ensureGitCheckout(source.repository, 'v1.0.0', destination, undefined, undefined, undefined, 'Package.json');
+
+			await writeFile(path.join(destination, 'Package.json'), '{"hpath":"$MODIFIED"}\n', 'utf8');
+			await expect(
+				ensureGitCheckout(source.repository, 'v1.0.0', destination, undefined, undefined, undefined, 'Package.json')
+			).rejects.toThrow('differs from HEAD');
+		});
+
+		it.runIf(process.platform !== 'win32')('rejects a symbolic-link worktree package manifest', async () => {
+			const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-symlink-manifest-'));
+			temporaryDirectories.push(root);
+			const source = await createRepository(root, 'source');
+			const destination = path.join(root, 'destination');
+			await ensureGitCheckout(source.repository, 'v1.0.0', destination, undefined, undefined, undefined, 'Package.json');
+
+			const manifest = path.join(destination, 'Package.json');
+			await unlink(manifest);
+			await symlink(path.join(source.repository, 'Package.json'), manifest);
+			await expect(
+				ensureGitCheckout(source.repository, 'v1.0.0', destination, undefined, undefined, undefined, 'Package.json')
+			).rejects.toThrow('symbolic link');
 		});
 	});
 

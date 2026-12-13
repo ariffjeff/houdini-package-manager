@@ -24,6 +24,7 @@ type InstallablePlugin = Pick<PluginRecord, 'id' | 'name' | 'packageFile' | 'rep
 	gitCommit?: string | null;
 	pinnedCommit?: string;
 	manifestBlobSha?: string;
+	pinnedTag?: string;
 };
 
 export { expandWindowsShortPaths } from './hconfig.js';
@@ -60,11 +61,13 @@ export async function installHoudiniPlugin(
 		plugin.pinnedCommit,
 		plugin.manifestBlobSha,
 		plugin.packageFile,
-		onProgress
+		onProgress,
+		plugin.pinnedTag
 	);
 	const manifestText =
 		request.correctedConfigText ??
 		(await readFile(path.join(repositoryPath, plugin.packageFile), 'utf8'));
+	const derivedContent = request.generatedConfigText !== undefined || request.correctedConfigText !== undefined;
 	const ingestionOptions = {
 		hpath: repositoryPath,
 		...(request.correctedConfigText !== undefined ? { applyPathFixes: false } : {}),
@@ -76,8 +79,12 @@ export async function installHoudiniPlugin(
 						repository: plugin.repositoryUrl,
 						version: request.version,
 						...(provenance.commit ? { commit: provenance.commit } : {}),
-						...(provenance.manifestBlobSha ? { manifestBlobSha: provenance.manifestBlobSha } : {}),
-						...(provenance.hasCuratedProvenance
+						...(derivedContent
+							? { contentSource: request.generatedConfigText !== undefined ? 'generated' : 'corrected', derived: true, blobVerified: false, verified: false }
+							: provenance.manifestBlobSha
+								? { manifestBlobSha: provenance.manifestBlobSha }
+								: {}),
+						...(!derivedContent && provenance.hasCuratedProvenance
 							? {
 									verified: provenance.verified,
 									approvedCommit: provenance.approvedCommit,
@@ -237,7 +244,8 @@ async function resolveInstallablePlugin(
 			...plugin,
 			availableVersions,
 			pinnedCommit: catalogEntry?.pinnedCommit,
-			manifestBlobSha: catalogEntry?.manifestBlobSha
+			manifestBlobSha: catalogEntry?.manifestBlobSha,
+			pinnedTag: catalogEntry?.pinnedTag
 		};
 	}
 
@@ -253,7 +261,8 @@ async function resolveInstallablePlugin(
 		repositoryUrl: candidate.repositoryUrl,
 		availableVersions: candidate.versions.map((version) => version.value),
 		pinnedCommit: candidate.pinnedCommit,
-		manifestBlobSha: candidate.manifestBlobSha
+		manifestBlobSha: candidate.manifestBlobSha,
+		pinnedTag: candidate.pinnedTag
 	};
 }
 

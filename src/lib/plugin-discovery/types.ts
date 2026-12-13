@@ -26,6 +26,7 @@ export type PluginDiscoveryCandidate = {
 	catalogId?: string;
 	pinnedCommit?: string;
 	manifestBlobSha?: string;
+	pinnedTag?: string;
 	name: string;
 	description: string;
 	author: string;
@@ -61,6 +62,7 @@ export type PluginCatalogEntry = {
 	id: string;
 	pinnedCommit: string;
 	manifestBlobSha: string;
+	pinnedTag?: string;
 	name: string;
 	description: string;
 	author: string;

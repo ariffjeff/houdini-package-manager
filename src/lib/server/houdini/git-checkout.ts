@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { InstallProgress } from '../../houdini/types.js';
@@ -29,22 +29,34 @@ export async function ensureGitCheckout(
 	pinnedCommit?: string,
 	manifestBlobSha?: string,
 	packageFile?: string,
-	onProgress?: GitProgressCallback
+	onProgress?: GitProgressCallback,
+	pinnedTag?: string
 ): Promise<InstalledProvenance> {
 	throwIfAborted(signal);
-	const destinationExists = await isDirectory(destination);
+	let destinationExists = await isDirectory(destination);
 	if (destinationExists) {
 		if (await runGit(destination, ['rev-parse', '--is-inside-work-tree'])) {
+			const origin = await runGit(destination, ['config', '--get', 'remote.origin.url']);
+			if (!origin) throw new Error('Destination Git checkout has no origin remote.');
+			if (!originsMatch(origin, repositoryUrl)) {
+				await rm(destination, { recursive: true, force: true });
+				destinationExists = false;
+			} else if (packageFile) {
+				await assertManifestWorktreeExact(destination, packageFile);
+			}
+		}
+		if (destinationExists && await runGit(destination, ['rev-parse', '--is-inside-work-tree'])) {
 			await runGitRequired(
 				destination,
 				['fetch', ...(onProgress ? ['--progress'] : []), '--tags', '--prune', 'origin'],
 				signal,
 				onProgress
 			);
-		} else if (await hasEntries(destination)) {
+		} else if (destinationExists && await hasEntries(destination)) {
 			throw new Error(`Managed plugin directory is not a Git checkout: ${destination}`);
-		} else {
+		} else if (destinationExists) {
 			await rm(destination, { recursive: true, force: true });
+			destinationExists = false;
 		}
 	}
 
@@ -72,6 +84,16 @@ export async function ensureGitCheckout(
 			throw error;
 		}
 	}
+	if (await runGit(destination, ['rev-parse', '--is-inside-work-tree'])) {
+		const origin = await runGit(destination, ['config', '--get', 'remote.origin.url']);
+		if (!originsMatch(origin, repositoryUrl)) {
+			throw new Error(`Destination Git origin does not match ${repositoryUrl}.`);
+		}
+	}
+
+	if (pinnedTag && version !== pinnedCommit && version !== pinnedTag) {
+		throw new Error(`Curated plugin tag ${version} does not match approved tag ${pinnedTag}.`);
+	}
 
 	onProgress?.({ stage: 'checking-out', message: 'Checking out the selected version…' });
 	await runGitRequired(
@@ -96,6 +118,13 @@ export async function ensureGitCheckout(
 		manifestBlobSha && checkedOutManifest.toLowerCase() === manifestBlobSha.toLowerCase()
 	);
 	const hasCuratedProvenance = Boolean(pinnedCommit || manifestBlobSha);
+	if (packageFile) await assertManifestWorktreeExact(destination, packageFile);
+	if (pinnedCommit && !verifiedCommit) {
+		throw new Error(`Checked out commit ${checkedOutCommit} does not match curated commit ${pinnedCommit}.`);
+	}
+	if (manifestBlobSha && !verifiedManifest) {
+		throw new Error(`Checked out manifest blob does not match curated provenance.`);
+	}
 	return {
 		commit: checkedOutCommit,
 		manifestBlobSha: checkedOutManifest,
@@ -238,5 +267,60 @@ async function isDirectory(filePath: string): Promise<boolean> {
 		return (await stat(filePath)).isDirectory();
 	} catch {
 		return false;
+	}
+}
+
+function normalizeRepositoryIdentity(repositoryUrl: string): string {
+	const value = repositoryUrl.trim();
+	if (/^[A-Za-z]:[\\/]/.test(value) || value.startsWith('/') || value.startsWith('\\\\')) {
+		return path.normalize(value).replace(/\\/g, '/').replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase();
+	}
+	const ssh = /^git@([^:]+):([^/]+)\/(.+?)(?:\.git)?\/?$/i.exec(value);
+	if (ssh) return `${ssh[1].toLowerCase()}/${ssh[2].toLowerCase()}/${ssh[3].replace(/\.git$/i, '').toLowerCase()}`;
+	try {
+		const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+		const segments = url.pathname.split('/').filter(Boolean);
+		if (url.hostname && segments.length >= 2) {
+			return `${url.hostname.toLowerCase()}/${segments[0].toLowerCase()}/${segments[1].replace(/\.git$/i, '').toLowerCase()}`;
+		}
+	} catch {}
+	return value.replace(/\\/g, '/').replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase();
+}
+
+function originsMatch(left: string, right: string): boolean {
+	return Boolean(left && normalizeRepositoryIdentity(left) === normalizeRepositoryIdentity(right));
+}
+
+async function assertManifestWorktreeExact(destination: string, packageFile: string): Promise<void> {
+	const manifestPath = path.join(destination, ...packageFile.replaceAll('\\', '/').split('/'));
+	let details;
+	try {
+		details = await lstat(manifestPath);
+	} catch {
+		throw new Error(`Installed package manifest is missing: ${packageFile}`);
+	}
+	if (details.isSymbolicLink()) {
+		throw new Error(`Installed package manifest must not be a symbolic link: ${packageFile}`);
+	}
+	if (!details.isFile()) {
+		throw new Error(`Installed package manifest is not a regular file: ${packageFile}`);
+	}
+
+	const commitBlob = await runGit(destination, [
+		'rev-parse',
+		`HEAD:${packageFile.replaceAll('\\', '/')}`
+	]);
+	if (commitBlob) {
+		try {
+			await runGitRequired(destination, [
+				'diff',
+				'--quiet',
+				'HEAD',
+				'--',
+				packageFile.replaceAll('\\', '/')
+			]);
+		} catch {
+			throw new Error(`Worktree package manifest differs from HEAD: ${packageFile}`);
+		}
 	}
 }

@@ -135,6 +135,7 @@ async function createCandidate(
 		...(catalogEntry ? { catalogId: catalogEntry.id } : {}),
 		...(catalogEntry ? { pinnedCommit: catalogEntry.pinnedCommit } : {}),
 		...(catalogEntry ? { manifestBlobSha: catalogEntry.manifestBlobSha } : {}),
+		...(catalogEntry?.pinnedTag ? { pinnedTag: catalogEntry.pinnedTag } : {}),
 		name: catalogEntry?.name ?? snapshot.displayName,
 		description: catalogEntry?.description ?? snapshot.description,
 		author: catalogEntry?.author ?? snapshot.author,

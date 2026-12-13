@@ -43,6 +43,7 @@ function mockGitCheckout(
 	manifest: Record<string, unknown> | string,
 	refs: { commit?: string; manifestBlobSha?: string } = {}
 ) {
+	let clonedRepositoryUrl = '';
 	childProcessMocks.execFile.mockImplementation(
 		(
 			_command: string,
@@ -52,6 +53,8 @@ function mockGitCheckout(
 		) => {
 			if (args[0] === 'clone') {
 				const destination = args.at(-1);
+				clonedRepositoryUrl =
+					args.find((argument) => typeof argument === 'string' && argument.includes('github.com')) ?? '';
 				if (destination) {
 					mkdirSync(destination, { recursive: true });
 					writeFileSync(
@@ -65,7 +68,11 @@ function mockGitCheckout(
 					? (refs.commit ?? '')
 					: args[0] === 'rev-parse' && args[1] === `HEAD:${packageFile}`
 						? (refs.manifestBlobSha ?? '')
-						: '';
+						: args[0] === 'hash-object'
+							? (refs.manifestBlobSha ?? '')
+							: args[0] === 'config' && args[1] === '--get' && args[2] === 'remote.origin.url'
+								? clonedRepositoryUrl
+								: '';
 			callback(null, { stdout, stderr: '' });
 		}
 	);
@@ -767,7 +774,7 @@ describe('Houdini plugin actions', () => {
 			expect.any(Function)
 		);
 		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			2,
+			3,
 			'git',
 			['checkout', '--detach', 'v1.0.0'],
 			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
@@ -911,7 +918,15 @@ describe('Houdini plugin actions', () => {
 			path: '$AJTOOLS',
 			enable: false,
 			custom: true,
-			hpm: { managed: true, repository: repositoryUrl, version: 'v1.0.0' }
+			hpm: {
+				managed: true,
+				repository: repositoryUrl,
+				version: 'v1.0.0',
+				contentSource: 'corrected',
+				derived: true,
+				blobVerified: false,
+				verified: false
+			}
 		});
 	});
 
@@ -980,7 +995,10 @@ describe('Houdini plugin actions', () => {
 			repository: 'https://github.com/example/AJTools',
 			version: 'v1.0.0',
 			commit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-			manifestBlobSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+			contentSource: 'generated',
+			derived: true,
+			blobVerified: false,
+			verified: false
 		});
 	});
 
@@ -1090,14 +1108,14 @@ describe('Houdini plugin actions', () => {
 		expect(result.message).toContain('Verified against curated provenance');
 
 		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			3,
+			4,
 			'git',
 			['rev-parse', 'HEAD'],
 			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
 			expect.any(Function)
 		);
 		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			4,
+			5,
 			'git',
 			['rev-parse', 'HEAD:MOPS.json'],
 			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
@@ -1105,7 +1123,7 @@ describe('Houdini plugin actions', () => {
 		);
 	});
 
-	it('installs an advertised curated tag and marks it unverified when provenance differs', async () => {
+	it('rejects an advertised curated tag when provenance differs', async () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-curated-tag-install-'));
 		temporaryDirectories.push(root);
 		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
@@ -1146,25 +1164,12 @@ describe('Houdini plugin actions', () => {
 			{ commit: differentCommit, manifestBlobSha: differentManifest }
 		);
 
-		const result = await installHoudiniPlugin({
+		await expect(installHoudiniPlugin({
 			pluginId: 'package:mops',
 			version: 'v1.0.0',
 			installIds: ['install:21.0'],
 			destinationPath
-		});
-
-		const packageValue = JSON.parse(
-			await readFile(path.join(packageDirectory, 'MOPS.json'), 'utf8')
-		) as { hpm: Record<string, unknown> };
-		expect(packageValue.hpm).toMatchObject({
-			version: 'v1.0.0',
-			commit: differentCommit,
-			manifestBlobSha: differentManifest,
-			verified: false,
-			approvedCommit: pinnedCommit,
-			approvedManifestBlobSha: manifestBlobSha
-		});
-		expect(result.message).toContain('unverified against the curated pin');
+		})).rejects.toThrow(`Checked out commit ${differentCommit} does not match curated commit ${pinnedCommit}`);
 	});
 
 	it('rejects plugin-id installs for unavailable curated versions', async () => {
