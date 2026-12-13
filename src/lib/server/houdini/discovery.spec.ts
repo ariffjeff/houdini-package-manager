@@ -19,6 +19,7 @@ import {
 	mergePluginSources,
 	resolvePackagePaths,
 	resolveAvailableGitTags,
+	parseGitTagDates,
 	resolvePackageTargetStatus,
 	shouldWarnForLegacyPath,
 	resolvePluginVersion,
@@ -431,6 +432,20 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		).toEqual(['v1.12', 'v1.11', 'v1.10.0']);
 
 		expect(resolveAvailableGitTags('v1.10.0\nv1.9.2e', '')).toEqual(['v1.10.0', 'v1.9.2e']);
+	});
+
+	it('parses local tag dates for version labels', () => {
+		expect(
+			parseGitTagDates(
+				[
+					'v1.12\t2026-12-10T10:30:00+00:00',
+					'v1.11\t2026-11-01T09:15:00+00:00'
+				].join('\n')
+			)
+		).toEqual({
+			'v1.12': '2026-12-10T10:30:00+00:00',
+			'v1.11': '2026-11-01T09:15:00+00:00'
+		});
 	});
 
 	it('hydrates a saved cache and persists refreshed package maps after a staged scan', async () => {

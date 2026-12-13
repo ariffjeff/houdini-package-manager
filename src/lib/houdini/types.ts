@@ -41,6 +41,7 @@ export type PluginSource = {
 	gitBranch?: string | null;
 	repositoryUrl?: string | null;
 	availableVersions?: string[];
+	availableVersionDates?: Record<string, string>;
 };
 
 export type PluginRecord = {
@@ -64,6 +65,7 @@ export type PluginRecord = {
 	repositoryUrl?: string | null;
 	gitSyncedAt?: string | null;
 	availableVersions?: string[];
+	availableVersionDates?: Record<string, string>;
 	installedVersions?: string[];
 	sources?: PluginSource[];
 	stalePaths?: string[];

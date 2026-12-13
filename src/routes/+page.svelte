@@ -216,7 +216,10 @@
 			...(selectedPluginCommitOption ? [selectedPluginCommitOption] : []),
 			...selectedPluginVersions.map<InstallVersionOption>((version) => ({
 				value: version,
-				kind: isGitTagVersion(version) ? ('tag' as const) : ('commit' as const)
+				kind: isGitTagVersion(version) ? ('tag' as const) : ('commit' as const),
+				...(selectedPlugin?.availableVersionDates?.[version]
+					? { date: selectedPlugin.availableVersionDates[version] }
+					: {})
 			}))
 		]
 			.sort((left, right) =>

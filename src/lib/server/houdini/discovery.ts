@@ -119,6 +119,7 @@ export type GitMetadata = {
 	repositoryUrl: string | null;
 	license: string | null;
 	availableVersions: string[];
+	availableVersionDates?: Record<string, string>;
 };
 
 export function parseHconfigOutput(output: string): Record<string, string> {
@@ -894,6 +895,10 @@ async function readPackageConfigs(
 			const availableVersions = uniqueStrings(
 				sourceRecords.flatMap((source) => source.availableVersions ?? [])
 			);
+			const availableVersionDates = Object.assign(
+				{},
+				...sourceRecords.map((source) => source.availableVersionDates ?? {})
+			);
 			const packageConfig: PackageConfig = {
 				plugin: {
 					id: pluginId,
@@ -922,6 +927,7 @@ async function readPackageConfigs(
 					gitCommit: git?.commit ?? null,
 					repositoryUrl: git?.repositoryUrl ?? null,
 					availableVersions,
+					availableVersionDates,
 					installedVersions,
 					sources: visibleSources,
 					stalePaths
@@ -1057,6 +1063,12 @@ export function mergePluginRecords(left: PluginRecord, right: PluginRecord): Plu
 			...(right.availableVersions ?? []),
 			...sources.flatMap((source) => source.availableVersions ?? [])
 		]),
+		availableVersionDates: Object.assign(
+			{},
+			left.availableVersionDates,
+			right.availableVersionDates,
+			...sources.map((source) => source.availableVersionDates ?? {})
+		),
 		installedVersions,
 		sources,
 		stalePaths: uniqueStrings([...(left.stalePaths ?? []), ...(right.stalePaths ?? [])])
@@ -1087,7 +1099,12 @@ export function mergePluginSources(sources: PluginSource[]): PluginSource[] {
 			availableVersions: uniqueStrings([
 				...(existing.availableVersions ?? []),
 				...(source.availableVersions ?? [])
-			])
+			]),
+			availableVersionDates: Object.assign(
+				{},
+				existing.availableVersionDates,
+				source.availableVersionDates
+			)
 		});
 	}
 
@@ -1411,7 +1428,8 @@ async function inspectGitSources(
 					gitTag: metadata?.tag ?? null,
 					gitBranch: metadata?.branch ?? null,
 					repositoryUrl: metadata?.repositoryUrl ?? null,
-					availableVersions: metadata?.availableVersions ?? []
+					availableVersions: metadata?.availableVersions ?? [],
+					availableVersionDates: metadata?.availableVersionDates ?? {}
 				}
 			};
 		})
@@ -1440,13 +1458,14 @@ async function inspectGitPath(
 	const repositoryRoot = await runGit(['rev-parse', '--show-toplevel']);
 	if (!repositoryRoot) return null;
 
-	const [description, tag, branch, commit, remote, localTags, trackedFiles] = await Promise.all([
+	const [description, tag, branch, commit, remote, localTags, tagDates, trackedFiles] = await Promise.all([
 		runGit(['describe', '--tags', '--always', '--dirty']),
 		runGit(['describe', '--tags', '--exact-match', 'HEAD']),
 		runGit(['symbolic-ref', '--short', '-q', 'HEAD']),
 		runGit(['rev-parse', '--short', 'HEAD']),
 		runGit(['config', '--get', 'remote.origin.url']),
 		runGit(['tag', '--sort=-version:refname']),
+		runGit(['for-each-ref', '--format=%(refname:short)%09%(creatordate:iso-strict)', 'refs/tags']),
 		runGit(['ls-tree', '-r', '--name-only', 'HEAD'])
 	]);
 	const remoteTags =
@@ -1464,7 +1483,8 @@ async function inspectGitPath(
 		author: githubAccountFromRepositoryUrl(repositoryUrl),
 		repositoryUrl,
 		license: detectLicenseFile(trackedFiles),
-		availableVersions: resolveAvailableGitTags(localTags, remoteTags)
+		availableVersions: resolveAvailableGitTags(localTags, remoteTags),
+		availableVersionDates: parseGitTagDates(tagDates)
 	};
 }
 
@@ -1488,6 +1508,18 @@ export function resolveAvailableGitTags(localOutput: string, remoteOutput: strin
 				.filter(Boolean)
 		)
 	];
+}
+
+export function parseGitTagDates(output: string): Record<string, string> {
+	const dates: Record<string, string> = {};
+	for (const line of output.split(/\r?\n/)) {
+		const separator = line.indexOf('\t');
+		if (separator < 1) continue;
+		const tag = line.slice(0, separator).trim();
+		const date = line.slice(separator + 1).trim();
+		if (tag && date) dates[tag] = date;
+	}
+	return dates;
 }
 
 function parseRemoteGitTags(output: string): string[] {
