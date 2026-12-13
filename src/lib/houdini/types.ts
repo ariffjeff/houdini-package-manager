@@ -196,6 +196,13 @@ export type HoudiniPluginMigrationRequest = {
 export type HoudiniPluginAction =
 	| HoudiniPluginMigrationRequest
 	| { action: 'run-hconfig'; installId: string; expandShortPaths?: boolean }
+	| { action: 'get-developer-config'; installId: string; packageFile: string }
+	| {
+			action: 'update-developer-config';
+			installId: string;
+			packageFile: string;
+			configText: string;
+	  }
 	| { action: 'open-path'; installId: string; path: string }
 	| { action: 'open-hpm-plugin-folder'; pluginId: string; installId: string }
 	| {

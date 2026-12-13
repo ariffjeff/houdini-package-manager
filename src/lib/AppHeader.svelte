@@ -5,7 +5,7 @@
 	import HpmLogo from '$lib/assets/HpmLogo.svelte';
 	import { openSettingsDialog, settingsDialogState } from '$lib/settings/settings-dialog.svelte';
 
-	type AppSection = 'library' | 'discover' | 'configure' | 'installs';
+	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'developer';
 
 	let { activeSection }: { activeSection: AppSection } = $props();
 
@@ -24,6 +24,7 @@
 		<a class={{ active: activeSection === 'discover' }} href={resolve('/discover')}>Discover</a>
 		<a class={{ active: activeSection === 'configure' }} href={resolve('/configure')}>Configure</a>
 		<a class={{ active: activeSection === 'installs' }} href={resolve('/installs')}>Installs</a>
+		<a class={{ active: activeSection === 'developer' }} href={resolve('/developer')}>Developer</a>
 		<a
 			href={resolve('/settings')}
 			aria-haspopup="dialog"

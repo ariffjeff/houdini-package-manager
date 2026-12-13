@@ -12,6 +12,12 @@ import type {
 export async function runPluginAction(
 	request: Exclude<HoudiniPluginAction, { action: 'migrate-configs' | 'run-hconfig' }>
 ): Promise<HoudiniPluginActionResponse> {
+	if (request.action === 'get-developer-config') {
+		return getDeveloperPackageConfig(request);
+	}
+	if (request.action === 'update-developer-config') {
+		return updateDeveloperPackageConfig(request);
+	}
 	if (request.action === 'open-path') return openInstallPath(request);
 	if (request.action === 'open-hpm-plugin-folder') return openHpmPluginFolder(request);
 	if (request.action === 'open-install-destination') return openInstallDestination(request);
@@ -166,6 +172,82 @@ export async function writePackageConfigText(
 	}
 	if (!isRecord(parsed)) throw new Error('Manual config JSON root must be an object.');
 	await writeFile(packagePath, `${configText.trimEnd()}\n`, 'utf8');
+}
+
+export function safeDeveloperPackageFile(packageFile: string): string {
+	const trimmed = typeof packageFile === 'string' ? packageFile.trim() : '';
+	if (
+		!trimmed ||
+		trimmed === '.' ||
+		trimmed === '..' ||
+		/[\\/:*?"<>|\0\r\n]/.test(trimmed) ||
+		!trimmed.toLowerCase().endsWith('.json')
+	) {
+		throw new Error(
+			'A package manifest filename must be a single .json filename without path separators.'
+		);
+	}
+	return trimmed;
+}
+
+export function developerPackagePath(packageRoot: string, packageFile: string): string {
+	const safePackageRoot = path.resolve(packageRoot);
+	const safeFile = safeDeveloperPackageFile(packageFile);
+	const packagePath = path.resolve(safePackageRoot, safeFile);
+	if (path.dirname(packagePath) !== safePackageRoot) {
+		throw new Error('The developer package filename is outside the user package directory.');
+	}
+	return packagePath;
+}
+
+async function getDeveloperPackageConfig(
+	request: Extract<HoudiniPluginAction, { action: 'get-developer-config' }>
+): Promise<HoudiniPluginActionResponse> {
+	const install = await selectedDeveloperInstall(request.installId);
+	const packageRoot = await writableUserPackageDirectory(install);
+	const packagePath = developerPackagePath(packageRoot, request.packageFile);
+	try {
+		await stat(packagePath);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+			return {
+				message: `No existing developer package config named ${path.basename(packagePath)} was found.`,
+				config: {},
+				packagePath
+			};
+		}
+		throw error;
+	}
+	return {
+		message: `Loaded developer package config ${path.basename(packagePath)}.`,
+		config: await readPackageValue(packagePath),
+		packagePath
+	};
+}
+
+async function updateDeveloperPackageConfig(
+	request: Extract<HoudiniPluginAction, { action: 'update-developer-config' }>
+): Promise<HoudiniPluginActionResponse> {
+	const install = await selectedDeveloperInstall(request.installId);
+	const packageRoot = await writableUserPackageDirectory(install);
+	await mkdir(packageRoot, { recursive: true });
+	const packagePath = developerPackagePath(packageRoot, request.packageFile);
+	await writePackageConfigText(packagePath, request.configText);
+	return {
+		message: `Saved ${path.basename(packagePath)} to the ${install.label} user package directory.`,
+		packagePath,
+		discovery: await scanHoudiniWorkspace({ stage: 'plugins' })
+	};
+}
+
+async function selectedDeveloperInstall(installId: string): Promise<HoudiniInstall> {
+	if (typeof installId !== 'string' || !installId.trim()) {
+		throw new Error('A Houdini install is required.');
+	}
+	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const install = current.installs.find((candidate) => candidate.id === installId);
+	if (!install) throw new Error('The selected Houdini install was not found.');
+	return install;
 }
 
 export async function writePackageValue(

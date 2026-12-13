@@ -1,0 +1,111 @@
+import { page } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/types';
+import DeveloperPage from './DeveloperPage.svelte';
+
+const mocks = vi.hoisted(() => ({
+	fetchHoudiniDiscovery: vi.fn(),
+	fetchHoudiniDiscoverySnapshot: vi.fn(),
+	runHoudiniPluginAction: vi.fn()
+}));
+
+vi.mock('$lib/houdini/client', () => ({
+	fetchHoudiniDiscovery: mocks.fetchHoudiniDiscovery,
+	fetchHoudiniDiscoverySnapshot: mocks.fetchHoudiniDiscoverySnapshot,
+	runHoudiniPluginAction: mocks.runHoudiniPluginAction
+}));
+
+const install: HoudiniInstall = {
+	id: 'install:21.0',
+	label: 'Houdini 21.0',
+	version: '21.0',
+	build: '455',
+	platform: 'Windows',
+	architecture: 'x86_64',
+	role: 'Detected by hconfig',
+	hfs: 'C:/Houdini',
+	hconfig: 'C:/Houdini/bin/hconfig.exe',
+	userPreferences: 'C:/Users/test/Documents/houdini21.0',
+	packageDirectory: 'C:/Users/test/Documents/houdini21.0/packages',
+	packageRoots: [],
+	packageCount: 0,
+	packageFiles: [],
+	houdiniPath: [],
+	variables: {},
+	health: 'ready',
+	diagnostics: [],
+	scannedAt: '2026-10-04T00:00:00.000Z'
+};
+
+const discovery = {
+	installs: [install],
+	plugins: [],
+	targets: [],
+	scannedAt: '2026-10-04T00:00:00.000Z',
+	stageScannedAt: { installs: null, plugins: null, git: null },
+	gitSyncedAt: null,
+	gitSyncedPluginIds: [],
+	persistedAt: null,
+	source: 'live',
+	diagnostics: []
+} as HoudiniDiscoveryResponse;
+
+beforeEach(() => {
+	mocks.fetchHoudiniDiscovery.mockResolvedValue(discovery);
+	mocks.fetchHoudiniDiscoverySnapshot.mockResolvedValue(discovery);
+	mocks.runHoudiniPluginAction.mockReset();
+});
+
+afterEach(() => {
+	cleanup();
+});
+
+describe('DeveloperPage.svelte', () => {
+	it('creates a package config draft and saves it through the bounded developer action', async () => {
+		mocks.runHoudiniPluginAction.mockResolvedValue({
+			message: 'Saved MyPlugin.json to the Houdini 21.0 user package directory.',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MyPlugin.json'
+		});
+		render(DeveloperPage);
+
+		await expect.element(page.getByText('Loading Houdini installs...')).not.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Create draft' }).click();
+		await page.getByRole('textbox', { name: 'Local plugin source' }).fill('C:/Plugins/MyPlugin');
+		await page.getByRole('button', { name: 'Save package config' }).click();
+
+		expect(mocks.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'update-developer-config',
+			installId: 'install:21.0',
+			packageFile: 'MyPlugin.json',
+			configText: '{\n  "enable": true,\n  "hpath": "C:/Plugins/MyPlugin"\n}'
+		});
+		await expect
+			.element(page.getByText(/Saved MyPlugin.json to the Houdini 21.0 user package directory/i))
+			.toBeInTheDocument();
+	});
+
+	it('loads an existing developer package config into the reused preview', async () => {
+		mocks.runHoudiniPluginAction.mockResolvedValue({
+			message: 'Loaded developer package config ExistingPlugin.json.',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/ExistingPlugin.json',
+			config: {
+				hpath: 'C:/Plugins/ExistingPlugin',
+				enable: true
+			}
+		});
+		render(DeveloperPage);
+
+		await page
+			.getByRole('textbox', { name: 'Package manifest filename' })
+			.fill('ExistingPlugin.json');
+		await page.getByRole('button', { name: 'Load existing' }).click();
+
+		await expect
+			.element(page.getByRole('textbox', { name: 'Local plugin source' }))
+			.toHaveValue('C:/Plugins/ExistingPlugin');
+		await expect
+			.element(page.getByText('"hpath": "C:/Plugins/ExistingPlugin"'))
+			.toBeInTheDocument();
+	});
+});

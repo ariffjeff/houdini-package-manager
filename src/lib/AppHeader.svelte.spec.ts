@@ -27,4 +27,12 @@ describe('AppHeader.svelte', () => {
 
 		await expect.element(page.getByRole('link', { name: 'Installs' })).toHaveClass('active');
 	});
+
+	it('links the Developer route', async () => {
+		render(AppHeader, { activeSection: 'developer' });
+
+		const developerLink = page.getByRole('link', { name: 'Developer' });
+		await expect.element(developerLink).toHaveAttribute('href', '/developer');
+		await expect.element(developerLink).toHaveClass('active');
+	});
 });
