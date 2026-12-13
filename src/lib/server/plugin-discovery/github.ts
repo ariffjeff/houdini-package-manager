@@ -34,6 +34,17 @@ type GithubRepositoryResponse = {
 
 type GithubTagResponse = {
 	name?: unknown;
+	commit?: {
+		sha?: unknown;
+		url?: unknown;
+	};
+};
+
+type GithubCommitResponse = {
+	commit?: {
+		author?: { date?: unknown };
+		committer?: { date?: unknown };
+	};
 };
 
 type GithubTreeResponse = {
@@ -65,7 +76,7 @@ export async function resolveGithubRepository(
 		)
 	]);
 
-	const versions = createVersions(tags, defaultBranchName);
+	const versions = await createVersions(tags, defaultBranchName, repository, fetcher);
 	const treeFiles = (tree.tree ?? []).filter(
 		(entry): entry is { path: string; type?: unknown } =>
 			typeof entry.path === 'string' && entry.type === 'blob'
@@ -145,14 +156,25 @@ async function requestGithub<T>(url: string, fetcher: typeof fetch): Promise<T> 
 	return (await response.json()) as T;
 }
 
-function createVersions(
+async function createVersions(
 	tags: GithubTagResponse[],
-	defaultBranch: string
-): PluginDiscoveryVersion[] {
-	const versions = tags
-		.map((tag) => readString(tag.name))
-		.filter((tag): tag is string => Boolean(tag))
-		.map((tag, index) => ({ value: tag, kind: 'tag' as const, isLatest: index === 0 }));
+	defaultBranch: string,
+	repository: GithubRepository,
+	fetcher: typeof fetch
+): Promise<PluginDiscoveryVersion[]> {
+	const versions = await Promise.all(
+		tags
+			.map((tag) => ({ name: readString(tag.name), commitUrl: readString(tag.commit?.url) }))
+			.filter((tag): tag is { name: string; commitUrl: string } => Boolean(tag.name))
+			.map(async (tag, index) => ({
+				value: tag.name,
+				kind: 'tag' as const,
+				isLatest: index === 0,
+				...(await fetchGithubCommitDate(repository, tag.commitUrl || tag.name, fetcher)
+					.then((date) => (date ? { date } : {}))
+					.catch(() => ({})))
+			}))
+	);
 	if (versions.length) return versions;
 
 	return [
@@ -163,6 +185,23 @@ function createVersions(
 			isLatest: true
 		}
 	];
+}
+
+export async function fetchGithubCommitDate(
+	repository: GithubRepository,
+	commitUrlOrRef: string,
+	fetcher: typeof fetch
+): Promise<string | null> {
+	const url =
+		commitUrlOrRef.startsWith(githubApiBase)
+			? commitUrlOrRef
+			: `${githubApiBase}/repos/${repository.owner}/${repository.repository}/commits/${encodeURIComponent(commitUrlOrRef)}`;
+	const response = await requestGithub<GithubCommitResponse>(url, fetcher);
+	return (
+		readString(response.commit?.committer?.date) ||
+		readString(response.commit?.author?.date) ||
+		null
+	);
 }
 
 function isPossiblePackageFile(filePath: string): boolean {

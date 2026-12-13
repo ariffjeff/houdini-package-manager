@@ -8,6 +8,7 @@ import type {
 import type { PackageManifestPreflight } from '../../houdini/types.js';
 import {
 	fetchGithubFile,
+	fetchGithubCommitDate,
 	parseGithubRepositoryUrl,
 	resolveGithubRepository,
 	type GithubRepositorySnapshot
@@ -94,13 +95,19 @@ async function createCandidate(
 		? await inspectPackageFiles(snapshot, [catalogEntry.packageFile], fetcher)
 		: await inferPackageFile(snapshot, fetcher);
 	const packageFile = catalogEntry?.packageFile ?? inference.packageFile;
+	const pinnedCommitDate = catalogEntry
+		? await fetchGithubCommitDate(snapshot.repository, catalogEntry.pinnedCommit, fetcher).catch(
+				() => null
+			)
+		: null;
 	const versions = catalogEntry
 		? [
 				...snapshot.versions,
 				{
 					value: catalogEntry.pinnedCommit,
 					label: `Pinned commit ${catalogEntry.pinnedCommit.slice(0, 7)}`,
-					kind: 'commit' as const
+					kind: 'commit' as const,
+					...(pinnedCommitDate ? { date: pinnedCommitDate } : {})
 				}
 			].filter(
 				(version, index, allVersions) =>

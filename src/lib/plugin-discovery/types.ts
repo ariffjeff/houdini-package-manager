@@ -5,6 +5,7 @@ export type PluginDiscoveryVersion = {
 	label?: string;
 	kind: 'tag' | 'commit';
 	isLatest?: boolean;
+	date?: string;
 };
 
 export type PluginDiscoverySource = 'catalog' | 'github';

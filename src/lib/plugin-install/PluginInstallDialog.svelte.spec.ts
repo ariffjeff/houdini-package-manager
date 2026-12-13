@@ -46,6 +46,7 @@ function renderDialog(
 		manifestPreflight?: Record<string, PackageManifestPreflight>;
 		targets?: ActivationTarget[];
 		mode?: 'install' | 'edit';
+		versionDate?: string;
 		editContext?: {
 			pluginId: string;
 			installId: string;
@@ -61,7 +62,7 @@ function renderDialog(
 			packageFile: 'houdini-tools.json',
 			manifestPreflight: options.manifestPreflight
 		},
-		versions: [{ value: 'v1.0.0', kind: 'tag' }],
+		versions: [{ value: 'v1.0.0', kind: 'tag', date: options.versionDate }],
 		installs: [install],
 		targets: options.targets ?? [],
 		remoteSourceOptions: [discoveredSource, hpmDestination],
@@ -78,6 +79,16 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('shows the selected tag date below the version', async () => {
+		renderDialog(vi.fn(), { versionDate: '2026-10-12T00:00:00Z' });
+
+		await vi.waitFor(() => {
+			const dateLabel = document.querySelector('.version-release-date');
+			expect(dateLabel?.getAttribute('title')).toBe('2026-10-12T00:00:00Z');
+			expect(dateLabel?.textContent?.trim()).not.toBe('');
+		});
+	});
+
 	it('keeps the deprecated path replacement selector inside the fix toggle label', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {

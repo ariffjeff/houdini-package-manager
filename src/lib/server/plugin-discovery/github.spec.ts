@@ -84,7 +84,19 @@ describe('GitHub repository resolution', () => {
 					license: { spdx_id: 'MIT' }
 				});
 			}
-			if (url.includes('/tags?')) return Response.json([{ name: 'v1.10.0' }]);
+			if (url.includes('/tags?')) {
+				return Response.json([
+					{
+						name: 'v1.10.0',
+						commit: { url: 'https://api.github.com/repos/toadstorm/MOPS/commits/abc123' }
+					}
+				]);
+			}
+			if (url.includes('/commits/abc123')) {
+				return Response.json({
+					commit: { committer: { date: '2025-03-04T12:00:00Z' } }
+				});
+			}
 			if (url.includes('/git/trees/')) {
 				return Response.json({
 					tree: [
@@ -103,6 +115,13 @@ describe('GitHub repository resolution', () => {
 			defaultBranch: 'main',
 			packageFiles: ['MOPS.json']
 		});
-		expect(result.versions).toEqual([{ value: 'v1.10.0', kind: 'tag', isLatest: true }]);
+		expect(result.versions).toEqual([
+			{
+				value: 'v1.10.0',
+				kind: 'tag',
+				isLatest: true,
+				date: '2025-03-04T12:00:00Z'
+			}
+		]);
 	});
 });

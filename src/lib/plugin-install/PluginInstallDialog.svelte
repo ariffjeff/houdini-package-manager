@@ -905,6 +905,16 @@
 			? shortSha(value)
 			: value;
 	}
+
+	function formatVersionDate(value: string) {
+		const date = new Date(value);
+		if (Number.isNaN(date.getTime())) return value;
+		return new Intl.DateTimeFormat(undefined, {
+			year: 'numeric',
+			month: 'short',
+			day: 'numeric'
+		}).format(date);
+	}
 </script>
 
 <div
@@ -991,6 +1001,11 @@
 						<strong id="install-version-label"
 							>{selectedVersion?.label ?? selectedVersion?.value ?? 'Choose a version'}</strong
 						>
+						{#if selectedVersion?.date}
+							<span class="version-release-date" title={selectedVersion.date}>
+								{formatVersionDate(selectedVersion.date)}
+							</span>
+						{/if}
 					</div>
 					{#if selectedVersion?.isLatest}<span class="version-latest-marker">Latest</span>{/if}
 				</div>
@@ -1852,6 +1867,12 @@
 		overflow-wrap: anywhere;
 		font-size: 14px;
 		font-weight: 650;
+	}
+
+	.version-release-date {
+		color: var(--text-dim);
+		font-size: 11px;
+		line-height: 1.35;
 	}
 
 	.version-filter {
