@@ -48,7 +48,23 @@ const install: HoudiniInstall = {
 
 const discovery = {
 	installs: [install],
-	plugins: [],
+	plugins: [
+		{
+			id: 'package:demo',
+			name: 'Demo Plugin',
+			description: '',
+			version: 'v1.0.0',
+			license: '',
+			source: 'C:/plugins/demo/demo.json',
+			tags: [],
+			packageFile: 'demo.json',
+			packagePath: 'C:/plugins/demo/demo.json',
+			origin: 'user',
+			valid: true,
+			repositoryUrl: 'https://github.com/example/demo',
+			availableVersions: ['v1.0.0']
+		}
+	],
 	targets: [],
 	scannedAt: '2026-10-04T00:00:00.000Z',
 	stageScannedAt: { installs: null, plugins: null, git: null },
@@ -64,6 +80,7 @@ function candidate(name: string, repository: string): PluginDiscoveryCandidate {
 	return {
 		id: `github:example/${repository}`,
 		source: 'github',
+		mode: 'install',
 		name,
 		description: '',
 		author: '',
@@ -146,13 +163,61 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			pluginName: 'Demo Plugin',
 			version: 'v1.0.0',
 			destinationPath: 'C:/HPM/plugins/demo',
-			status: 'working',
-			stage: 'installing'
+			status: 'working'
 		});
 		expect(mocks.installHoudiniPlugin).toHaveBeenCalledOnce();
 		expect(mocks.goto).toHaveBeenCalledWith('/installs');
 
 		cancelInstallJob(installJobsState.jobs[0].id);
 		await vi.waitFor(() => expect(installJobsState.jobs[0].status).toBe('cancelled'));
+	});
+
+	it('applies an edit queue candidate with update-config and a discovery rescan', async () => {
+		const base = candidate('Demo Plugin', 'demo');
+		const editCandidate: PluginDiscoveryCandidate = {
+			...base,
+			id: 'package:demo',
+			mode: 'edit',
+			editContext: {
+				pluginId: 'package:demo',
+				installId: install.id,
+				packageFile: base.packageFile,
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				[base.packageFile]: {
+					content: '{"hpath":"C:/plugins/demo"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		};
+		pluginDiscoveryState.installQueue = [editCandidate];
+		pluginDiscoveryState.activeInstallKey = 'edit:package:demo::install:21.0::demo.json';
+		pluginDiscoveryState.installCandidate = editCandidate;
+		pluginDiscoveryState.installDialogOpen = true;
+		mocks.runHoudiniPluginAction.mockResolvedValue({
+			message: 'Updated demo.json.',
+			discovery
+		});
+
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Apply config for Demo Plugin', exact: true }))
+			.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Apply config', exact: true }).click();
+
+		await vi.waitFor(() =>
+			expect(mocks.runHoudiniPluginAction).toHaveBeenCalledWith({
+				action: 'update-config',
+				pluginId: 'package:demo',
+				installId: install.id,
+				configText: '{"hpath":"C:/plugins/demo"}'
+			})
+		);
+		expect(mocks.fetchHoudiniDiscovery).toHaveBeenCalled();
+		expect(pluginDiscoveryState.installQueue).toEqual([]);
 	});
 });

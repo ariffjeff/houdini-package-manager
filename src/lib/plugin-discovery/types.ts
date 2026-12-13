@@ -11,9 +11,18 @@ export type PluginDiscoverySource = 'catalog' | 'github';
 
 export type PluginManifestSource = 'catalog' | 'repository';
 
+export type PluginDiscoveryEditContext = {
+	pluginId: string;
+	installId: string;
+	packageFile: string;
+	currentVersion: string;
+};
+
 export type PluginDiscoveryCandidate = {
 	id: string;
 	source: PluginDiscoverySource;
+	mode: 'install' | 'edit';
+	editContext?: PluginDiscoveryEditContext;
 	catalogId?: string;
 	pinnedCommit?: string;
 	manifestBlobSha?: string;

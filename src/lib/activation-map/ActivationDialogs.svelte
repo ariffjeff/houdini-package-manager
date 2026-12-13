@@ -5,9 +5,8 @@
 	import type { TargetIssueDetails } from './target-issue-dialog';
 	import type { IssueConfigOption, IssueItem } from './issue-checker';
 	import type { PluginUpdateItem } from './update-checker';
-	import LiveJsonEditor from '$lib/live-json-editor/LiveJsonEditor.svelte';
 	import type { ActivationTarget, HoudiniInstall, PluginRecord } from './types';
-	import type { HoudiniDiscoveryResponse, HoudiniPluginMigrationRequest } from '$lib/houdini/types';
+	import type { HoudiniPluginMigrationRequest } from '$lib/houdini/types';
 	import PluginInstallDialog from '$lib/plugin-install/PluginInstallDialog.svelte';
 	import type {
 		InstallDialogOptions,
@@ -19,12 +18,6 @@
 	import PluginMigratorDialog from '$lib/plugin-migrator/PluginMigratorDialog.svelte';
 
 	type MigrationState = 'idle' | 'working' | 'success' | 'error';
-	type LiveJsonEditorContext = {
-		plugin: PluginRecord;
-		install: HoudiniInstall;
-		target: ActivationTarget;
-	};
-
 	let {
 		installDialogOpen,
 		installPlugin,
@@ -47,7 +40,6 @@
 		issueConfigOptions,
 		issueCheckerFilterId,
 		groupIssueBuilds,
-		liveJsonEditorContext,
 		isScanActive,
 		targetIssueDetails,
 		pluginActionState,
@@ -64,8 +56,6 @@
 		onFilterChange,
 		onGroupBuildsChange,
 		onSelectIssue,
-		onCloseLiveJsonEditor,
-		onLiveJsonDiscovery,
 		onCloseTargetIssue,
 		onOpenTargetConfig,
 		onOpenTargetEditor
@@ -91,7 +81,6 @@
 		issueConfigOptions: IssueConfigOption[];
 		issueCheckerFilterId: string;
 		groupIssueBuilds: boolean;
-		liveJsonEditorContext: LiveJsonEditorContext | null;
 		isScanActive: boolean;
 		targetIssueDetails: TargetIssueDetails | null;
 		pluginActionState: 'idle' | 'working' | 'success' | 'error';
@@ -111,8 +100,6 @@
 		onFilterChange: (filterId: string) => void;
 		onGroupBuildsChange: (value: boolean) => void;
 		onSelectIssue: (issue: IssueItem, target: ActivationTarget) => void;
-		onCloseLiveJsonEditor: () => void;
-		onLiveJsonDiscovery: (response: HoudiniDiscoveryResponse) => void;
 		onCloseTargetIssue: () => void;
 		onOpenTargetConfig: (installId: string) => void;
 		onOpenTargetEditor: (installId: string, target: ActivationTarget) => void;
@@ -166,17 +153,6 @@
 		onKeepCurrent={onKeepCurrentUpdate}
 		onUnpin={onUnpinUpdate}
 		{onSelectUpdate}
-	/>
-{/if}
-{#if liveJsonEditorContext}
-	<LiveJsonEditor
-		plugin={liveJsonEditorContext.plugin}
-		install={liveJsonEditorContext.install}
-		target={liveJsonEditorContext.target}
-		targets={activationTargets}
-		{isScanActive}
-		onClose={onCloseLiveJsonEditor}
-		onDiscovery={onLiveJsonDiscovery}
 	/>
 {/if}
 {#if targetIssueDetails}

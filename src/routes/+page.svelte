@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
 	import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
@@ -75,12 +77,6 @@
 	import Tooltip from '$lib/Tooltip.svelte';
 	import { curatedPluginCatalog } from '$lib/plugin-discovery/catalog';
 
-	type LiveJsonEditorContext = {
-		plugin: PluginRecord;
-		install: HoudiniInstall;
-		target: ActivationTarget;
-	};
-
 	const selectedNodeStorageKey = HPM_STORAGE_KEYS.lastSelectedNode;
 	const pinnedPluginUpdatesStorageKey = HPM_STORAGE_KEYS.pinnedPluginUpdates;
 	const cachedDiscovery = readLibraryDiscoveryCache();
@@ -114,7 +110,6 @@
 	let pinnedPluginUpdates = $state<PinnedPluginUpdates>({});
 	let groupIssueBuilds = $state(false);
 	let targetIssueDetails = $state<TargetIssueDetails | null>(null);
-	let liveJsonEditorContext = $state<LiveJsonEditorContext | null>(null);
 	let activationGraph = $derived(
 		createActivationGraph(activationPlugins, activationInstalls, activationTargets)
 	);
@@ -416,13 +411,14 @@
 
 	function openTargetConfigDialog(install: HoudiniInstall, target: ActivationTarget) {
 		const plugin = selectedPlugin;
-		if (!plugin || !target.packagePath || isScanActive || pluginActionState === 'working') return;
+		if (!plugin || isScanActive || pluginActionState === 'working') return;
 
-		liveJsonEditorContext = { plugin, install, target };
-	}
-
-	function closeTargetConfigDialog() {
-		liveJsonEditorContext = null;
+		const params = new URLSearchParams({
+			pluginId: plugin.id,
+			installId: install.id,
+			packageFile: target.packageFile
+		});
+		void goto(resolve('/configure') + `?${params.toString()}`);
 	}
 
 	function recordScanActivity(
@@ -643,18 +639,6 @@
 		groupIssueBuilds = value;
 	}
 
-	function handleLiveJsonDiscovery(response: HoudiniDiscoveryResponse) {
-		const pluginName = liveJsonEditorContext?.plugin.name ?? 'Plugin';
-		const installLabel = liveJsonEditorContext?.install.label ?? 'Houdini install';
-		applyDiscovery(response, 'plugins');
-		recordActivity({
-			kind: 'config',
-			status: 'success',
-			title: `Updated ${pluginName} config`,
-			detail: installLabel
-		});
-	}
-
 	function handleOpenTargetConfig(installId: string) {
 		void runSelectedPluginAction({ action: 'open-config', installId });
 	}
@@ -718,7 +702,6 @@
 		if (issuesDialogOpen) closeIssuesDialog();
 		if (updatesDialogOpen) closeUpdatesDialog();
 		if (targetIssueDetails) closeTargetIssueDetails();
-		if (liveJsonEditorContext) closeTargetConfigDialog();
 		if (installDialogOpen && installState !== 'working') closeInstallDialog();
 	}
 
@@ -1030,7 +1013,6 @@
 		{issueConfigOptions}
 		{issueCheckerFilterId}
 		{groupIssueBuilds}
-		{liveJsonEditorContext}
 		{isScanActive}
 		{targetIssueDetails}
 		{pluginActionState}
@@ -1047,8 +1029,6 @@
 		onFilterChange={handleIssueFilterChange}
 		onGroupBuildsChange={handleGroupIssueBuildsChange}
 		onSelectIssue={selectIssue}
-		onCloseLiveJsonEditor={closeTargetConfigDialog}
-		onLiveJsonDiscovery={handleLiveJsonDiscovery}
 		onCloseTargetIssue={closeTargetIssueDetails}
 		onOpenTargetConfig={handleOpenTargetConfig}
 		onOpenTargetEditor={handleOpenTargetEditor}

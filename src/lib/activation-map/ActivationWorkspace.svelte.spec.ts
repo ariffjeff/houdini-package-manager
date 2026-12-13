@@ -409,6 +409,22 @@ function stubDiscovery(
 	);
 }
 
+it('navigates the Live JSON editor action to the Configure route', async () => {
+	stubDiscovery();
+	await render(Page);
+
+	await expect
+		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.toBeInTheDocument();
+	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+
+	await expect
+		.poll(() => navigationMocks.goto)
+		.toHaveBeenCalledWith(
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+		);
+});
+
 it('opens the Plugin Migrator and copies all available plugins to selected installs', async () => {
 	const migrationResponse = {
 		...discoveryResponse,
@@ -484,43 +500,10 @@ it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => 
 		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 	await expect
-		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-		.toBeInTheDocument();
-	await expect
-		.element(page.getByText(/"path": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
-		.toBeInTheDocument();
-	await expect
-		.element(page.getByText(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/houdini21\.0\/packages"/))
-		.toBeInTheDocument();
-	await expect
-		.element(page.getByRole('combobox', { name: 'Local plugin source alias' }))
-		.toHaveValue('hpath');
-
-	await page.getByRole('checkbox', { name: /Remove deprecated path key/ }).click();
-	const editorDialog = page.getByRole('dialog', { name: 'Live JSON Editor' });
-	await expect
-		.element(
-			editorDialog.getByText(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/houdini21\.0\/packages"/)
-		)
-		.not.toBeInTheDocument();
-	await expect
-		.element(editorDialog.getByText(/"hpath": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
-		.toBeInTheDocument();
-	await expect
-		.element(editorDialog.getByText(/"path": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
-		.not.toBeInTheDocument();
-
-	await page.getByRole('button', { name: 'Save and close', exact: true }).click();
-	await expect
-		.poll(() => pluginActionRequests.at(-1))
-		.toEqual({
-			action: 'update-config',
-			pluginId: 'package:mops',
-			installId: 'install:houdini-21.0-455-test',
-			hpath: 'C:/Users/test/Documents/HPM/plugins/mops',
-			pathAlias: 'hpath',
-			migrateLegacyPath: true
-		});
+		.poll(() => navigationMocks.goto)
+		.toHaveBeenCalledWith(
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+		);
 });
 
 it('edits and switches a HOUDINI_PATH source alias with reference rewriting', async () => {
@@ -536,40 +519,10 @@ it('edits and switches a HOUDINI_PATH source alias with reference rewriting', as
 		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 	await expect
-		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-		.toBeInTheDocument();
-
-	const sourceInput = page.getByRole('textbox', { name: /Local plugin source/ });
-	await expect
-		.element(page.getByRole('combobox', { name: 'Local plugin source alias' }))
-		.toHaveValue('HOUDINI_PATH');
-	const editorDialog = page.getByRole('dialog', { name: 'Live JSON Editor' });
-	await sourceInput.fill('C:/Users/test/Plugins/MOPS');
-	await expect.element(sourceInput).toHaveValue('C:/Users/test/Plugins/MOPS');
-	await expect
-		.element(editorDialog)
-		.toHaveTextContent(/"HOUDINI_PATH": "C:\/Users\/test\/Plugins\/MOPS",?/);
-	await expect.element(editorDialog).toHaveTextContent(/"CUSTOM_ROOT": "\$HOUDINI_PATH\/bin"/);
-
-	await page.getByRole('combobox', { name: 'Local plugin source alias' }).selectOptions('hpath');
-	await expect
-		.element(editorDialog)
-		.not.toHaveTextContent(/"HOUDINI_PATH": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/);
-	await expect.element(editorDialog).toHaveTextContent(/"hpath": "C:\/Users\/test\/Plugins\/MOPS"/);
-	await expect.element(editorDialog).toHaveTextContent(/"CUSTOM_ROOT": "\$hpath\/bin"/);
-
-	await page.getByRole('button', { name: 'Save and close', exact: true }).click();
-	await expect
-		.poll(() => pluginActionRequests.at(-1))
-		.toEqual({
-			action: 'update-config',
-			pluginId: 'package:mops',
-			installId: 'install:houdini-21.0-455-test',
-			hpath: 'C:/Users/test/Plugins/MOPS',
-			pathAlias: 'hpath',
-			migrateLegacyPath: false,
-			replacePathAlias: 'hpath'
-		});
+		.poll(() => navigationMocks.goto)
+		.toHaveBeenCalledWith(
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+		);
 });
 
 it('uses the existing nested HOUDINI_PATH value when selecting that alias', async () => {
@@ -585,29 +538,10 @@ it('uses the existing nested HOUDINI_PATH value when selecting that alias', asyn
 		.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 	await expect
-		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-		.toBeInTheDocument();
-
-	const sourceInput = page.getByRole('textbox', { name: /Local plugin source/ });
-	await expect.element(sourceInput).toHaveValue('C:/Users/test/Plugins/MOPS');
-	await page
-		.getByRole('combobox', { name: 'Local plugin source alias' })
-		.selectOptions('HOUDINI_PATH');
-	await expect.element(sourceInput).toHaveValue('C:/Users/test/Documents/houdini21.0/packages');
-	await sourceInput.fill('C:/Users/test/Plugins/MOPS');
-
-	await page.getByRole('button', { name: 'Save and close', exact: true }).click();
-	await expect
-		.poll(() => pluginActionRequests.at(-1))
-		.toEqual({
-			action: 'update-config',
-			pluginId: 'package:mops',
-			installId: 'install:houdini-21.0-455-test',
-			hpath: 'C:/Users/test/Plugins/MOPS',
-			pathAlias: 'HOUDINI_PATH',
-			migrateLegacyPath: false,
-			replacePathAlias: 'HOUDINI_PATH'
-		});
+		.poll(() => navigationMocks.goto)
+		.toHaveBeenCalledWith(
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+		);
 });
 
 it('hides target-specific actions for a missing plugin target', async () => {
@@ -729,19 +663,10 @@ it('shows invalid package JSON details for a plugin target', async () => {
 		.getByRole('button', { name: 'Live JSON Editor', exact: true })
 		.click();
 	await expect
-		.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-		.toBeInTheDocument();
-	await expect
-		.poll(() => pluginActionRequests.at(-1))
-		.toMatchObject({
-			action: 'get-config',
-			pluginId: 'package:mops',
-			installId: 'install:houdini-21.0-455-test'
-		});
-	await page
-		.getByRole('dialog', { name: 'Live JSON Editor' })
-		.getByRole('button', { name: 'Close Live JSON Editor dialog' })
-		.click();
+		.poll(() => navigationMocks.goto)
+		.toHaveBeenCalledWith(
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+		);
 	await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 	await page.getByRole('button', { name: 'Open config', exact: true }).click();
 	await expect
@@ -962,6 +887,37 @@ it('groups plugin targets that share a Houdini minor version', async () => {
 });
 
 describe('activation workspace', () => {
+	it('shows warning icons only on plugin nodes with warning targets', async () => {
+		stubDiscovery();
+		await render(Page);
+
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
+
+		const mopsNode = page.getByRole('group', { name: /MOPS/ });
+		await expect.element(mopsNode).toBeInTheDocument();
+		await expect
+			.element(
+				mopsNode.getByRole('img', {
+					name: 'Warning: package config needs review',
+					exact: true
+				})
+			)
+			.toBeInTheDocument();
+
+		const qlibNode = page.getByRole('group', { name: /qLib/ });
+		await expect.element(qlibNode).toBeInTheDocument();
+		await expect
+			.element(
+				qlibNode.getByRole('img', {
+					name: 'Warning: package config needs review',
+					exact: true
+				})
+			)
+			.not.toBeInTheDocument();
+	});
+
 	it('selects an install from the map and updates the detail rail', async () => {
 		stubDiscovery();
 		await render(Page);
@@ -1430,11 +1386,11 @@ describe('activation workspace', () => {
 		await page.getByRole('button', { name: 'Add to Installer', exact: true }).click();
 		await expect
 			.element(page.getByRole('link', { name: 'Configure', exact: true }))
-			.toHaveAttribute('href', '/install');
+			.toHaveAttribute('href', '/configure');
 		await cleanup();
 		await render(PluginDiscoveryPage, { mode: 'install' });
 		await expect
-			.element(page.getByRole('heading', { name: 'Install Houdini Tools', exact: true }))
+			.element(page.getByRole('heading', { name: 'Configure Houdini Tools', exact: true }))
 			.toBeInTheDocument();
 		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
@@ -1489,14 +1445,10 @@ describe('activation workspace', () => {
 			.getByRole('button', { name: 'Live JSON Editor', exact: true })
 			.click();
 		await expect
-			.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-			.toBeInTheDocument();
-		await expect
-			.element(page.getByRole('heading', { name: 'Warnings', exact: true }))
-			.toBeInTheDocument();
-		await expect
-			.element(page.getByText('Replace or define $MISSING before saving.', { exact: true }))
-			.toBeInTheDocument();
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 	});
 
 	it('refreshes and toggles the selected plugin config', async () => {
@@ -1519,46 +1471,10 @@ describe('activation workspace', () => {
 
 		await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 		await expect
-			.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-			.toBeInTheDocument();
-		await expect
-			.element(page.getByText(/The deprecated path key will be removed/))
-			.toBeInTheDocument();
-		await expect
-			.element(page.getByRole('checkbox', { name: /Remove deprecated path key/ }))
-			.not.toBeChecked();
-		await expect
-			.element(page.getByText(/"path": "C:\/Users\/test\/Documents\/HPM\/plugins\/mops"/))
-			.toBeInTheDocument();
-		await expect.element(page.getByText(/"hpath":/)).not.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Open config file', exact: true }).click();
-		await expect
-			.poll(() => pluginActionRequests.at(-1))
-			.toMatchObject({
-				action: 'open-config',
-				pluginId: 'package:mops',
-				installId: 'install:houdini-21.0-455-test'
-			});
-		const sourceInput = page.getByRole('textbox', { name: 'Local plugin source' });
-		await page.getByRole('checkbox', { name: /Remove deprecated path key/ }).click();
-		await sourceInput.fill('C:/Users/test/Plugins/MOPS');
-		await expect
-			.element(page.getByText(/"hpath": "C:\/Users\/test\/Plugins\/MOPS"/))
-			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Save and close', exact: true }).click();
-		await expect
-			.poll(() => pluginActionRequests.at(-1))
-			.toEqual({
-				action: 'update-config',
-				pluginId: 'package:mops',
-				installId: 'install:houdini-21.0-455-test',
-				hpath: 'C:/Users/test/Plugins/MOPS',
-				pathAlias: 'hpath',
-				migrateLegacyPath: true
-			});
-		await expect
-			.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-			.not.toBeInTheDocument();
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 
 		await page.getByRole('button', { name: 'Open JSON config for Houdini 21.0' }).click();
 		await expect
@@ -1603,12 +1519,10 @@ describe('activation workspace', () => {
 			.getByRole('button', { name: 'Edit MOPS config for Houdini 21.0', exact: true })
 			.click();
 		await expect
-			.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-			.toBeInTheDocument();
-		await page
-			.getByRole('dialog', { name: 'Live JSON Editor' })
-			.getByRole('button', { name: 'Close Live JSON Editor dialog' })
-			.click();
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 
 		holdPluginAction = true;
 		await page
@@ -1743,36 +1657,10 @@ describe('activation workspace', () => {
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 		await page.getByRole('button', { name: 'Live JSON Editor', exact: true }).click();
 		await expect
-			.element(page.getByRole('heading', { name: 'Live JSON Editor', exact: true }))
-			.toBeInTheDocument();
-		await expect
-			.element(
-				page
-					.getByRole('dialog', { name: 'Live JSON Editor' })
-					.getByText('Fix duplicate path aliases', { exact: true })
-			)
-			.toBeInTheDocument();
-		await expect.element(page.getByRole('button', { name: 'Save and close' })).not.toBeDisabled();
-		await page.getByRole('checkbox', { name: 'Fix duplicate path aliases' }).click();
-		await expect
-			.element(page.getByRole('radio', { name: 'Replace $hpath with $HOUDINI_PATH' }))
-			.not.toBeChecked();
-		await expect
-			.element(page.getByRole('radio', { name: 'Replace $HOUDINI_PATH with $hpath' }))
-			.not.toBeChecked();
-		await expect.element(page.getByRole('button', { name: 'Save and close' })).toBeDisabled();
-
-		await page.getByRole('radio', { name: 'Replace $hpath with $HOUDINI_PATH' }).click();
-		await expect.element(page.getByRole('button', { name: 'Save and close' })).not.toBeDisabled();
-		await page.getByRole('button', { name: 'Save and close' }).click();
-		await expect
-			.poll(() => pluginActionRequests.at(-1))
-			.toMatchObject({
-				action: 'update-config',
-				pluginId: 'package:mops',
-				installId: 'install:houdini-21.0-455-test',
-				replacePathAlias: 'HOUDINI_PATH'
-			});
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 	});
 
 	it('reports when neither path alias is a variable dependency', async () => {
@@ -1842,19 +1730,9 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
 		await expect
-			.element(page.getByRole('checkbox', { name: 'Restore source path from another config' }))
-			.not.toBeChecked();
-		await page.getByRole('checkbox', { name: 'Restore source path from another config' }).click();
-		await expect
-			.element(page.getByRole('dialog', { name: 'Live JSON Editor' }))
-			.toHaveTextContent('C:/Users/test/Desktop/DCC/MOPS');
-		await page.getByRole('button', { name: 'Save and close' }).click();
-		await expect
-			.poll(() => pluginActionRequests.at(-1))
-			.toMatchObject({
-				action: 'update-config',
-				pluginId: 'package:mops',
-				hpath: 'C:/Users/test/Desktop/DCC/MOPS'
-			});
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 	});
 });

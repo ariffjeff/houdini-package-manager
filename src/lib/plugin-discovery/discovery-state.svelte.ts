@@ -5,6 +5,9 @@ import type { PluginCatalogEntry, PluginDiscoveryCandidate, PluginDiscoveryResul
 const installQueueStorageKey = 'houdini-package-manager.install-queue';
 
 function installCandidateKey(candidate: PluginDiscoveryCandidate): string {
+	if (candidate.mode === 'edit' && candidate.editContext) {
+		return `edit:${candidate.editContext.pluginId}::${candidate.editContext.installId}::${candidate.editContext.packageFile}`;
+	}
 	return `${candidate.repositoryUrl}::${candidate.packageFile}`;
 }
 
@@ -16,6 +19,7 @@ function isPluginDiscoveryCandidate(value: unknown): value is PluginDiscoveryCan
 		typeof candidate.name === 'string' &&
 		typeof candidate.repositoryUrl === 'string' &&
 		typeof candidate.packageFile === 'string' &&
+		(candidate.mode === undefined || candidate.mode === 'install' || candidate.mode === 'edit') &&
 		Array.isArray(candidate.packageFiles) &&
 		Array.isArray(candidate.versions) &&
 		typeof candidate.manifestPreflight === 'object' &&
@@ -35,7 +39,12 @@ function readInstallQueue(): {
 			activeKey?: unknown;
 		} | null;
 		const queue = Array.isArray(stored?.queue)
-			? stored.queue.filter(isPluginDiscoveryCandidate)
+			? stored.queue
+					.filter(isPluginDiscoveryCandidate)
+					.map(
+						(candidate) =>
+							({ ...candidate, mode: candidate.mode ?? 'install' }) as PluginDiscoveryCandidate
+					)
 			: [];
 		const activeKey =
 			typeof stored?.activeKey === 'string' &&

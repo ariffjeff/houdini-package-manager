@@ -131,6 +131,7 @@ async function createCandidate(
 	return {
 		id: `github:${snapshot.repository.owner}/${snapshot.repository.repository}`.toLowerCase(),
 		source: catalogEntry ? 'catalog' : 'github',
+		mode: 'install',
 		...(catalogEntry ? { catalogId: catalogEntry.id } : {}),
 		...(catalogEntry ? { pinnedCommit: catalogEntry.pinnedCommit } : {}),
 		...(catalogEntry ? { manifestBlobSha: catalogEntry.manifestBlobSha } : {}),

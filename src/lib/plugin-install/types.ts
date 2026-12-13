@@ -1,9 +1,15 @@
 import type { InstallPluginIdentity, PackageManifestPreflight } from '$lib/houdini/types';
-import type { PluginDiscoverySource } from '$lib/plugin-discovery/types';
+import type {
+	PluginDiscoveryEditContext,
+	PluginDiscoverySource
+} from '$lib/plugin-discovery/types';
 
 export type { InstallPluginIdentity } from '$lib/houdini/types';
 
 export type InstallDialogState = 'idle' | 'working' | 'success' | 'error';
+
+export type ConfigureDialogMode = 'install' | 'edit';
+export type ConfigureDialogEditContext = PluginDiscoveryEditContext;
 
 export type InstallVersionOption = {
 	value: string;

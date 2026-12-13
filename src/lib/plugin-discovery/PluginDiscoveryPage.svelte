@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import { Download, Pencil, X } from '@lucide/svelte';
 	import type { ActivationTarget, PluginRecord } from '$lib/activation-map/types';
 	import type { HoudiniInstall } from '$lib/houdini/types';
 	import {
@@ -31,7 +32,7 @@
 	} from './discovery-state.svelte';
 	import type { PluginDiscoveryCandidate } from './types';
 
-	let { mode = 'discover' }: { mode?: 'discover' | 'install' } = $props();
+	let { mode = 'discover' }: { mode?: 'discover' | 'install' | 'configure' } = $props();
 
 	let installs = $state<HoudiniInstall[]>([]);
 	let plugins = $state<PluginRecord[]>([]);
@@ -43,9 +44,12 @@
 		const candidate = pluginDiscoveryState.installCandidate;
 		if (!candidate) return undefined;
 
-		const installedPlugin = plugins.find((plugin) =>
-			sameRepositoryUrl(plugin.repositoryUrl, candidate.repositoryUrl)
-		);
+		const installedPlugin =
+			candidate.mode === 'edit'
+				? plugins.find((plugin) => plugin.id === candidate.editContext?.pluginId)
+				: plugins.find((plugin) =>
+						sameRepositoryUrl(plugin.repositoryUrl, candidate.repositoryUrl)
+					);
 		return {
 			id: installedPlugin?.id ?? candidate.id,
 			name: candidate.name,
@@ -66,6 +70,16 @@
 	});
 	let hpmPluginDestination = $derived.by(() => {
 		if (!pluginDiscoveryState.installCandidate) return '';
+		const candidate = pluginDiscoveryState.installCandidate;
+		if (candidate.mode === 'edit') {
+			const target = targets.find(
+				(item) =>
+					item.pluginId === candidate.editContext?.pluginId &&
+					item.installId === candidate.editContext?.installId &&
+					item.packageFile === candidate.editContext?.packageFile
+			);
+			return target?.sourcePaths?.[0] ?? candidate.editContext?.packageFile ?? '';
+		}
 		const userPreferences = installs[0]?.userPreferences;
 		const pluginSlug = pluginDiscoveryState.installCandidate.repository
 			.toLowerCase()
@@ -78,7 +92,9 @@
 	});
 
 	onMount(() => {
-		void loadInstalls();
+		void loadInstalls().then(() => {
+			if (mode === 'configure') void stageConfigureEditFromQuery();
+		});
 	});
 
 	async function loadInstalls() {
@@ -105,12 +121,113 @@
 		targets = nextTargets;
 	}
 
+	async function stageConfigureEditFromQuery() {
+		const pluginId = page.url.searchParams.get('pluginId')?.trim() ?? '';
+		const installId = page.url.searchParams.get('installId')?.trim() ?? '';
+		const packageFile = page.url.searchParams.get('packageFile')?.trim() ?? '';
+		if (!pluginId || !installId || !packageFile) return;
+
+		const plugin = plugins.find((candidate) => candidate.id === pluginId);
+		const install = installs.find((candidate) => candidate.id === installId);
+		const target = targets.find(
+			(candidate) =>
+				candidate.pluginId === pluginId &&
+				candidate.installId === installId &&
+				candidate.packageFile === packageFile
+		);
+		if (!plugin || !install || !target) {
+			loadingState = 'error';
+			loadingError = 'The requested Houdini package config could not be found.';
+			return;
+		}
+
+		loadingState = 'loading';
+		try {
+			const result = await runHoudiniPluginAction({
+				action: 'get-config',
+				pluginId,
+				installId
+			});
+			const config = result.config ?? {};
+			const manifestText = JSON.stringify(config, null, 2);
+			const currentVersion = target.artifactVersion ?? plugin.version ?? '';
+			const versionValues = [currentVersion, ...(plugin.availableVersions ?? [])].filter(
+				(version, index, allVersions) => Boolean(version) && allVersions.indexOf(version) === index
+			);
+			const ownerRepository = plugin.repositoryUrl?.match(
+				/github\.com[/:]([^/]+)\/([^/#]+)(?:\.git)?(?:\/|$)/i
+			);
+			const candidate: PluginDiscoveryCandidate = {
+				id: plugin.id,
+				source: 'github',
+				mode: 'edit',
+				editContext: {
+					pluginId,
+					installId,
+					packageFile,
+					currentVersion
+				},
+				name: plugin.name,
+				description: plugin.description,
+				author: plugin.author ?? '',
+				license: plugin.license,
+				repositoryUrl: plugin.repositoryUrl ?? '',
+				owner: ownerRepository?.[1] ?? '',
+				repository: ownerRepository?.[2] ?? plugin.name,
+				defaultBranch: 'main',
+				versions: versionValues.map((value) => ({
+					value,
+					kind: /^[0-9a-f]{7,40}$/i.test(value) ? ('commit' as const) : ('tag' as const),
+					isLatest: value === currentVersion
+				})),
+				packageFile,
+				packageFiles: [packageFile],
+				manifestPreflight: {
+					[packageFile]: {
+						content: manifestText,
+						recognized: true,
+						fatal: false,
+						issues: []
+					}
+				},
+				manifestSource: 'repository',
+				warnings: [],
+				tags: [...(plugin.tags ?? [])]
+			};
+
+			const key = installKey(candidate);
+			const existingIndex = pluginDiscoveryState.installQueue.findIndex(
+				(queuedCandidate) => installKey(queuedCandidate) === key
+			);
+			if (existingIndex === -1) {
+				pluginDiscoveryState.installQueue = [...pluginDiscoveryState.installQueue, candidate];
+			} else {
+				pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map(
+					(queuedCandidate, index) => (index === existingIndex ? candidate : queuedCandidate)
+				);
+			}
+			pluginDiscoveryState.activeInstallKey = key;
+			pluginDiscoveryState.installCandidate = candidate;
+			pluginDiscoveryState.installDialogOpen = true;
+			pluginDiscoveryState.installState = 'idle';
+			pluginDiscoveryState.installMessage = '';
+			persistInstallQueue();
+			loadingState = 'ready';
+		} catch (error) {
+			loadingState = 'error';
+			loadingError = error instanceof Error ? error.message : String(error);
+		}
+	}
+
 	function sameRepositoryUrl(left: string | null | undefined, right: string | null | undefined) {
 		if (!left || !right) return false;
 		return left.trim().toLowerCase() === right.trim().toLowerCase();
 	}
 
 	function installKey(candidate: PluginDiscoveryCandidate): string {
+		if (candidate.mode === 'edit' && candidate.editContext) {
+			return `edit:${candidate.editContext.pluginId}::${candidate.editContext.installId}::${candidate.editContext.packageFile}`;
+		}
 		return `${candidate.repositoryUrl}::${candidate.packageFile}`;
 	}
 
@@ -130,7 +247,7 @@
 		pluginDiscoveryState.installState = 'idle';
 		pluginDiscoveryState.installMessage = '';
 		pluginDiscoveryState.installDialogOpen = true;
-		if (mode === 'discover' && wasAlreadyStaged) void goto(resolve('/install'));
+		if (mode === 'discover' && wasAlreadyStaged) void goto(resolve('/configure'));
 	}
 
 	function selectInstallCandidate(candidate: PluginDiscoveryCandidate) {
@@ -250,6 +367,36 @@
 			return messages;
 		};
 
+		if (candidate.mode === 'edit' && candidate.editContext) {
+			pluginDiscoveryState.installState = 'working';
+			pluginDiscoveryState.installMessage = '';
+			setDiscoveryInstallController(null);
+			try {
+				const result = await runHoudiniPluginAction({
+					action: 'update-config',
+					pluginId: candidate.editContext.pluginId,
+					installId: candidate.editContext.installId,
+					configText: selection.correctedConfigText ?? selection.generatedConfigText
+				});
+				let discovery = result.discovery;
+				try {
+					discovery = await fetchHoudiniDiscovery();
+				} catch {
+					// Keep the update response discovery if a follow-up live rescan fails.
+				}
+				if (!discovery) throw new Error('The updated config could not be rescanned.');
+				setDiscoveryState(discovery.installs, discovery.plugins, discovery.targets);
+				pluginDiscoveryState.installState = 'success';
+				pluginDiscoveryState.installMessage = result.message;
+				handoffInstallCandidate(candidate);
+			} catch (error) {
+				pluginDiscoveryState.installState = 'error';
+				pluginDiscoveryState.installMessage =
+					error instanceof Error ? error.message : String(error);
+			}
+			return;
+		}
+
 		if (mode === 'install') {
 			startInstallJob({
 				plugin: workflowPlugin,
@@ -324,12 +471,22 @@
 	<p class="discovery-page-message" role="status">Loading Houdini installations...</p>
 {:else if !installPlugin}
 	<p class="discovery-page-message" role="status">
-		Choose a plugin from <a href={resolve('/discover')}>Discover Plugins</a> to start an installation.
+		{mode === 'configure'
+			? 'Choose a plugin configuration from the Library to start editing.'
+			: 'Choose a plugin from '}
+		{#if mode !== 'configure'}
+			<a href={resolve('/discover')}>Discover Plugins</a> to start an installation.
+		{/if}
 	</p>
 {:else}
-	<nav class="install-queue" aria-label="Plugins queued for installation">
+	<nav
+		class="install-queue"
+		aria-label={mode === 'configure'
+			? 'Plugins queued for configuration'
+			: 'Plugins queued for installation'}
+	>
 		<div class="install-queue-label">
-			<span>Install queue</span>
+			<span>{mode === 'configure' ? 'Configure queue' : 'Install queue'}</span>
 			<strong>{pluginDiscoveryState.installQueue.length}</strong>
 		</div>
 		<div class="install-queue-items">
@@ -346,8 +503,18 @@
 						disabled={pluginDiscoveryState.installState === 'working'}
 						onclick={() => selectInstallCandidate(candidate)}
 					>
+						<span class={['queue-mode-icon', candidate.mode === 'edit' ? 'edit' : 'install']}>
+							{#if candidate.mode === 'edit'}
+								<Pencil size={12} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<Download size={12} strokeWidth={2} aria-hidden="true" />
+							{/if}
+						</span>
 						<span>{candidate.name}</span>
 						<code>{candidate.packageFile}</code>
+						<span class={['queue-mode-badge', candidate.mode === 'edit' ? 'edit' : 'install']}>
+							{candidate.mode === 'edit' ? 'Edit' : 'Install'}
+						</span>
 					</button>
 					<button
 						type="button"
@@ -374,6 +541,8 @@
 			installState={pluginDiscoveryState.installState}
 			message={pluginDiscoveryState.installMessage}
 			presentation="page"
+			mode={pluginDiscoveryState.installCandidate?.mode ?? 'install'}
+			editContext={pluginDiscoveryState.installCandidate?.editContext}
 			onClose={closeInstallDialog}
 			onCancel={cancelInstall}
 			onInstall={installCandidate}
@@ -473,6 +642,37 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.queue-mode-icon,
+	.queue-mode-badge {
+		flex: 0 0 auto;
+	}
+
+	.queue-mode-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--text-dim);
+	}
+
+	.queue-mode-icon.edit {
+		color: #79aee8;
+	}
+
+	.queue-mode-badge {
+		padding: 2px 5px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		color: var(--text-dim);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 9px;
+		text-transform: uppercase;
+	}
+
+	.queue-mode-badge.edit {
+		border-color: rgba(121, 174, 232, 0.55);
+		color: #9dc7ef;
 	}
 
 	.install-queue-select span {

@@ -29,6 +29,8 @@
 	} from '$lib/live-json-editor/config-editor';
 	import { configuredPluginDestination } from './destination';
 	import type {
+		ConfigureDialogEditContext,
+		ConfigureDialogMode,
 		InstallDialogOptions,
 		InstallDialogState,
 		InstallDialogPlugin,
@@ -60,6 +62,8 @@
 		installState,
 		message,
 		presentation = 'dialog',
+		mode = 'install',
+		editContext,
 		onClose,
 		onCancel,
 		onInstall
@@ -73,6 +77,8 @@
 		installState: InstallDialogState;
 		message: string;
 		presentation?: 'dialog' | 'page';
+		mode?: ConfigureDialogMode;
+		editContext?: ConfigureDialogEditContext;
 		onClose: () => void;
 		onCancel: () => void;
 		onInstall: (
@@ -340,17 +346,34 @@
 
 	function resetDraft() {
 		const existingSource = remoteSourceOptions[0] ?? hpmPluginDestination;
-		const packageFile = plugin.packageFile ?? packageFiles[0] ?? '';
+		const packageFile =
+			mode === 'edit'
+				? (editContext?.packageFile ?? plugin.packageFile ?? packageFiles[0] ?? '')
+				: (plugin.packageFile ?? packageFiles[0] ?? '');
 		const manifestText = plugin.manifestPreflight?.[packageFile]?.content ?? '';
 		const configuredDestination = configuredPluginDestination(
 			manifestText,
 			evaluatedVariables,
 			existingSource ?? ''
 		);
+		if (mode === 'edit') {
+			const editVersion = versions.find((version) => version.value === editContext?.currentVersion);
+			showNonTaggedCommits = editVersion?.kind === 'commit';
+		}
+		const currentVersion =
+			mode === 'edit'
+				? (visibleVersions.find((version) => version.value === editContext?.currentVersion)
+						?.value ??
+					editContext?.currentVersion ??
+					'')
+				: '';
 		draft = {
 			packageFile,
-			version: visibleVersions[0]?.value ?? '',
-			selectedInstallIds: [],
+			version:
+				mode === 'edit'
+					? currentVersion || visibleVersions[0]?.value || ''
+					: (visibleVersions[0]?.value ?? ''),
+			selectedInstallIds: mode === 'edit' && editContext?.installId ? [editContext.installId] : [],
 			destinationChoice: remoteSourceOptions.includes(configuredDestination)
 				? configuredDestination
 				: 'custom',
@@ -360,6 +383,10 @@
 			openInstalledFolder: false,
 			openInstalledConfig: false
 		};
+		if (mode === 'edit') {
+			includeHpmMetadata = false;
+			hpmMetadataChanged = false;
+		}
 		manifestDestination = configuredDestination;
 		resetManifestCorrection(manifestText, configuredDestination);
 		resetManifestEditMode(manifestText);
@@ -688,13 +715,19 @@
 						<GithubLogo size={18} aria-hidden="true" />
 					</a>
 				{/if}
-				<h2 id="install-dialog-title">Install {plugin.name}</h2>
+				<h2 id="install-dialog-title">
+					{mode === 'edit'
+						? `Apply config for ${plugin.name}`
+						: presentation === 'page'
+							? `Configure ${plugin.name}`
+							: `Install ${plugin.name}`}
+				</h2>
 			</div>
 			<div class="install-dialog-header-controls">
 				<div class="install-dialog-actions">
 					{#if installState === 'working'}
 						<button type="button" class="dialog-secondary-button" onclick={cancelInstallation}>
-							Cancel installation
+							{mode === 'edit' ? 'Cancel apply' : 'Cancel installation'}
 						</button>
 					{:else if presentation === 'dialog'}
 						<button type="button" class="dialog-secondary-button" onclick={closeDialog}
@@ -708,39 +741,8 @@
 							disabled={!canInstall}
 							onclick={submitInstall}
 						>
-							Install plugin
+							{mode === 'edit' ? 'Apply config' : 'Install plugin'}
 						</button>
-						{#if generatedConfigWarnings.length > 0}
-							<p
-								class="install-generated-config-warning"
-								role="status"
-								aria-live="polite"
-								data-testid="generated-config-warning"
-							>
-								<TriangleAlert size={13} strokeWidth={2} aria-hidden="true" />
-								<span>{generatedConfigWarnings.join(' ')}</span>
-							</p>
-						{/if}
-						<p
-							class="install-config-issue-count"
-							data-testid="install-warning-line"
-							aria-hidden={selectedInstallCount > 0 && unresolvedConfigIssueCount === 0}
-							style:visibility={selectedInstallCount === 0 || unresolvedConfigIssueCount > 0
-								? 'visible'
-								: 'hidden'}
-						>
-							{#if selectedInstallCount === 0}
-								<span>No Houdini install target selected</span>
-								{#if unresolvedConfigIssueCount > 0}
-									<span> · </span>
-									<span>{unresolvedConfigIssueCount} unresolved config issues</span>
-								{/if}
-							{:else if unresolvedConfigIssueCount > 0}
-								<span>{unresolvedConfigIssueCount} unresolved config issues</span>
-							{:else}
-								<span>0 unresolved config issues</span>
-							{/if}
-						</p>
 					</div>
 				</div>
 			</div>
@@ -824,7 +826,9 @@
 								<select
 									aria-label="Houdini package manifest"
 									value={draft.packageFile}
-									disabled={installState === 'working' || manifestEditMode === 'manual'}
+									disabled={installState === 'working' ||
+										manifestEditMode === 'manual' ||
+										mode === 'edit'}
 									onchange={(event) =>
 										selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
 								>
@@ -916,29 +920,33 @@
 						No JSON package files were found in this repository. Installation is unavailable.
 					</p>
 				{:else}
-					<section
-						class="install-hpm-metadata-section"
-						aria-labelledby="install-hpm-metadata-title"
-					>
-						<label class="install-hpm-metadata-toggle">
-							<span class="install-manifest-control-rail">
-								<input
-									type="checkbox"
-									checked={includeHpmMetadata}
-									disabled={installState === 'working' || manifestEditMode === 'manual'}
-									onchange={(event) => {
-										includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
-										hpmMetadataChanged = includeHpmMetadata !== true;
-									}}
-								/>
-								<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-							</span>
-						</label>
-						<div>
-							<strong id="install-hpm-metadata-title">Apply HPM Metadata</strong>
-							<p>Adds repository and version details so HPM can identify and track this plugin.</p>
-						</div>
-					</section>
+					{#if mode === 'install'}
+						<section
+							class="install-hpm-metadata-section"
+							aria-labelledby="install-hpm-metadata-title"
+						>
+							<label class="install-hpm-metadata-toggle">
+								<span class="install-manifest-control-rail">
+									<input
+										type="checkbox"
+										checked={includeHpmMetadata}
+										disabled={installState === 'working' || manifestEditMode === 'manual'}
+										onchange={(event) => {
+											includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
+											hpmMetadataChanged = includeHpmMetadata !== true;
+										}}
+									/>
+									<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
+								</span>
+							</label>
+							<div>
+								<strong id="install-hpm-metadata-title">Apply HPM Metadata</strong>
+								<p>
+									Adds repository and version details so HPM can identify and track this plugin.
+								</p>
+							</div>
+						</section>
+					{/if}
 					<section
 						class={[
 							'install-manifest-destination-section',
@@ -1110,13 +1118,13 @@
 							<button
 								type="button"
 								class="selection-link"
-								disabled={installState === 'working'}
+								disabled={installState === 'working' || mode === 'edit'}
 								onclick={() => setAllInstallTargets(true)}>All</button
 							>
 							<button
 								type="button"
 								class="selection-link"
-								disabled={installState === 'working'}
+								disabled={installState === 'working' || mode === 'edit'}
 								onclick={() => setAllInstallTargets(false)}>Clear</button
 							>
 						</span>
@@ -1136,7 +1144,7 @@
 									<input
 										type="checkbox"
 										checked={draft.selectedInstallIds.includes(install.id)}
-										disabled={installState === 'working'}
+										disabled={installState === 'working' || mode === 'edit'}
 										onchange={(event) =>
 											toggleInstallTarget(
 												install.id,
@@ -1250,6 +1258,40 @@
 				{#if message}
 					<p class={['install-message', `is-${installState}`]} aria-live="polite">{message}</p>
 				{/if}
+				<fieldset
+					class={[
+						'install-dialog-fieldset',
+						'install-config-issues',
+						{
+							'is-config-issue-highlighted':
+								selectedInstallCount === 0 ||
+								unresolvedConfigIssueCount > 0 ||
+								generatedConfigWarnings.length > 0 ||
+								manifestDraftError
+						}
+					]}
+					data-testid="config-issues-section"
+				>
+					<legend>Config issues</legend>
+					<ul class="install-config-issues-list" data-testid="config-issues-list">
+						{#if selectedInstallCount === 0}
+							<li>No Houdini install target selected</li>
+						{/if}
+						{#if manifestDraftError}
+							<li>{manifestDraftError}</li>
+						{:else}
+							{#each manifestIssues as issue, issueIndex (`${issue.code}:${issueIndex}`)}
+								<li>{issue.message}</li>
+							{/each}
+						{/if}
+						{#if unresolvedConfigIssueCount > 0}
+							<li>{unresolvedConfigIssueCount} unresolved config issues</li>
+						{/if}
+						{#each generatedConfigWarnings as warning (warning)}
+							<li>{warning}</li>
+						{/each}
+					</ul>
+				</fieldset>
 			</div>
 		</div>
 	</dialog>
@@ -1606,12 +1648,36 @@
 		border-radius: 5px;
 	}
 
+	.install-config-issues {
+		margin-top: auto;
+	}
+
+	.install-config-issues-list {
+		margin: 0;
+		padding-left: 18px;
+		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 1.45;
+	}
+
+	.install-config-issues-list li + li {
+		margin-top: 5px;
+	}
+
+	.install-config-issues.is-config-issue-highlighted .install-config-issues-list {
+		color: #f08a24;
+	}
+
 	.install-dialog-fieldset.is-controller-highlighted {
 		border-color: rgba(239, 190, 83, 0.85);
 		box-shadow: 0 0 0 2px rgba(211, 155, 56, 0.16);
 	}
 
 	.install-dialog-fieldset.is-missing-install-target {
+		border-color: #f08a24;
+	}
+
+	.install-dialog-fieldset.is-config-issue-highlighted {
 		border-color: #f08a24;
 	}
 
@@ -2362,33 +2428,6 @@
 		display: grid;
 		gap: 4px;
 		justify-items: end;
-	}
-
-	.install-config-issue-count {
-		margin: 0;
-		color: #f08a24;
-		font-size: 11px;
-		line-height: 1.35;
-		text-align: right;
-	}
-
-	.install-generated-config-warning {
-		display: flex;
-		max-width: min(360px, 42vw);
-		align-items: flex-start;
-		justify-content: flex-end;
-		gap: 5px;
-		margin: 0;
-		color: #f08a24;
-		font-size: 11px;
-		line-height: 1.35;
-		overflow-wrap: anywhere;
-		text-align: right;
-	}
-
-	.install-generated-config-warning :global(svg) {
-		flex: 0 0 auto;
-		margin-top: 1px;
 	}
 
 	.dialog-secondary-button,

@@ -45,6 +45,13 @@ function renderDialog(
 	options: {
 		manifestPreflight?: Record<string, PackageManifestPreflight>;
 		targets?: ActivationTarget[];
+		mode?: 'install' | 'edit';
+		editContext?: {
+			pluginId: string;
+			installId: string;
+			packageFile: string;
+			currentVersion: string;
+		};
 	} = {}
 ) {
 	return render(PluginInstallDialog, {
@@ -62,6 +69,8 @@ function renderDialog(
 		installState: 'idle',
 		message: '',
 		presentation: 'page',
+		mode: options.mode ?? 'install',
+		editContext: options.editContext,
 		onClose: vi.fn(),
 		onCancel: vi.fn(),
 		onInstall
@@ -69,6 +78,58 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('uses Configure heading for the full-page configuration presentation', async () => {
+		renderDialog();
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Configure Houdini Tools', exact: true }))
+			.toBeInTheDocument();
+	});
+
+	it('preselects the current Houdini target and version in edit mode', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins/houdini-tools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					sourcePaths: ['C:/plugins/houdini-tools'],
+					origin: 'user',
+					note: ''
+				}
+			]
+		});
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Apply config for Houdini Tools', exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
+			.toBeEnabled();
+		await expect.element(page.getByRole('checkbox', { name: /Houdini 21\.0/ })).toBeChecked();
+		await expect
+			.element(page.getByRole('option', { name: 'v1.0.0', exact: true }))
+			.toHaveAttribute('aria-selected', 'true');
+	});
+
 	it('shows the count of unresolved manifest and dynamic config issues without double counting rows', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
@@ -107,7 +168,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeInTheDocument();
 	});
 
-	it('reserves the warning space but hides it when there is a target and no unresolved rows', async () => {
+	it('shows no unresolved issue count in the Config issues section after selecting a resolved target', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
 				'houdini-tools.json': {
@@ -134,12 +195,11 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 
-		const warningLine = page.getByTestId('install-warning-line');
-		await expect.element(warningLine).toHaveAttribute('aria-hidden', 'true');
-		await expect.element(warningLine).toHaveAttribute('style', 'visibility: hidden;');
+		const configIssues = page.getByRole('group', { name: 'Config issues', exact: true });
+		await expect.element(configIssues).toBeInTheDocument();
 		await expect
 			.element(page.getByText('0 unresolved config issues', { exact: true }))
-			.not.toBeVisible();
+			.not.toBeInTheDocument();
 	});
 
 	it('shows the missing install target warning when there are no config issues', async () => {
@@ -374,6 +434,11 @@ describe('PluginInstallDialog.svelte', () => {
 			installButtonElement.compareDocumentPosition(warningElement) &
 				Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
+		const configIssues = warning.element().closest('[data-testid="config-issues-section"]');
+		expect(configIssues).not.toBeNull();
+		expect(
+			installButtonElement.closest('.install-dialog-primary-action')?.contains(warningElement)
+		).toBe(false);
 
 		const previewPanel = document.querySelector<HTMLElement>('.config-preview-panel');
 		expect(previewPanel).not.toBeNull();
@@ -418,10 +483,14 @@ describe('PluginInstallDialog.svelte', () => {
 			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
 			.fill('{"nested":{"hpath":"C:/plugins"},"enable":true}');
 
-		const loadabilityWarning = page
-			.getByText(/Generated config has no effective Houdini load path/)
-			.element();
-		expect(loadabilityWarning.textContent).toMatch(/hpath is in an invalid JSON location/i);
+		await expect
+			.element(page.getByText(/Generated config has no effective Houdini load path/))
+			.toBeVisible();
+		const configIssues = page.getByRole('group', { name: 'Config issues', exact: true }).element();
+		const aliasIssue = Array.from(configIssues.querySelectorAll('li')).find((item) =>
+			item.textContent?.match(/hpath is in an invalid JSON location/i)
+		);
+		expect(aliasIssue).not.toBeUndefined();
 	});
 
 	it('does not warn or outline a valid generated load-path config', async () => {
