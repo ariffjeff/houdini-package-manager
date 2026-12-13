@@ -580,7 +580,7 @@
 	}
 
 	function openIssuesDialog(target?: ActivationTarget) {
-		if (issueItems.length) issuesDialogOpen = true;
+		issuesDialogOpen = true;
 		issueCheckerFilterId = target ? issueFilterId(issueFilterForTarget(target)) : 'all';
 	}
 
@@ -590,7 +590,7 @@
 	}
 
 	function openUpdatesDialog() {
-		if (pluginUpdateItems.length) updatesDialogOpen = true;
+		updatesDialogOpen = true;
 	}
 
 	function closeUpdatesDialog() {

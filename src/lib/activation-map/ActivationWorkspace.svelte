@@ -263,7 +263,6 @@
 					class="attention-stat issue-stat"
 					aria-haspopup="dialog"
 					aria-expanded={issuesDialogOpen}
-					disabled={!issueItems.length}
 					onclick={onOpenIssues}
 				>
 					<strong>{attentionCount}</strong><span>Issues</span>
@@ -273,7 +272,6 @@
 					class="attention-stat update-stat"
 					aria-haspopup="dialog"
 					aria-expanded={updatesDialogOpen}
-					disabled={!updateCount}
 					onclick={onOpenUpdates}
 				>
 					<strong>{updateCount}</strong><span>Updates</span>
@@ -369,8 +367,7 @@
 						{#if selectedGraphNodeId || connectionFilterNodeId}
 							<button
 								type="button"
-								class="map-clear-filter-button"
-								class:is-active={filterButtonIsActive}
+								class={['map-clear-filter-button', { 'is-active': filterButtonIsActive }]}
 								aria-label={filterButtonIsActive
 									? 'Show all nodes'
 									: 'Show nodes connected to selected node'}

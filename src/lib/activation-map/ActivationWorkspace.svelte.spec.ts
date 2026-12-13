@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { libraryNavigationState, resetLibraryDiscoveryCache } from '../library-state.svelte';
 import { activityHistoryState } from '../activity/activity-history.svelte';
+import { updatePreferenceKey } from './update-checker';
 import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
 import Page from '../../routes/+page.svelte';
 import DiscoverPage from '../../routes/discover/+page.svelte';
@@ -1103,6 +1104,88 @@ describe('activation workspace', () => {
 		await page.getByRole('group', { name: 'Houdini 21.0, 2 package configs' }).click();
 		const detailPanel = page.getByRole('complementary');
 		await expect.element(detailPanel.getByText('hpaste', { exact: true })).not.toBeInTheDocument();
+	});
+
+	it('opens updates when there are no available updates but a version is pinned', async () => {
+		const pinnedUpdateResponse = {
+			...discoveryResponse,
+			plugins: discoveryResponse.plugins.map((plugin) =>
+				plugin.id === 'package:mops'
+					? { ...plugin, installedVersions: ['v1.9.2e'] }
+					: plugin
+			),
+			targets: discoveryResponse.targets.map((target) =>
+				target.pluginId === 'package:mops'
+					? { ...target, artifactVersion: 'v1.9.2e' }
+					: target
+			)
+		} as typeof discoveryResponse;
+		const pinnedUpdateKey = updatePreferenceKey({
+			pluginId: 'package:mops',
+			installId: 'install:houdini-21.0-455-test',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
+			currentVersion: 'v1.9.2e',
+			latestVersion: 'v1.10.0'
+		});
+		localStorage.setItem('hpm:pinned-plugin-updates', JSON.stringify([pinnedUpdateKey]));
+		stubDiscovery(pinnedUpdateResponse);
+		await render(Page);
+
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
+		const updatesButton = page.getByRole('button', { name: '0 Updates', exact: true });
+		await expect.element(updatesButton).toBeEnabled();
+		await updatesButton.click();
+
+		const updatesDialog = page.getByRole('dialog', { name: 'Plugin Updates' });
+		await expect.element(updatesDialog).toBeInTheDocument();
+		await expect
+			.element(updatesDialog.getByText('No unpinned updates.', { exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(updatesDialog.getByRole('heading', { name: 'Pinned versions', exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(updatesDialog.getByText('v1.9.2e', { exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(updatesDialog.getByRole('button', { name: 'Allow updates for MOPS on Houdini 21.0' }))
+			.toBeInTheDocument();
+	});
+
+	it('opens the issue checker when there are no issues', async () => {
+		const noIssueResponse = {
+			...discoveryResponse,
+			targets: discoveryResponse.targets.map((target) => ({
+				...target,
+				status: 'enabled' as const,
+				note: 'Package config was discovered and is enabled by default.',
+				issues: [],
+				issueKinds: [],
+				usesLegacyPath: false,
+				pathAliasConflict: undefined,
+				undefinedVariableReferences: []
+			}))
+		} as typeof discoveryResponse;
+		stubDiscovery(noIssueResponse);
+		await render(Page);
+
+		await expect
+			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+			.toBeInTheDocument();
+		const issuesButton = page.getByRole('button', { name: '0 Issues', exact: true });
+		await expect.element(issuesButton).toBeEnabled();
+		await issuesButton.click();
+
+		const issuesDialog = page.getByRole('dialog', { name: 'Issue checker' });
+		await expect.element(issuesDialog).toBeInTheDocument();
+		await expect
+			.element(issuesDialog.getByText('0 config issues across the workspace', { exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(issuesDialog.getByRole('button', { name: /Open .* issue details/ }))
+			.not.toBeInTheDocument();
 	});
 
 	it('switches to the table and filters plugin rows', async () => {
