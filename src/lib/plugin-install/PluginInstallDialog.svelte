@@ -723,6 +723,22 @@
 		);
 	}
 
+	function manifestIssueController(issueCode: string): string {
+		switch (issueCode) {
+			case 'path-alias-location':
+				return 'path-alias-location';
+			case 'path-alias-conflict':
+				return 'path-alias-conflict';
+			case 'deprecated-path':
+				return 'deprecated-path';
+			case 'invalid-json':
+			case 'non-object':
+				return 'manifest-editor';
+			default:
+				return 'manifest-editor';
+		}
+	}
+
 	function currentVersionLabel(installId: string) {
 		const target = targetForInstall(installId);
 		if (!target || target.status === 'missing') return 'Not installed';
@@ -1412,23 +1428,62 @@
 					<legend>Config issues</legend>
 					<ul class="install-config-issues-list" data-testid="config-issues-list">
 						{#if selectedInstallCount === 0}
-							<li>No Houdini install target selected</li>
+							<li
+								role="presentation"
+								onpointerenter={() => (hoveredConfigController = 'install-targets')}
+								onpointerleave={() => (hoveredConfigController = null)}
+							>
+								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								<span>No Houdini install target selected</span>
+							</li>
 						{/if}
 						{#if manifestDraftError}
-							<li>{manifestDraftError}</li>
+							<li
+								role="presentation"
+								onpointerenter={() => (hoveredConfigController = 'manifest-editor')}
+								onpointerleave={() => (hoveredConfigController = null)}
+							>
+								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								<span>{manifestDraftError}</span>
+							</li>
 						{:else}
 							{#each manifestIssues as issue, issueIndex (`${issue.code}:${issueIndex}`)}
-								<li>{issue.message}</li>
+								<li
+									role="presentation"
+									onpointerenter={() =>
+										(hoveredConfigController = manifestIssueController(issue.code))}
+									onpointerleave={() => (hoveredConfigController = null)}
+								>
+									<span class="install-config-issue-mark" aria-hidden="true"></span>
+									<span>{issue.message}</span>
+								</li>
 							{/each}
 						{/if}
 						{#if unresolvedConfigIssueCount > 0}
-							<li>{unresolvedConfigIssueCount} unresolved config issues</li>
+							<li
+								role="presentation"
+								onpointerenter={() => (hoveredConfigController = 'manifest-editor')}
+								onpointerleave={() => (hoveredConfigController = null)}
+							>
+								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								<span>{unresolvedConfigIssueCount} unresolved config issues</span>
+							</li>
 						{/if}
 						{#each generatedConfigWarnings as warning (warning)}
-							<li>{warning}</li>
+							<li
+								role="presentation"
+								onpointerenter={() => (hoveredConfigController = 'plugin-destination')}
+								onpointerleave={() => (hoveredConfigController = null)}
+							>
+								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								<span>{warning}</span>
+							</li>
 						{/each}
 						{#if selectedInstallCount > 0 && !manifestDraftError && manifestIssues.length === 0 && unresolvedConfigIssueCount === 0 && generatedConfigWarnings.length === 0}
-							<li>No config issues</li>
+							<li>
+								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								<span>No config issues</span>
+							</li>
 						{/if}
 					</ul>
 				</fieldset>
@@ -1823,15 +1878,35 @@
 	} */
 
 	.install-config-issues-list {
+		display: grid;
+		gap: 4px;
 		margin: 0;
-		padding-left: 18px;
+		padding: 0;
+		list-style: none;
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.45;
 	}
 
-	.install-config-issues-list li + li {
-		margin-top: 5px;
+	.install-config-issues-list li {
+		display: flex;
+		align-items: baseline;
+		gap: 7px;
+		padding: 3px 4px;
+		border-radius: 4px;
+	}
+
+	.install-config-issues-list li:hover {
+		background: rgba(240, 138, 36, 0.12);
+		color: #f8b35d;
+	}
+
+	.install-config-issue-mark {
+		width: 5px;
+		height: 5px;
+		flex: 0 0 auto;
+		border-radius: 50%;
+		background: #f08a24;
 	}
 
 	.install-config-issues.is-config-issue-highlighted .install-config-issues-list {

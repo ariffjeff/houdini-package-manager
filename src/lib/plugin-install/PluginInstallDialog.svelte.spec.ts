@@ -78,6 +78,27 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('styles config issues and highlights their related controls on hover', async () => {
+		renderDialog();
+
+		const issueItem = page
+			.getByText('No Houdini install target selected', { exact: true })
+			.element()
+			.closest('li');
+		expect(issueItem).not.toBeNull();
+
+		issueItem!.dispatchEvent(new PointerEvent('pointerenter'));
+		const installsFieldset = page.getByRole('group', { name: /Houdini installs/ }).element();
+		await vi.waitFor(() =>
+			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(true)
+		);
+
+		issueItem!.dispatchEvent(new PointerEvent('pointerleave'));
+		await vi.waitFor(() =>
+			expect(installsFieldset.classList.contains('is-controller-highlighted')).toBe(false)
+		);
+	});
+
 	it('shows a no-issues state in the bottom-right Config issues section', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
