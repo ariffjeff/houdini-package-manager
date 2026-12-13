@@ -118,6 +118,7 @@ export function createActivationGraph(
 					statusLabel: installs.length
 						? `${activeCount} / ${installs.length} installs`
 						: 'No detected installs',
+					hasWarning: attention,
 					activeInstallCount: activeCount,
 					accent: pluginAccents[index % pluginAccents.length],
 					hasGitRepository,

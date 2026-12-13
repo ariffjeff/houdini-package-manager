@@ -47,6 +47,7 @@ export type ActivationNodeData = {
 	meta: string;
 	status: ActivationStatus;
 	statusLabel: string;
+	hasWarning?: boolean;
 	activeInstallCount?: number;
 	totalInstallCount?: number;
 	totalPluginCount?: number;

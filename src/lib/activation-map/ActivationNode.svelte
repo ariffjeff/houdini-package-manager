@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
-	import { Blocks, GitCommitHorizontal, Globe } from '@lucide/svelte';
+	import { Blocks, GitCommitHorizontal, Globe, TriangleAlert } from '@lucide/svelte';
 	import houdiniBadge from '$lib/assets/houdini_badge_flat.svg';
 	import type { ActivationNode } from './types';
 
@@ -39,6 +39,17 @@
 	role="group"
 	aria-label={`${data.label}, ${data.statusLabel}${data.kind === 'plugin' ? `, ${gitSyncLabel(data.hasGitRepository, data.gitSyncedAt)}` : ''}`}
 >
+	{#if data.kind === 'plugin' && (data.status === 'warning' || data.hasWarning === true)}
+		<span
+			class="node-warning-icon"
+			role="img"
+			aria-label="Warning: package config needs review"
+			title="Package config needs review"
+		>
+			<TriangleAlert size={16} strokeWidth={2} aria-hidden="true" />
+		</span>
+	{/if}
+
 	<div
 		class={[
 			'node-content',
@@ -180,6 +191,18 @@
 	.activation-node.is-dimmed {
 		opacity: 0.62;
 		filter: brightness(0.72);
+	}
+
+	.node-warning-icon {
+		position: absolute;
+		z-index: 2;
+		top: 8px;
+		right: 8px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: #d39b38;
+		pointer-events: none;
 	}
 
 	.node-content {

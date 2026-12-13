@@ -101,4 +101,30 @@ describe('activation graph model', () => {
 		expect(officialEdge).toBeDefined();
 		expect(officialEdge?.data?.pluginIds).toEqual(['package:apex', 'package:kinefx']);
 	});
+
+	it('marks user plugin nodes with warning targets', () => {
+		const graph = createActivationGraph(
+			[
+				plugin('package:warning', 'Warning Tool', 'user'),
+				plugin('package:clean', 'Clean Tool', 'user')
+			],
+			[install],
+			[
+				{
+					...target('package:warning', 'enabled'),
+					usesLegacyPath: true
+				},
+				target('package:clean', 'enabled')
+			]
+		);
+
+		expect(graph.nodes.find((node) => node.id === 'plugin:package:warning')?.data).toMatchObject({
+			status: 'warning',
+			hasWarning: true
+		});
+		expect(graph.nodes.find((node) => node.id === 'plugin:package:clean')?.data).toMatchObject({
+			status: 'enabled',
+			hasWarning: false
+		});
+	});
 });
