@@ -12,9 +12,11 @@ import {
 	findNodeAtLocation,
 	modify,
 	parseTree,
+	parse,
 	type FormattingOptions,
 	type JSONPath,
-	type Node
+	type Node,
+	type ParseError
 } from 'jsonc-parser';
 
 export type PathAliasResolution =
@@ -64,6 +66,12 @@ export type ConfigLockedRange = {
 	end: number;
 	controllerId: string;
 	label?: string;
+};
+
+export type ConfigErrorRange = {
+	start: number;
+	end: number;
+	kind: 'syntax' | 'variable' | 'config';
 };
 
 export function findConfigControlRanges(
@@ -155,6 +163,91 @@ export function highlightJsonTokens(text: string): JsonToken[] {
 	return tokens;
 }
 
+export function findConfigErrorRanges(
+	text: string,
+	variables: Record<string, string> = {},
+	issueKinds: readonly string[] = []
+): ConfigErrorRange[] {
+	const ranges: ConfigErrorRange[] = [];
+	const availableVariables = { ...variables };
+	try {
+		const config = JSON.parse(text) as { env?: unknown };
+		if (Array.isArray(config.env)) {
+			for (const entry of config.env) {
+				if (!entry || typeof entry !== 'object') continue;
+				for (const [name, value] of Object.entries(entry)) {
+					if (name !== 'var' && name !== 'value' && name !== 'method') {
+						if (typeof value === 'string') availableVariables[name] = value;
+					}
+				}
+				if ('var' in entry && typeof entry.var === 'string' && 'value' in entry) {
+					const value = entry.value;
+					if (typeof value === 'string') availableVariables[entry.var] = value;
+					else if (Array.isArray(value)) {
+						availableVariables[entry.var] = value
+							.filter((item): item is string => typeof item === 'string')
+							.join(';');
+					}
+				}
+			}
+		} else if (config.env && typeof config.env === 'object' && !Array.isArray(config.env)) {
+			for (const [name, value] of Object.entries(config.env)) {
+				if (typeof value === 'string') availableVariables[name] = value;
+			}
+		}
+	} catch {
+		// Syntax errors are reported separately from unresolved variable calls.
+	}
+	const parseErrors: ParseError[] = [];
+	parse(text, parseErrors, { allowTrailingComma: true });
+	for (const error of parseErrors) {
+		ranges.push({
+			start: error.offset,
+			end: error.offset + Math.max(error.length, 1),
+			kind: 'syntax'
+		});
+	}
+
+	const unresolvedPattern = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g;
+	for (const match of text.matchAll(unresolvedPattern)) {
+		const name = match[1] ?? match[2];
+		if (!Object.prototype.hasOwnProperty.call(availableVariables, name)) {
+			ranges.push({
+				start: match.index,
+				end: match.index + match[0].length,
+				kind: 'variable'
+			});
+		}
+	}
+
+	if (issueKinds.length) {
+		const root = parseTree(text);
+		if (root) {
+			const keys = new Set<string>();
+			if (issueKinds.includes('deprecated-path')) keys.add('path');
+			if (issueKinds.includes('duplicate-path-aliases')) {
+				keys.add('hpath');
+				keys.add('HOUDINI_PATH');
+			}
+			if (issueKinds.includes('invalid-path-alias-location')) {
+				keys.add('hpath');
+				keys.add('HOUDINI_PATH');
+			}
+			for (const key of keys) {
+				for (const property of findPropertiesByKey(root, key)) {
+					ranges.push({
+						start: property.offset,
+						end: property.offset + property.length,
+						kind: 'config'
+					});
+				}
+			}
+		}
+	}
+
+	return ranges;
+}
+
 function findPropertyByKey(node: Node, key: string): Node | undefined {
 	if (node.type === 'property' && node.children?.[0]?.value === key) return node;
 	for (const child of node.children ?? []) {
@@ -162,6 +255,15 @@ function findPropertyByKey(node: Node, key: string): Node | undefined {
 		if (property) return property;
 	}
 	return undefined;
+}
+
+function findPropertiesByKey(node: Node, key: string): Node[] {
+	const properties: Node[] = [];
+	if (node.type === 'property' && node.children?.[0]?.value === key) {
+		properties.push(node);
+	}
+	for (const child of node.children ?? []) properties.push(...findPropertiesByKey(child, key));
+	return properties;
 }
 
 export function createConfigFixState(

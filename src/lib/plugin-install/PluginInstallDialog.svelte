@@ -1062,6 +1062,13 @@
 						originalText={draft.manifestTextInitial}
 						previewText={installPreviewText}
 						{evaluatedVariables}
+						issueKinds={manifestIssues.map((issue) =>
+							issue.code === 'path-alias-conflict'
+								? 'duplicate-path-aliases'
+								: issue.code === 'path-alias-location'
+									? 'invalid-path-alias-location'
+									: issue.code
+						)}
 						editable={manifestEditMode === 'manual'}
 						fillHeight
 						resetAvailable={hpmMetadataChanged}

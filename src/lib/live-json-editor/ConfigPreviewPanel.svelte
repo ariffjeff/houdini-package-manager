@@ -3,7 +3,9 @@
 	import {
 		diffPreviewLines,
 		evaluateConfigVariables,
+		findConfigErrorRanges,
 		highlightJsonTokens,
+		type ConfigErrorRange,
 		type ConfigLockedRange
 	} from './config-editor';
 
@@ -11,6 +13,7 @@
 		text: string;
 		className?: string;
 		lockedRange?: ConfigLockedRange;
+		errorRange?: ConfigErrorRange;
 	};
 
 	let {
@@ -24,6 +27,7 @@
 		locked = false,
 		lockedRanges = [],
 		resetAvailable = false,
+		issueKinds = [],
 		onEdit,
 		onReset,
 		onLockedRangeHover
@@ -38,6 +42,7 @@
 		locked?: boolean;
 		lockedRanges?: readonly ConfigLockedRange[];
 		resetAvailable?: boolean;
+		issueKinds?: readonly string[];
 		onEdit?: (text: string) => void;
 		onReset?: () => void;
 		onLockedRangeHover?: (range: ConfigLockedRange | null) => void;
@@ -45,6 +50,7 @@
 	let showRawOriginal = $state(false);
 	let showDiff = $state(false);
 	let showEvaluatedVariables = $state(false);
+	let showHighlightErrors = $state(true);
 	let previewHeight = $state(260);
 	let codePreviewElement = $state<HTMLElement | null>(null);
 	let controlsDisabled = $derived(disabled || loading);
@@ -55,6 +61,9 @@
 	let previewLines = $derived(diffPreviewLines(originalText, previewText));
 	let evaluatedPreviewText = $derived(evaluateConfigVariables(previewText, evaluatedVariables));
 	let canShowEvaluatedVariables = $derived(evaluatedPreviewText !== previewText);
+	let errorRanges = $derived(
+		showHighlightErrors ? findConfigErrorRanges(previewText, evaluatedVariables, issueKinds) : []
+	);
 	let normalizedPreviewText = $derived(previewText.replace(/\r\n/g, '\n'));
 	let normalizedLockedRanges = $derived(
 		lockedRanges.map((range) => ({
@@ -177,7 +186,11 @@
 		onLockedRangeHover?.(null);
 	}
 
-	function previewTokenRuns(text: string, baseOffset = 0): RenderToken[] {
+	function previewTokenRuns(
+		text: string,
+		baseOffset = 0,
+		ranges: readonly ConfigErrorRange[] = errorRanges
+	): RenderToken[] {
 		const runs: RenderToken[] = [];
 		let offset = baseOffset;
 		for (const token of highlightJsonTokens(text)) {
@@ -190,6 +203,11 @@
 					range.start < tokenEnd && range.end > tokenStart
 						? [Math.max(tokenStart, range.start), Math.min(tokenEnd, range.end)]
 						: []
+				),
+				...ranges.flatMap((range) =>
+					range.start < tokenEnd && range.end > tokenStart
+						? [Math.max(tokenStart, range.start), Math.min(tokenEnd, range.end)]
+						: []
 				)
 			].sort((left, right) => left - right);
 			for (let index = 0; index < boundaries.length - 1; index += 1) {
@@ -197,10 +215,12 @@
 				const end = boundaries[index + 1];
 				if (end <= start) continue;
 				const lockedRange = lockedRanges.find((range) => start < range.end && end > range.start);
+				const errorRange = ranges.find((range) => start < range.end && end > range.start);
 				runs.push({
 					text: token.text.slice(start - tokenStart, end - tokenStart),
 					className: token.className,
-					...(lockedRange ? { lockedRange } : {})
+					...(lockedRange ? { lockedRange } : {}),
+					...(errorRange ? { errorRange } : {})
 				});
 			}
 			offset = tokenEnd;
@@ -263,9 +283,13 @@
 </script>
 
 <div
-	class:config-preview-panel-fill-height={fillHeight}
-	class:config-preview-panel-locked={locked}
-	class="config-preview-panel mb-2"
+	class={[
+		'config-preview-panel mb-2',
+		{
+			'config-preview-panel-fill-height': fillHeight,
+			'config-preview-panel-locked': locked
+		}
+	]}
 >
 	<div class="config-preview-heading">
 		<div class="config-preview-toggles">
@@ -311,6 +335,16 @@
 				/>
 				<span>Show evaluated</span>
 			</label>
+			<label class="config-preview-toggle">
+				<input
+					type="checkbox"
+					checked={showHighlightErrors}
+					onchange={(event) =>
+						(showHighlightErrors = (event.currentTarget as HTMLInputElement).checked)}
+					disabled={controlsDisabled}
+				/>
+				<span>Highlight errors</span>
+			</label>
 			{#if locked}
 				<span
 					class="config-preview-lock"
@@ -332,8 +366,11 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each highlightJsonTokens(originalText || '(empty)') as token, tokenIndex (tokenIndex)}<span
-					class={token.className}>{token.text}</span
+				)}>{#each previewTokenRuns(originalText || '(empty)', 0, findConfigErrorRanges(originalText, evaluatedVariables, issueKinds)) as token, tokenIndex (tokenIndex)}<span
+					class={[
+						token.className,
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+					]}>{token.text}</span
 				>{/each}</pre>
 	{:else if showEvaluatedVariables}
 		<pre
@@ -342,8 +379,11 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each highlightJsonTokens(evaluatedPreviewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
-					class={token.className}>{token.text}</span
+				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds)) as token, tokenIndex (tokenIndex)}<span
+					class={[
+						token.className,
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+					]}>{token.text}</span
 				>{/each}</pre>
 	{:else if editable && showDiff}
 		<div class="config-editable-diff" style:height={`${previewHeight}px`}>
@@ -358,7 +398,13 @@
 							]}
 							data-diff-kind={line.kind}
 							>{#each previewTokenRuns(line.text, diffLinePreviewOffset(lineIndex)) as token, tokenIndex (tokenIndex)}<span
-									class={[token.className, token.lockedRange ? 'config-locked-token' : '']}
+									class={[
+										token.className,
+										token.lockedRange ? 'config-locked-token' : '',
+										token.errorRange
+											? `config-error-token config-error-${token.errorRange.kind}`
+											: ''
+									]}
 									role="presentation"
 									onpointerenter={() =>
 										token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
@@ -392,7 +438,11 @@
 						node,
 						previewHeight
 					)}>{#each previewTokenRuns(previewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
-						class={[token.className, token.lockedRange ? 'config-locked-token' : '']}
+						class={[
+							token.className,
+							token.lockedRange ? 'config-locked-token' : '',
+							token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+						]}
 						role="presentation"
 						onpointerenter={() => token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
 						onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}
@@ -418,8 +468,11 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each highlightJsonTokens(previewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
-					class={token.className}>{token.text}</span
+				)}>{#each previewTokenRuns(previewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
+					class={[
+						token.className,
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+					]}>{token.text}</span
 				>{/each}</pre>
 	{:else}
 		<pre
@@ -435,7 +488,11 @@
 					]}
 					data-diff-kind={line.kind}
 					>{#each previewTokenRuns(line.text, diffLinePreviewOffset(lineIndex)) as token, tokenIndex (tokenIndex)}<span
-							class={[token.className, token.lockedRange ? 'config-locked-token' : '']}
+							class={[
+								token.className,
+								token.lockedRange ? 'config-locked-token' : '',
+								token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
+							]}
 							role="presentation"
 							onpointerenter={() => token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
 							onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}
@@ -671,6 +728,26 @@
 		background: rgba(211, 155, 56, 0.2);
 		box-shadow: inset 0 -1px 0 rgba(239, 190, 83, 0.7);
 		cursor: not-allowed;
+	}
+
+	.config-error-token {
+		border-radius: 2px;
+		color: #ffd2c9;
+		background: rgba(228, 110, 88, 0.34);
+		box-shadow:
+			inset 0 -1px 0 #ff8069,
+			0 0 0 1px rgba(228, 110, 88, 0.5);
+	}
+
+	.config-error-syntax {
+		background: rgba(228, 110, 88, 0.42);
+	}
+
+	.config-error-config {
+		background: rgba(227, 151, 52, 0.34);
+		box-shadow:
+			inset 0 -1px 0 #e7a34f,
+			0 0 0 1px rgba(227, 151, 52, 0.5);
 	}
 
 	.config-preview-panel-fill-height .config-editable-diff .config-diff-pane,

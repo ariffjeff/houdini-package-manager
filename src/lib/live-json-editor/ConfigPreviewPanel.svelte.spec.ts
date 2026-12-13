@@ -4,6 +4,25 @@ import { render } from 'vitest-browser-svelte';
 import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';
 
 describe('ConfigPreviewPanel.svelte', () => {
+	it('highlights unresolved variable calls by default and can disable highlighting', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "$MISSING/bin"\n}',
+			evaluatedVariables: {},
+			editable: false
+		});
+
+		const highlightToggle = page.getByRole('checkbox', { name: 'Highlight errors' });
+		await expect.element(highlightToggle).toBeChecked();
+
+		const unresolved = page.getByText('$MISSING').element();
+		expect(unresolved.classList.contains('config-error-variable')).toBe(true);
+
+		await highlightToggle.click();
+		await expect.element(highlightToggle).not.toBeChecked();
+		expect(unresolved.classList.contains('config-error-variable')).toBe(false);
+	});
+
 	it('shares diff, edit, and raw-original modes', async () => {
 		render(ConfigPreviewPanel, {
 			originalText: '{\n  "path": "old"\n}',

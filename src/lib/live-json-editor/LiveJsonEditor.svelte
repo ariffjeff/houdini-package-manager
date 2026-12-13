@@ -411,6 +411,14 @@
 					: JSON.stringify(editor.config, null, 2)}
 				previewText={editMode === 'manual' ? manualConfigText : targetConfigPreview}
 				evaluatedVariables={install.variables}
+				issueKinds={[
+					...(editor.migrateLegacyPath || editor.config.path !== undefined
+						? ['deprecated-path']
+						: []),
+					...(editor.pathAliasConflict ? ['duplicate-path-aliases'] : []),
+					...(editor.pathAliasLocationIssue ? ['invalid-path-alias-location'] : []),
+					...(editor.undefinedVariableReferences.length ? ['undefined-variable-reference'] : [])
+				]}
 				lockedRanges={editMode === 'controls' ? controlledConfigRanges : []}
 				editable={editMode === 'manual'}
 				locked={editMode === 'controls' &&
