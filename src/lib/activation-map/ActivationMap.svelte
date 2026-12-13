@@ -70,6 +70,7 @@
 		nodesDraggable={false}
 		nodesConnectable={false}
 		elementsSelectable
+		elevateEdgesOnSelect={false}
 		deleteKey={null}
 		onnodeclick={handleNodeClick}
 		onselectionchange={handleSelectionChange}
