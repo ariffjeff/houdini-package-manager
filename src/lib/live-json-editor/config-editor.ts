@@ -72,6 +72,7 @@ export type ConfigErrorRange = {
 	start: number;
 	end: number;
 	kind: 'syntax' | 'variable' | 'config';
+	description: string;
 };
 
 export function findConfigControlRanges(
@@ -166,7 +167,8 @@ export function highlightJsonTokens(text: string): JsonToken[] {
 export function findConfigErrorRanges(
 	text: string,
 	variables: Record<string, string> = {},
-	issueKinds: readonly string[] = []
+	issueKinds: readonly string[] = [],
+	issueDescriptions: Readonly<Record<string, string>> = {}
 ): ConfigErrorRange[] {
 	const ranges: ConfigErrorRange[] = [];
 	const availableVariables = { ...variables };
@@ -204,7 +206,8 @@ export function findConfigErrorRanges(
 		ranges.push({
 			start: error.offset,
 			end: error.offset + Math.max(error.length, 1),
-			kind: 'syntax'
+			kind: 'syntax',
+			description: 'Invalid JSON syntax at this location.'
 		});
 	}
 
@@ -215,7 +218,9 @@ export function findConfigErrorRanges(
 			ranges.push({
 				start: match.index,
 				end: match.index + match[0].length,
-				kind: 'variable'
+				kind: 'variable',
+				description:
+					issueDescriptions['undefined-variable-reference'] ?? `Unresolved variable: $${name}`
 			});
 		}
 	}
@@ -235,10 +240,23 @@ export function findConfigErrorRanges(
 			}
 			for (const key of keys) {
 				for (const property of findPropertiesByKey(root, key)) {
+					const issueKind =
+						key === 'path'
+							? 'deprecated-path'
+							: issueKinds.includes('duplicate-path-aliases')
+								? 'duplicate-path-aliases'
+								: 'invalid-path-alias-location';
 					ranges.push({
 						start: property.offset,
 						end: property.offset + property.length,
-						kind: 'config'
+						kind: 'config',
+						description:
+							issueDescriptions[issueKind] ??
+							(issueKind === 'deprecated-path'
+								? 'Deprecated path key.'
+								: issueKind === 'duplicate-path-aliases'
+									? 'Duplicate path aliases.'
+									: 'Invalid path alias location.')
 					});
 				}
 			}

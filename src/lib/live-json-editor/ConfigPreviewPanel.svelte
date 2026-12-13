@@ -28,6 +28,7 @@
 		lockedRanges = [],
 		resetAvailable = false,
 		issueKinds = [],
+		issueDescriptions = {},
 		onEdit,
 		onReset,
 		onLockedRangeHover
@@ -43,6 +44,7 @@
 		lockedRanges?: readonly ConfigLockedRange[];
 		resetAvailable?: boolean;
 		issueKinds?: readonly string[];
+		issueDescriptions?: Readonly<Record<string, string>>;
 		onEdit?: (text: string) => void;
 		onReset?: () => void;
 		onLockedRangeHover?: (range: ConfigLockedRange | null) => void;
@@ -62,7 +64,9 @@
 	let evaluatedPreviewText = $derived(evaluateConfigVariables(previewText, evaluatedVariables));
 	let canShowEvaluatedVariables = $derived(evaluatedPreviewText !== previewText);
 	let errorRanges = $derived(
-		showHighlightErrors ? findConfigErrorRanges(previewText, evaluatedVariables, issueKinds) : []
+		showHighlightErrors
+			? findConfigErrorRanges(previewText, evaluatedVariables, issueKinds, issueDescriptions)
+			: []
 	);
 	let normalizedPreviewText = $derived(previewText.replace(/\r\n/g, '\n'));
 	let normalizedLockedRanges = $derived(
@@ -366,11 +370,12 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(originalText || '(empty)', 0, findConfigErrorRanges(originalText, evaluatedVariables, issueKinds)) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(originalText || '(empty)', 0, findConfigErrorRanges(originalText, evaluatedVariables, issueKinds, issueDescriptions)) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
-					]}>{token.text}</span
+					]}
+					data-tooltip={token.errorRange?.description}>{token.text}</span
 				>{/each}</pre>
 	{:else if showEvaluatedVariables}
 		<pre
@@ -379,11 +384,12 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds)) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions)) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
-					]}>{token.text}</span
+					]}
+					data-tooltip={token.errorRange?.description}>{token.text}</span
 				>{/each}</pre>
 	{:else if editable && showDiff}
 		<div class="config-editable-diff" style:height={`${previewHeight}px`}>
@@ -405,6 +411,7 @@
 											? `config-error-token config-error-${token.errorRange.kind}`
 											: ''
 									]}
+									data-tooltip={token.errorRange?.description}
 									role="presentation"
 									onpointerenter={() =>
 										token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
@@ -443,6 +450,7 @@
 							token.lockedRange ? 'config-locked-token' : '',
 							token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
 						]}
+						data-tooltip={token.errorRange?.description}
 						role="presentation"
 						onpointerenter={() => token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
 						onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}
@@ -472,7 +480,8 @@
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
-					]}>{token.text}</span
+					]}
+					data-tooltip={token.errorRange?.description}>{token.text}</span
 				>{/each}</pre>
 	{:else}
 		<pre
@@ -493,6 +502,7 @@
 								token.lockedRange ? 'config-locked-token' : '',
 								token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : ''
 							]}
+							data-tooltip={token.errorRange?.description}
 							role="presentation"
 							onpointerenter={() => token.lockedRange && onLockedRangeHover?.(token.lockedRange)}
 							onpointerleave={() => token.lockedRange && onLockedRangeHover?.(null)}

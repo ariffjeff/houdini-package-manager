@@ -1069,6 +1069,16 @@
 									? 'invalid-path-alias-location'
 									: issue.code
 						)}
+						issueDescriptions={Object.fromEntries(
+							manifestIssues.map((issue) => [
+								issue.code === 'path-alias-conflict'
+									? 'duplicate-path-aliases'
+									: issue.code === 'path-alias-location'
+										? 'invalid-path-alias-location'
+										: issue.code,
+								issue.message
+							])
+						)}
 						editable={manifestEditMode === 'manual'}
 						fillHeight
 						resetAvailable={hpmMetadataChanged}

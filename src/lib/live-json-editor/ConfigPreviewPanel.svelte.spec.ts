@@ -17,6 +17,7 @@ describe('ConfigPreviewPanel.svelte', () => {
 
 		const unresolved = page.getByText('$MISSING').element();
 		expect(unresolved.classList.contains('config-error-variable')).toBe(true);
+		expect(unresolved.getAttribute('data-tooltip')).toBe('Unresolved variable: $MISSING');
 
 		await highlightToggle.click();
 		await expect.element(highlightToggle).not.toBeChecked();

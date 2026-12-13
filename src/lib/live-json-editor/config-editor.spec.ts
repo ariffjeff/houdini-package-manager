@@ -277,11 +277,14 @@ describe('config editor helpers', () => {
 			'{\n  "path": "$MISSING/bin",\n  "hpath": "C:/plugin",\n  "HOUDINI_PATH": "C:/plugin"\n';
 		const ranges = findConfigErrorRanges(source, {}, ['deprecated-path', 'duplicate-path-aliases']);
 
-		expect(ranges).toContainEqual({
-			start: source.indexOf('$MISSING'),
-			end: source.indexOf('$MISSING') + '$MISSING'.length,
-			kind: 'variable'
-		});
+		expect(ranges).toContainEqual(
+			expect.objectContaining({
+				start: source.indexOf('$MISSING'),
+				end: source.indexOf('$MISSING') + '$MISSING'.length,
+				kind: 'variable',
+				description: 'Unresolved variable: $MISSING'
+			})
+		);
 		expect(ranges.some((range) => range.kind === 'syntax')).toBe(true);
 		expect(ranges.some((range) => range.kind === 'config')).toBe(true);
 

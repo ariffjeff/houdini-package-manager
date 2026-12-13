@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { runHoudiniPluginAction } from '$lib/houdini/client';
-	import { knownIssueKinds } from '$lib/houdini/known-issues';
+	import { knownIssueKinds, packageConfigIssues } from '$lib/houdini/known-issues';
 	import { applyPackageConfigFixes } from '$lib/houdini/package-config-fixes';
 	import type { HoudiniDiscoveryResponse, HoudiniInstall, PluginRecord } from '$lib/houdini/types';
 	import type { ActivationTarget } from '$lib/activation-map/types';
@@ -62,6 +62,16 @@
 	let manualModeError = $state('');
 
 	let targetConfigPreview = $derived(correctedConfigText(editor));
+	let configIssueDescriptions = $derived(
+		Object.fromEntries(
+			packageConfigIssues({
+				usesLegacyPath: editor.config.path !== undefined,
+				pathAliasConflict: editor.pathAliasConflict,
+				pathAliasLocationIssue: editor.pathAliasLocationIssue,
+				undefinedVariableReferences: editor.undefinedVariableReferences
+			}).map((issue) => [issue.kind, issue.message])
+		)
+	);
 	let controlledConfigRanges = $derived(
 		editor.applySourcePathFix
 			? findConfigControlRanges(
@@ -419,6 +429,7 @@
 					...(editor.pathAliasLocationIssue ? ['invalid-path-alias-location'] : []),
 					...(editor.undefinedVariableReferences.length ? ['undefined-variable-reference'] : [])
 				]}
+				issueDescriptions={configIssueDescriptions}
 				lockedRanges={editMode === 'controls' ? controlledConfigRanges : []}
 				editable={editMode === 'manual'}
 				locked={editMode === 'controls' &&
