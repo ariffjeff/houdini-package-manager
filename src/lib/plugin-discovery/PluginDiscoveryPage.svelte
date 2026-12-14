@@ -391,12 +391,7 @@
 					installId: candidate.editContext.installId,
 					configText: selection.correctedConfigText ?? selection.generatedConfigText
 				});
-				let discovery = result.discovery;
-				try {
-					discovery = await fetchHoudiniDiscovery();
-				} catch {
-					// Keep the update response discovery if a follow-up live rescan fails.
-				}
+				const discovery = result.discovery;
 				if (!discovery) throw new Error('The updated config could not be rescanned.');
 				setDiscoveryState(discovery.installs, discovery.plugins, discovery.targets);
 				pluginDiscoveryState.installState = 'success';

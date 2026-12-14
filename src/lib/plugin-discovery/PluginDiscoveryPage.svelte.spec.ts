@@ -253,7 +253,6 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 				configText: '{"hpath":"C:/plugins/demo"}'
 			})
 		);
-		expect(mocks.fetchHoudiniDiscovery).toHaveBeenCalled();
 		expect(pluginDiscoveryState.installQueue).toEqual([]);
 	});
 });
