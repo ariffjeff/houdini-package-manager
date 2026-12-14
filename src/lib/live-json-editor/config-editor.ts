@@ -177,7 +177,8 @@ export function findConfigErrorRanges(
 	text: string,
 	variables: Record<string, string> = {},
 	issueKinds: readonly string[] = [],
-	issueDescriptions: Readonly<Record<string, string>> = {}
+	issueDescriptions: Readonly<Record<string, string>> = {},
+	missingPaths: readonly string[] = []
 ): ConfigErrorRange[] {
 	const ranges: ConfigErrorRange[] = [];
 	const availableVariables = { ...variables };
@@ -236,6 +237,24 @@ export function findConfigErrorRanges(
 					issueDescriptions['undefined-variable-reference'] ?? `Unresolved variable: $${name}`,
 				controllerId: 'undefined-variable'
 			});
+		}
+	}
+
+	for (const missingPath of missingPaths) {
+		const normalizedMissingPath = missingPath.trim();
+		if (!normalizedMissingPath) continue;
+		let searchFrom = 0;
+		while (searchFrom < text.length) {
+			const matchIndex = text.indexOf(normalizedMissingPath, searchFrom);
+			if (matchIndex < 0) break;
+			ranges.push({
+				start: matchIndex,
+				end: matchIndex + normalizedMissingPath.length,
+				kind: 'variable',
+				description: `Missing package path: ${normalizedMissingPath}`,
+				controllerId: 'plugin-destination'
+			});
+			searchFrom = matchIndex + normalizedMissingPath.length;
 		}
 	}
 

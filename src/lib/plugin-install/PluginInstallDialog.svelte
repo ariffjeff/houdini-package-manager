@@ -1487,6 +1487,7 @@
 						originalText={draft.manifestTextInitial}
 						previewText={installPreviewText}
 						{evaluatedVariables}
+						missingPaths={mode === 'edit' ? liveMissingPaths : []}
 						issueKinds={manifestIssues.map((issue) =>
 							issue.code === 'path-alias-conflict'
 								? 'duplicate-path-aliases'

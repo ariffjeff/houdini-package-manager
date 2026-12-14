@@ -304,6 +304,27 @@ describe('config editor helpers', () => {
 		expect(ranges.some((range) => range.kind === 'variable')).toBe(false);
 	});
 
+	it('highlights live missing path values as destination errors', () => {
+		const source =
+			'{\n  "hpath": "C:/removed/plugin",\n  "enable": true\n}';
+		const ranges = findConfigErrorRanges(
+			source,
+			{},
+			[],
+			{},
+			['C:/removed/plugin']
+		);
+		const missingPathRange = ranges.find(
+			(range) =>
+				range.controllerId === 'plugin-destination' &&
+				source.slice(range.start, range.end) === 'C:/removed/plugin'
+		);
+		expect(missingPathRange).toMatchObject({
+			kind: 'variable',
+			description: 'Missing package path: C:/removed/plugin'
+		});
+	});
+
 	it('tokenizes JSON values for syntax highlighting', () => {
 		expect(highlightJsonTokens('{"enabled": true, "count": 2, "value": null}')).toEqual([
 			{ text: '{' },

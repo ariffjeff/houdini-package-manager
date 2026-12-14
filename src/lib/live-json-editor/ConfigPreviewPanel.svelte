@@ -30,6 +30,7 @@
 		resetAvailable = false,
 		issueKinds = [],
 		issueDescriptions = {},
+		missingPaths = [],
 		highlightedControllerId = null,
 		onEdit,
 		onReset,
@@ -47,6 +48,7 @@
 		resetAvailable?: boolean;
 		issueKinds?: readonly string[];
 		issueDescriptions?: Readonly<Record<string, string>>;
+		missingPaths?: readonly string[];
 		highlightedControllerId?: ConfigControllerId | null;
 		onEdit?: (text: string) => void;
 		onReset?: () => void;
@@ -70,7 +72,13 @@
 	let canShowEvaluatedVariables = $derived(evaluatedPreviewText !== previewText);
 	let errorRanges = $derived(
 		showHighlightErrors
-			? findConfigErrorRanges(previewText, evaluatedVariables, issueKinds, issueDescriptions)
+			? findConfigErrorRanges(
+					previewText,
+					evaluatedVariables,
+					issueKinds,
+					issueDescriptions,
+					missingPaths
+				)
 			: []
 	);
 	let normalizedPreviewText = $derived(previewText.replace(/\r\n/g, '\n'));
