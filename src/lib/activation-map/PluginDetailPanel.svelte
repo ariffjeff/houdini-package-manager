@@ -140,6 +140,7 @@
 	let hconfigStageScanState = $state<'idle' | 'working'>('idle');
 	let hconfigFreshForOpen = $state(false);
 	let hconfigController: AbortController | null = null;
+	let configuringTargetKey = $state<string | null>(null);
 
 	async function runInstallHconfig(clearOutput = false) {
 		if (!install) return;
@@ -541,10 +542,24 @@
 										disabled={isScanActive || pluginActionState === 'working'}
 										onclick={(event) => {
 											stopActionPropagation(event);
+											configuringTargetKey = `${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`;
 											void onOpenTargetConfig(currentInstall, target);
+											window.setTimeout(() => {
+												if (configuringTargetKey === `${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`) {
+													configuringTargetKey = null;
+												}
+											}, 3000);
 										}}
 									>
-										<Cog size={22} strokeWidth={1.8} aria-hidden="true" />
+										<Cog
+											class={configuringTargetKey ===
+											`${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`
+												? 'configure-opening-icon'
+												: ''}
+											size={22}
+											strokeWidth={1.8}
+											aria-hidden="true"
+										/>
 									</button>
 									<button
 										type="button"
@@ -1255,6 +1270,16 @@
 	.node-action-button:disabled {
 		cursor: default;
 		opacity: 0.55;
+	}
+
+	:global(.configure-opening-icon) {
+		animation: configure-gear-spin 0.8s linear infinite;
+	}
+
+	@keyframes configure-gear-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.issue-refresh-button {
