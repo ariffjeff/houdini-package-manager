@@ -17,6 +17,8 @@ type MigrateNavigationState = {
 	selectedPluginIds: string[];
 	selectedSourceInstallIds: Record<string, string>;
 	selectedDestinationInstallIds: string[];
+	activePluginId: string;
+	pluginDestinationInstallIds: Record<string, string[]>;
 	pluginModes: Record<string, 'copy' | 'move'>;
 	sourceInstallFilterIds: string[] | null;
 	pluginQuery: string;
@@ -34,6 +36,8 @@ function defaultMigrateNavigationState(): MigrateNavigationState {
 		selectedPluginIds: [],
 		selectedSourceInstallIds: {},
 		selectedDestinationInstallIds: [],
+		activePluginId: '',
+		pluginDestinationInstallIds: {},
 		pluginModes: {},
 		sourceInstallFilterIds: null,
 		pluginQuery: '',
@@ -76,6 +80,8 @@ export function resetMigrateNavigationState(): void {
 	migrateNavigationState.selectedPluginIds = [];
 	migrateNavigationState.selectedSourceInstallIds = {};
 	migrateNavigationState.selectedDestinationInstallIds = [];
+	migrateNavigationState.activePluginId = '';
+	migrateNavigationState.pluginDestinationInstallIds = {};
 	migrateNavigationState.pluginModes = {};
 	migrateNavigationState.sourceInstallFilterIds = null;
 	migrateNavigationState.pluginQuery = '';

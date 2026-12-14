@@ -42,6 +42,10 @@
 	let selectedDestinationInstallIds = $state<string[]>(
 		migrateNavigationState.selectedDestinationInstallIds
 	);
+	let activePluginId = $state(migrateNavigationState.activePluginId);
+	let pluginDestinationInstallIds = $state<Record<string, string[]>>(
+		migrateNavigationState.pluginDestinationInstallIds
+	);
 	let pluginModes = $state<Record<string, MigrationMode>>(migrateNavigationState.pluginModes);
 	let sourceInstallFilterIds = $state<string[] | null>(
 		migrateNavigationState.sourceInstallFilterIds
@@ -60,6 +64,13 @@
 		migrateNavigationState.selectedPluginIds = [...selectedPluginIds];
 		migrateNavigationState.selectedSourceInstallIds = { ...selectedSourceInstallIds };
 		migrateNavigationState.selectedDestinationInstallIds = [...selectedDestinationInstallIds];
+		migrateNavigationState.activePluginId = activePluginId;
+		migrateNavigationState.pluginDestinationInstallIds = Object.fromEntries(
+			Object.entries(pluginDestinationInstallIds).map(([pluginId, destinationIds]) => [
+				pluginId,
+				[...destinationIds]
+			])
+		);
 		migrateNavigationState.pluginModes = { ...pluginModes };
 		migrateNavigationState.sourceInstallFilterIds = sourceInstallFilterIds
 			? [...sourceInstallFilterIds]
@@ -133,6 +144,11 @@
 			.map((pluginId) => migratablePlugins.find((plugin) => plugin.id === pluginId))
 			.filter((plugin): plugin is PluginRecord => Boolean(plugin))
 	);
+	let actionPlugins = $derived(
+		browseMode === 'plugins-first'
+			? selectedPlugins.filter((plugin) => plugin.id === activePluginId)
+			: selectedPlugins
+	);
 	let previewPlugin = $derived(
 		migratablePlugins.find((plugin: PluginRecord) => plugin.id === previewPluginId) ?? null
 	);
@@ -147,13 +163,20 @@
 			: []
 	);
 	let pluginFirstPluginId = $derived(
-		browseMode === 'plugins-first' ? (selectedPluginIds[0] ?? '') : ''
+		browseMode === 'plugins-first'
+			? activePluginId || selectedPluginIds[0] || ''
+			: ''
 	);
 	let pluginFirstSourceOptions = $derived(
 		pluginFirstPluginId ? configuredInstallsForPlugin(pluginFirstPluginId) : []
 	);
 	let pluginFirstSourceId = $derived(
 		pluginFirstPluginId ? sourceInstallForPlugin(pluginFirstPluginId) : ''
+	);
+	let activeDestinationIds = $derived(
+		browseMode === 'plugins-first'
+			? (pluginDestinationInstallIds[activePluginId] ?? [])
+			: selectedDestinationInstallIds
 	);
 	let availableDestinationInstalls = $derived(
 		migrationInstalls.filter(
@@ -171,16 +194,24 @@
 		selectedPlugins.reduce((count, plugin) => {
 			const sourceId = sourceInstallForPlugin(plugin.id);
 			if (!sourceId) return count;
+			const destinationIds =
+				browseMode === 'plugins-first'
+					? (pluginDestinationInstallIds[plugin.id] ?? [])
+					: selectedDestinationInstallIds;
 			return (
 				count +
-				selectedDestinationInstallIds.filter((destinationId) => destinationId === sourceId).length
+				destinationIds.filter((destinationId) => destinationId === sourceId).length
 			);
 		}, 0)
 	);
 	let canMigrate = $derived(
 		migrationState !== 'working' &&
 			selectedAvailablePluginIds.length > 0 &&
-			selectedDestinationInstallIds.length > 0 &&
+			(browseMode === 'plugins-first'
+				? selectedAvailablePluginIds.every(
+						(pluginId) => (pluginDestinationInstallIds[pluginId] ?? []).length > 0
+					)
+				: selectedDestinationInstallIds.length > 0) &&
 			destinationConflicts === 0
 	);
 
@@ -277,9 +308,41 @@
 				: sourceInstallsForPlugin(pluginId)[0];
 		if (!sourceInstall) return;
 		if (browseMode === 'plugins-first') {
-			selectedPluginIds = checked ? [pluginId] : [];
-			selectedSourceInstallIds = checked ? { [pluginId]: sourceInstall.id } : {};
-			pluginModes = checked ? { [pluginId]: pluginModes[pluginId] ?? 'copy' } : {};
+			activePluginId = checked ? pluginId : activePluginId === pluginId ? '' : activePluginId;
+			selectedPluginIds = checked
+				? [...new Set([...selectedPluginIds, pluginId])]
+				: selectedPluginIds.filter((id) => id !== pluginId);
+			selectedSourceInstallIds = checked
+				? {
+						...selectedSourceInstallIds,
+						[pluginId]:
+							selectedSourceInstallIds[pluginId] ?? sourceInstall.id
+					}
+				: Object.fromEntries(
+						Object.entries(selectedSourceInstallIds).filter(([id]) => id !== pluginId)
+					);
+			pluginModes = checked
+				? { ...pluginModes, [pluginId]: pluginModes[pluginId] ?? 'copy' }
+				: Object.fromEntries(
+						Object.entries(pluginModes).filter(([id]) => id !== pluginId)
+					);
+			if (checked && !pluginDestinationInstallIds[pluginId]) {
+				const defaultDestination = migrationInstalls.find(
+					(install: HoudiniInstall) => install.id !== (selectedSourceInstallIds[pluginId] ?? sourceInstall.id)
+				);
+				pluginDestinationInstallIds = {
+					...pluginDestinationInstallIds,
+					[pluginId]: defaultDestination ? [defaultDestination.id] : []
+				};
+			}
+			if (!checked) {
+				pluginDestinationInstallIds = Object.fromEntries(
+					Object.entries(pluginDestinationInstallIds).filter(([id]) => id !== pluginId)
+				);
+			}
+			if (!checked && !activePluginId) {
+				activePluginId = selectedPluginIds[0] ?? '';
+			}
 		} else {
 			selectedPluginIds = checked
 				? [...new Set([...selectedPluginIds, pluginId])]
@@ -313,10 +376,14 @@
 	}
 
 	function selectPluginFirstSource(pluginId: string, sourceInstallId: string) {
-		selectedSourceInstallIds = { [pluginId]: sourceInstallId };
-		selectedDestinationInstallIds = selectedDestinationInstallIds.filter(
+		activePluginId = pluginId;
+		selectedSourceInstallIds = { ...selectedSourceInstallIds, [pluginId]: sourceInstallId };
+		pluginDestinationInstallIds = {
+			...pluginDestinationInstallIds,
+			[pluginId]: (pluginDestinationInstallIds[pluginId] ?? []).filter(
 			(destinationId) => destinationId !== sourceInstallId
-		);
+			)
+		};
 		void loadConfigPreview(pluginId, sourceInstallId);
 	}
 
@@ -369,29 +436,54 @@
 
 	function toggleDestination(installId: string, checked: boolean) {
 		if (browseMode === 'plugins-first' && installId === pluginFirstSourceId) return;
-		selectedDestinationInstallIds = checked
-			? [...new Set([...selectedDestinationInstallIds, installId])]
-			: selectedDestinationInstallIds.filter((id) => id !== installId);
+		if (browseMode === 'plugins-first') {
+			if (!activePluginId) return;
+			const current = pluginDestinationInstallIds[activePluginId] ?? [];
+			pluginDestinationInstallIds = {
+				...pluginDestinationInstallIds,
+				[activePluginId]: checked
+					? [...new Set([...current, installId])]
+					: current.filter((id) => id !== installId)
+			};
+		} else {
+			selectedDestinationInstallIds = checked
+				? [...new Set([...selectedDestinationInstallIds, installId])]
+				: selectedDestinationInstallIds.filter((id) => id !== installId);
+		}
 	}
 
 	function setAllDestinations(selected: boolean) {
-		selectedDestinationInstallIds = selected
-			? migrationInstalls
-					.filter((install) => browseMode !== 'plugins-first' || install.id !== pluginFirstSourceId)
-					.map((install) => install.id)
-			: [];
+		const ids = migrationInstalls
+			.filter((install) => browseMode !== 'plugins-first' || install.id !== pluginFirstSourceId)
+			.map((install) => install.id);
+		if (browseMode === 'plugins-first') {
+			if (!activePluginId) return;
+			pluginDestinationInstallIds = {
+				...pluginDestinationInstallIds,
+				[activePluginId]: selected ? ids : []
+			};
+		} else {
+			selectedDestinationInstallIds = selected ? ids : [];
+		}
 	}
 
 	function submitMigration() {
 		if (!canMigrate) return;
 		onMigrate({
 			action: 'migrate-configs',
-			destinationInstallId: selectedDestinationInstallIds[0],
+			destinationInstallId:
+				browseMode === 'plugins-first'
+					? (pluginDestinationInstallIds[selectedAvailablePluginIds[0] ?? '']?.[0] ??
+						selectedDestinationInstallIds[0])
+					: selectedDestinationInstallIds[0],
 			sources: selectedAvailablePluginIds.map((pluginId) => ({
 				pluginId,
 				sourceInstallId: sourceInstallForPlugin(pluginId) as string,
 				mode: pluginModes[pluginId] ?? 'copy',
-				destinationInstallIds: [...selectedDestinationInstallIds]
+				destinationInstallIds:
+					browseMode === 'plugins-first'
+						? [...(pluginDestinationInstallIds[pluginId] ?? [])]
+						: [...selectedDestinationInstallIds]
 			}))
 		});
 	}
@@ -586,6 +678,11 @@
 							? configuredInstallsForPlugin(plugin.id)
 							: sourceInstallsForPlugin(plugin.id)}
 					{@const available = sourceOptions.length > 0}
+					{@const setupSourceId = sourceInstallForPlugin(plugin.id)}
+					{@const setupDestinationIds =
+						browseMode === 'plugins-first'
+							? (pluginDestinationInstallIds[plugin.id] ?? [])
+							: []}
 					<div
 						class:plugin-unavailable={!available}
 						class:plugin-first-row={browseMode === 'plugins-first'}
@@ -594,8 +691,7 @@
 						<label class="plugin-select">
 							{#if browseMode === 'plugins-first'}
 								<input
-									type="radio"
-									name="plugin-first-plugin"
+									type="checkbox"
 									checked={selectedPluginIds.includes(plugin.id)}
 									disabled={migrationState === 'working' || !available}
 									onchange={(event) =>
@@ -613,6 +709,23 @@
 							<span class="plugin-row-copy">
 								<strong>{plugin.name}</strong>
 								<small>{plugin.packageFile}</small>
+								{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
+									<small class="plugin-setup-summary">
+										{(pluginModes[plugin.id] ?? 'copy') === 'move' ? 'Move' : 'Copy'}
+										{setupSourceId
+											? ` from ${migrationInstalls.find((install) => install.id === setupSourceId)?.label ?? 'selected source'}`
+											: ''}
+										{setupDestinationIds.length
+											? ` to ${setupDestinationIds
+													.map(
+														(destinationId) =>
+															migrationInstalls.find((install) => install.id === destinationId)?.label ??
+															destinationId
+													)
+													.join(', ')}`
+											: ' · no destinations'}
+									</small>
+								{/if}
 							</span>
 						</label>
 						{#if available}
