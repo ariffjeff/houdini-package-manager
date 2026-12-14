@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import AppHeader from '#lib/AppHeader.svelte';
@@ -8,13 +8,21 @@
 	import { recordActivityEvent } from '#lib/activity/activity-history.svelte.ts';
 	import { getActivityHistoryRetention } from '#lib/settings/activity-settings.svelte.ts';
 	import type { ActivityEvent, ActivityEventStatus } from '#lib/activity/types.ts';
-	import type { HoudiniDiscoveryResponse, HoudiniPluginMigrationRequest } from '#lib/houdini/types.ts';
+	import type {
+		HoudiniDiscoveryResponse,
+		HoudiniPluginMigrationRequest
+	} from '#lib/houdini/types.ts';
 	import {
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
 		runHoudiniPluginAction
 	} from '#lib/houdini/client.ts';
-	import { readLibraryDiscoveryCache, setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
+	import {
+		readLibraryDiscoveryCache,
+		setLibraryDiscoveryCache,
+		migrateNavigationState,
+		persistMigrateNavigationState
+	} from '#lib/library-state.svelte.ts';
 
 	type MigrationState = 'idle' | 'working' | 'success' | 'error';
 
@@ -22,8 +30,15 @@
 	let discovery = $state<HoudiniDiscoveryResponse | null>(initialDiscovery);
 	let loading = $state(initialDiscovery === null);
 	let loadError = $state('');
-	let migrationState = $state<MigrationState>('idle');
-	let migrationMessage = $state('');
+	let migrationState = $state<MigrationState>(migrateNavigationState.migrationState);
+	let migrationMessage = $state(migrateNavigationState.migrationMessage);
+
+	$effect(() => {
+		migrateNavigationState.migrationState = migrationState;
+		migrateNavigationState.migrationMessage = migrationMessage;
+	});
+
+	onDestroy(persistMigrateNavigationState);
 
 	onMount(() => {
 		void loadDiscovery();

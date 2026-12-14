@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
 	import { ArrowLeft, ArrowRight, Check, Copy, MoveRight, Search, X } from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ActivationTarget } from '#lib/activation-map/types.ts';
@@ -8,6 +9,10 @@
 		PluginRecord
 	} from '#lib/houdini/types.ts';
 	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import {
+		migrateNavigationState,
+		persistMigrateNavigationState
+	} from '#lib/library-state.svelte.ts';
 
 	type MigrationState = 'idle' | 'working' | 'success' | 'error';
 	type MigrationMode = 'copy' | 'move';
@@ -30,19 +35,47 @@
 		onMigrate: (request: HoudiniPluginMigrationRequest) => void;
 	} = $props();
 
-	let selectedPluginIds = $state<string[]>([]);
-	let selectedSourceInstallIds = $state<Record<string, string>>({});
-	let selectedDestinationInstallIds = $state<string[]>([]);
-	let pluginModes = $state<Record<string, MigrationMode>>({});
-	let sourceInstallFilterIds = $state<string[] | null>(null);
-	let pluginQuery = $state('');
-	let browseMode = $state<'sources-first' | 'plugins-first'>('sources-first');
-	let previewPluginId = $state('');
-	let previewInstallId = $state('');
+	let selectedPluginIds = $state<string[]>(migrateNavigationState.selectedPluginIds);
+	let selectedSourceInstallIds = $state<Record<string, string>>(
+		migrateNavigationState.selectedSourceInstallIds
+	);
+	let selectedDestinationInstallIds = $state<string[]>(
+		migrateNavigationState.selectedDestinationInstallIds
+	);
+	let pluginModes = $state<Record<string, MigrationMode>>(migrateNavigationState.pluginModes);
+	let sourceInstallFilterIds = $state<string[] | null>(
+		migrateNavigationState.sourceInstallFilterIds
+	);
+	let pluginQuery = $state(migrateNavigationState.pluginQuery);
+	let browseMode = $state<'sources-first' | 'plugins-first'>(migrateNavigationState.browseMode);
+	let previewPluginId = $state(migrateNavigationState.previewPluginId);
+	let previewInstallId = $state(migrateNavigationState.previewInstallId);
 	let previewConfig = $state<Record<string, unknown> | null>(null);
 	let previewLoading = $state(false);
 	let previewError = $state('');
 	let previewController: AbortController | null = null;
+
+	$effect(() => {
+		migrateNavigationState.browseMode = browseMode;
+		migrateNavigationState.selectedPluginIds = [...selectedPluginIds];
+		migrateNavigationState.selectedSourceInstallIds = { ...selectedSourceInstallIds };
+		migrateNavigationState.selectedDestinationInstallIds = [...selectedDestinationInstallIds];
+		migrateNavigationState.pluginModes = { ...pluginModes };
+		migrateNavigationState.sourceInstallFilterIds = sourceInstallFilterIds
+			? [...sourceInstallFilterIds]
+			: null;
+		migrateNavigationState.pluginQuery = pluginQuery;
+		migrateNavigationState.previewPluginId = previewPluginId;
+		migrateNavigationState.previewInstallId = previewInstallId;
+	});
+
+	onDestroy(persistMigrateNavigationState);
+
+	onMount(() => {
+		if (previewPluginId && previewInstallId) {
+			void loadConfigPreview(previewPluginId, previewInstallId);
+		}
+	});
 
 	let migrationInstalls = $derived.by(() => {
 		const grouped: HoudiniInstall[] = [];
@@ -118,6 +151,21 @@
 	);
 	let pluginFirstSourceOptions = $derived(
 		pluginFirstPluginId ? configuredInstallsForPlugin(pluginFirstPluginId) : []
+	);
+	let pluginFirstSourceId = $derived(
+		pluginFirstPluginId ? sourceInstallForPlugin(pluginFirstPluginId) : ''
+	);
+	let availableDestinationInstalls = $derived(
+		migrationInstalls.filter(
+			(install: HoudiniInstall) =>
+				browseMode !== 'plugins-first' || install.id !== pluginFirstSourceId
+		)
+	);
+	let allDestinationsSelected = $derived(
+		availableDestinationInstalls.length > 0 &&
+			availableDestinationInstalls.every((install: HoudiniInstall) =>
+				selectedDestinationInstallIds.includes(install.id)
+			)
 	);
 	let destinationConflicts = $derived.by(() =>
 		selectedPlugins.reduce((count, plugin) => {
@@ -266,6 +314,9 @@
 
 	function selectPluginFirstSource(pluginId: string, sourceInstallId: string) {
 		selectedSourceInstallIds = { [pluginId]: sourceInstallId };
+		selectedDestinationInstallIds = selectedDestinationInstallIds.filter(
+			(destinationId) => destinationId !== sourceInstallId
+		);
 		void loadConfigPreview(pluginId, sourceInstallId);
 	}
 
@@ -317,13 +368,18 @@
 	}
 
 	function toggleDestination(installId: string, checked: boolean) {
+		if (browseMode === 'plugins-first' && installId === pluginFirstSourceId) return;
 		selectedDestinationInstallIds = checked
 			? [...new Set([...selectedDestinationInstallIds, installId])]
 			: selectedDestinationInstallIds.filter((id) => id !== installId);
 	}
 
 	function setAllDestinations(selected: boolean) {
-		selectedDestinationInstallIds = selected ? migrationInstalls.map((install) => install.id) : [];
+		selectedDestinationInstallIds = selected
+			? migrationInstalls
+					.filter((install) => browseMode !== 'plugins-first' || install.id !== pluginFirstSourceId)
+					.map((install) => install.id)
+			: [];
 	}
 
 	function submitMigration() {
@@ -394,6 +450,29 @@
 			{selectedDestinationInstallIds.length} destination{selectedDestinationInstallIds.length === 1
 				? ''
 				: 's'}
+		</div>
+		<div class="header-actions">
+			<button
+				type="button"
+				class="secondary-action"
+				disabled={migrationState === 'working'}
+				onclick={onClose}
+			>
+				Cancel
+			</button>
+			<button type="button" class="primary-action" disabled={!canMigrate} onclick={submitMigration}>
+				{#if selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')}
+					<MoveRight size={16} strokeWidth={1.8} aria-hidden="true" />
+				{:else}
+					<Copy size={16} strokeWidth={1.8} aria-hidden="true" />
+				{/if}
+				{migrationState === 'working'
+					? 'Applying...'
+					: selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')
+						? 'Move or copy plugin configs'
+						: 'Copy plugin configs'}
+				<ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
+			</button>
 		</div>
 	</header>
 
@@ -507,7 +586,11 @@
 							? configuredInstallsForPlugin(plugin.id)
 							: sourceInstallsForPlugin(plugin.id)}
 					{@const available = sourceOptions.length > 0}
-					<div class:plugin-unavailable={!available} class="plugin-row">
+					<div
+						class:plugin-unavailable={!available}
+						class:plugin-first-row={browseMode === 'plugins-first'}
+						class="plugin-row"
+					>
 						<label class="plugin-select">
 							{#if browseMode === 'plugins-first'}
 								<input
@@ -614,19 +697,23 @@
 					type="button"
 					class="selection-link"
 					disabled={migrationState === 'working' || !migrationInstalls.length}
-					onclick={() =>
-						setAllDestinations(selectedDestinationInstallIds.length !== migrationInstalls.length)}
+					onclick={() => setAllDestinations(!allDestinationsSelected)}
 				>
-					{selectedDestinationInstallIds.length === migrationInstalls.length ? 'Clear' : 'All'}
+					{allDestinationsSelected ? 'Clear' : 'All'}
 				</button>
 			</header>
 			<div class="install-options">
 				{#each migrationInstalls as install (install.id)}
-					<label class="check-row destination-row">
+					<label
+						class="check-row destination-row"
+						class:destination-disabled={browseMode === 'plugins-first' &&
+							install.id === pluginFirstSourceId}
+					>
 						<input
 							type="checkbox"
 							checked={selectedDestinationInstallIds.includes(install.id)}
-							disabled={migrationState === 'working'}
+							disabled={migrationState === 'working' ||
+								(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
 							onchange={(event) =>
 								toggleDestination(install.id, (event.currentTarget as HTMLInputElement).checked)}
 						/>
@@ -707,30 +794,6 @@
 			{message}
 		</p>
 	{/if}
-
-	<footer class="migrator-footer">
-		<button
-			type="button"
-			class="secondary-action"
-			disabled={migrationState === 'working'}
-			onclick={onClose}
-		>
-			Cancel
-		</button>
-		<button type="button" class="primary-action" disabled={!canMigrate} onclick={submitMigration}>
-			{#if selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')}
-				<MoveRight size={16} strokeWidth={1.8} aria-hidden="true" />
-			{:else}
-				<Copy size={16} strokeWidth={1.8} aria-hidden="true" />
-			{/if}
-			{migrationState === 'working'
-				? 'Applying...'
-				: selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')
-					? 'Move or copy plugin configs'
-					: 'Copy plugin configs'}
-			<ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
-		</button>
-	</footer>
 </section>
 
 <style>
@@ -742,8 +805,7 @@
 		color: var(--text);
 	}
 
-	.migrator-header,
-	.migrator-footer {
+	.migrator-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -827,6 +889,12 @@
 		font-size: 11px;
 	}
 
+	.header-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
 	.browse-mode {
 		display: flex;
 		flex-direction: column;
@@ -874,43 +942,40 @@
 
 	.migrator-flow {
 		display: grid;
-		min-height: 280px;
+		min-height: 300px;
 		flex: 1 1 auto;
-		grid-template-columns:
-			minmax(180px, 0.9fr)
-			minmax(260px, 1.35fr)
-			minmax(170px, 0.75fr)
-			minmax(180px, 0.9fr);
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		grid-template-rows: minmax(0, 1fr);
 		gap: 12px;
 		padding: 14px 0;
-		overflow: hidden;
+		overflow-x: auto;
+		overflow-y: hidden;
 	}
 
 	.migrator-flow.plugin-first .plugin-column {
-		grid-column: 1;
+		order: 1;
 	}
 
 	.migrator-flow.plugin-first .source-column {
-		grid-column: 2;
+		order: 2;
 	}
 
 	.migrator-flow.source-first .source-column {
-		grid-column: 1;
+		order: 1;
 	}
 
 	.migrator-flow.source-first .plugin-column {
-		grid-column: 2;
+		order: 2;
 	}
 
 	.migrator-flow.plugin-first .action-column,
 	.migrator-flow.source-first .action-column {
-		grid-column: 3;
+		order: 3;
 	}
 
 	.migrator-flow.plugin-first .destination-column,
 	.migrator-flow.source-first .destination-column {
-		grid-column: 4;
+		order: 4;
 	}
 
 	.flow-column {
@@ -1008,6 +1073,16 @@
 		background: rgba(57, 155, 130, 0.08);
 	}
 
+	.destination-disabled {
+		cursor: not-allowed;
+		opacity: 0.45;
+	}
+
+	.destination-disabled:hover {
+		border-color: rgba(211, 232, 225, 0.08);
+		background: rgba(255, 255, 255, 0.025);
+	}
+
 	.check-row input,
 	.plugin-select input {
 		position: relative;
@@ -1098,11 +1173,12 @@
 	}
 
 	.plugin-row {
+		position: relative;
 		display: grid;
 		align-items: center;
-		grid-template-columns: minmax(0, 1fr) auto auto;
+		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 8px;
-		min-height: 44px;
+		min-height: 84px;
 		padding: 7px 8px;
 		border: 1px solid rgba(211, 232, 225, 0.08);
 		border-radius: 5px;
@@ -1114,6 +1190,10 @@
 		background: rgba(57, 155, 130, 0.08);
 	}
 
+	.plugin-first-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
 	.plugin-select {
 		display: flex;
 		min-width: 0;
@@ -1122,15 +1202,32 @@
 		cursor: pointer;
 	}
 
+	.plugin-first-row .plugin-select {
+		width: 100%;
+		min-height: 44px;
+	}
+
 	.plugin-source-select {
-		max-width: 112px;
-		padding: 5px 6px;
+		width: 100%;
+		max-width: none;
+		grid-column: 1 / -1;
+		padding: 6px 7px;
 		border: 1px solid var(--line-strong);
 		border-radius: 4px;
 		background: rgba(255, 255, 255, 0.045);
 		color: var(--text-muted);
 		font: inherit;
 		font-size: 10px;
+	}
+
+	.plugin-row > :global(.availability-icon) {
+		position: absolute;
+		top: 12px;
+		right: 8px;
+	}
+
+	.plugin-first-row {
+		min-height: 44px;
 	}
 
 	.plugin-source-select:disabled {
@@ -1316,12 +1413,6 @@
 		color: #ff9c88;
 	}
 
-	.migrator-footer {
-		min-height: 64px;
-		margin-top: 8px;
-		justify-content: flex-end;
-	}
-
 	.secondary-action,
 	.primary-action {
 		display: inline-flex;
@@ -1368,22 +1459,11 @@
 	}
 
 	@media (max-width: 1100px) {
-		.migrator-flow.source-first {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			grid-template-rows: repeat(2, minmax(0, 1fr));
-			overflow: auto;
-		}
-		.migrator-flow.source-first .flow-column {
-			grid-column: auto;
-		}
-		.migrator-flow.plugin-first {
-			grid-template-columns:
-				minmax(260px, 1.35fr)
-				minmax(180px, 0.9fr)
-				minmax(170px, 0.75fr)
-				minmax(180px, 0.9fr);
-			grid-template-rows: minmax(0, 1fr);
+		.migrator-flow {
+			min-width: 900px;
+			grid-template-columns: repeat(4, minmax(210px, 1fr));
 			overflow-x: auto;
+			overflow-y: hidden;
 		}
 	}
 
@@ -1392,6 +1472,11 @@
 			align-items: flex-start;
 			flex-direction: column;
 			padding: 10px 0;
+		}
+
+		.header-actions {
+			width: 100%;
+			justify-content: flex-end;
 		}
 
 		.header-copy {
@@ -1403,21 +1488,8 @@
 			padding-left: 69px;
 		}
 
-		.migrator-flow {
-			grid-template-columns: 1fr;
-			grid-template-rows: none;
-		}
-
-		.migrator-flow.plugin-first .flow-column {
-			grid-column: auto;
-		}
-
 		.flow-column {
 			max-height: 280px;
-		}
-
-		.migrator-footer {
-			flex-wrap: wrap;
 		}
 	}
 </style>

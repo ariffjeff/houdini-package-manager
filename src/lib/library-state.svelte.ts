@@ -12,6 +12,82 @@ export const libraryNavigationState = $state({
 	focusNodeId: null as string | null
 });
 
+type MigrateNavigationState = {
+	browseMode: 'sources-first' | 'plugins-first';
+	selectedPluginIds: string[];
+	selectedSourceInstallIds: Record<string, string>;
+	selectedDestinationInstallIds: string[];
+	pluginModes: Record<string, 'copy' | 'move'>;
+	sourceInstallFilterIds: string[] | null;
+	pluginQuery: string;
+	previewPluginId: string;
+	previewInstallId: string;
+	migrationState: 'idle' | 'working' | 'success' | 'error';
+	migrationMessage: string;
+};
+
+const migrateNavigationStorageKey = 'hpm:migrate-navigation';
+
+function defaultMigrateNavigationState(): MigrateNavigationState {
+	return {
+		browseMode: 'sources-first',
+		selectedPluginIds: [],
+		selectedSourceInstallIds: {},
+		selectedDestinationInstallIds: [],
+		pluginModes: {},
+		sourceInstallFilterIds: null,
+		pluginQuery: '',
+		previewPluginId: '',
+		previewInstallId: '',
+		migrationState: 'idle',
+		migrationMessage: ''
+	};
+}
+
+function readMigrateNavigationState(): MigrateNavigationState {
+	const fallback = defaultMigrateNavigationState();
+	if (typeof window === 'undefined') return fallback;
+	try {
+		const stored = window.sessionStorage.getItem(migrateNavigationStorageKey);
+		if (!stored) return fallback;
+		const parsed = JSON.parse(stored) as Partial<MigrateNavigationState>;
+		return { ...fallback, ...parsed };
+	} catch {
+		return fallback;
+	}
+}
+
+export const migrateNavigationState = $state(readMigrateNavigationState());
+
+export function persistMigrateNavigationState(): void {
+	if (typeof window === 'undefined') return;
+	try {
+		window.sessionStorage.setItem(
+			migrateNavigationStorageKey,
+			JSON.stringify(migrateNavigationState)
+		);
+	} catch {
+		// Migration state persistence should not interrupt navigation.
+	}
+}
+
+export function resetMigrateNavigationState(): void {
+	migrateNavigationState.browseMode = 'sources-first';
+	migrateNavigationState.selectedPluginIds = [];
+	migrateNavigationState.selectedSourceInstallIds = {};
+	migrateNavigationState.selectedDestinationInstallIds = [];
+	migrateNavigationState.pluginModes = {};
+	migrateNavigationState.sourceInstallFilterIds = null;
+	migrateNavigationState.pluginQuery = '';
+	migrateNavigationState.previewPluginId = '';
+	migrateNavigationState.previewInstallId = '';
+	migrateNavigationState.migrationState = 'idle';
+	migrateNavigationState.migrationMessage = '';
+	if (typeof window !== 'undefined') {
+		window.sessionStorage.removeItem(migrateNavigationStorageKey);
+	}
+}
+
 let libraryDiscoveryCache = $state.raw<HoudiniDiscoveryResponse | null>(null);
 let libraryViewPreferenceInitialized = false;
 

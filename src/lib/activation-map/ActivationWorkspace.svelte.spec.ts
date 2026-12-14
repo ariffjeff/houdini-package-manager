@@ -1,7 +1,11 @@
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { libraryNavigationState, resetLibraryDiscoveryCache } from '../library-state.svelte';
+import {
+	libraryNavigationState,
+	resetLibraryDiscoveryCache,
+	resetMigrateNavigationState
+} from '../library-state.svelte';
 import { activityHistoryState } from '../activity/activity-history.svelte';
 import { updatePreferenceKey } from './update-checker';
 import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
@@ -220,6 +224,7 @@ afterEach(async () => {
 	await cleanup();
 	window.removeEventListener('error', ignoreResizeObserverError, true);
 	resetLibraryDiscoveryCache();
+	resetMigrateNavigationState();
 	libraryNavigationState.view = 'map';
 	libraryNavigationState.searchQuery = '';
 	libraryNavigationState.selectedNodeId = null;
