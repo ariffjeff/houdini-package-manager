@@ -27,6 +27,8 @@
 		onOpenHpmPluginFolder?: () => void;
 		pathAlias?: 'hpath' | 'HOUDINI_PATH';
 		onPathAliasChange?: (alias: 'hpath' | 'HOUDINI_PATH') => void;
+		applyHoudiniEnvFix?: boolean;
+		onHoudiniEnvFixChange?: (checked: boolean) => void;
 	};
 
 	type EditableKey = Exclude<HoudiniPackageConfigKey, 'path' | 'hpath'>;
@@ -151,7 +153,9 @@
 		onResetCustomDestination,
 		onOpenHpmPluginFolder,
 		pathAlias = 'hpath',
-		onPathAliasChange
+		onPathAliasChange,
+		applyHoudiniEnvFix = false,
+		onHoudiniEnvFixChange
 	}: Props = $props();
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
@@ -678,6 +682,23 @@
 						<option value="HOUDINI_PATH">HOUDINI_PATH</option>
 					</select>
 				</label>
+				{#if pathAlias === 'HOUDINI_PATH' && !hasConfigValue('env')}
+					<div class="package-config-path-env-warning" role="status">
+						<span>HOUDINI_PATH must be inside Env. Enable Env to apply this alias.</span>
+						<label class="package-config-path-env-fix">
+							<input
+								type="checkbox"
+								checked={applyHoudiniEnvFix}
+								disabled={disabled}
+								onchange={(event) =>
+									onHoudiniEnvFixChange?.(
+										(event.currentTarget as HTMLInputElement).checked
+									)}
+							/>
+							<span>Enable Env and normalize location</span>
+						</label>
+					</div>
+				{/if}
 				<div class="package-config-path-options">
 					{#each remoteSourceOptions as sourcePath (sourcePath)}
 						<div class="package-config-path-option-row">
@@ -1453,6 +1474,29 @@
 		background: var(--surface-raised);
 		color: var(--text);
 		font: inherit;
+	}
+
+	.package-config-path-env-warning {
+		display: grid;
+		gap: 6px;
+		padding: 7px 8px;
+		border: 1px solid rgba(240, 138, 36, 0.38);
+		border-radius: 4px;
+		background: rgba(240, 138, 36, 0.08);
+		color: #f0b76a;
+		font-size: 11px;
+	}
+
+	.package-config-path-env-fix {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		color: var(--text);
+		cursor: pointer;
+	}
+
+	.package-config-path-env-fix input {
+		accent-color: #399b82;
 	}
 
 	.package-config-path-options {

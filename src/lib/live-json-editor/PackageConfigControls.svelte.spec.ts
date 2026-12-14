@@ -38,6 +38,24 @@ describe('PackageConfigControls.svelte', () => {
 		expect(selectedAlias).toBe('HOUDINI_PATH');
 	});
 
+	it('shows and exposes an Env autofix when HOUDINI_PATH is outside Env', async () => {
+		let enabled = false;
+		render(PackageConfigControls, {
+			config: { enable: true },
+			pathAlias: 'HOUDINI_PATH',
+			applyHoudiniEnvFix: false,
+			onHoudiniEnvFixChange: (checked) => (enabled = checked)
+		});
+
+		await expect
+			.element(page.getByText(/HOUDINI_PATH must be inside Env/))
+			.toBeInTheDocument();
+		await page
+			.getByRole('checkbox', { name: 'Enable Env and normalize location' })
+			.click();
+		expect(enabled).toBe(true);
+	});
+
 	it('updates known values while preserving unknown keys', async () => {
 		let nextConfig: Record<string, unknown> | undefined;
 

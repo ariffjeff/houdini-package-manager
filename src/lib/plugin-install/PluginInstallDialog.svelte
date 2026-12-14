@@ -1286,6 +1286,10 @@
 							onResetCustomDestination={resetCustomDestination}
 							onOpenHpmPluginFolder={openHpmPluginFolder}
 							pathAlias={manifestFixState.legacyPathAlias}
+							applyHoudiniEnvFix={manifestFixState.applyPathAliasLocationFix}
+							onHoudiniEnvFixChange={(checked) => {
+								manifestFixState.applyPathAliasLocationFix = checked;
+							}}
 							onPathAliasChange={(alias) => {
 								manifestFixState.legacyPathAlias = alias;
 								if (manifestFixState.config.path !== undefined) {
@@ -1296,9 +1300,33 @@
 									if (alias === 'hpath' && nextConfig.HOUDINI_PATH !== undefined) {
 										nextConfig.hpath = nextConfig.HOUDINI_PATH;
 										delete nextConfig.HOUDINI_PATH;
-									} else if (alias === 'HOUDINI_PATH' && nextConfig.hpath !== undefined) {
-										nextConfig.HOUDINI_PATH = nextConfig.hpath;
+										if (Array.isArray(nextConfig.env)) {
+											for (const envEntry of nextConfig.env) {
+												if (envEntry && typeof envEntry === 'object') {
+													delete (envEntry as Record<string, unknown>).HOUDINI_PATH;
+												}
+											}
+										}
+									} else if (alias === 'hpath' && nextConfig.hpath === undefined) {
+										nextConfig.hpath =
+											draft.destinationChoice === 'custom'
+												? draft.customDestination
+												: requestedDestination;
+									} else if (alias === 'HOUDINI_PATH') {
 										delete nextConfig.hpath;
+										const destination =
+											draft.destinationChoice === 'custom'
+												? draft.customDestination
+												: requestedDestination;
+										if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
+											const envEntry = nextConfig.env[0];
+											if (envEntry && typeof envEntry === 'object') {
+												(envEntry as Record<string, unknown>).HOUDINI_PATH = destination;
+											}
+											delete nextConfig.HOUDINI_PATH;
+										} else {
+											nextConfig.HOUDINI_PATH = destination;
+										}
 									}
 									updateManifestConfig(nextConfig);
 								}
