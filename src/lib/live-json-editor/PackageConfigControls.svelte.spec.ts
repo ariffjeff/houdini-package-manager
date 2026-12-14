@@ -4,6 +4,26 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('removes and restores the Path key when toggled', async () => {
+		let nextConfig: Record<string, unknown> | undefined;
+		render(PackageConfigControls, {
+			config: { path: 'C:/plugins/demo', enable: true },
+			destinationChoice: 'custom',
+			customDestination: 'C:/plugins/demo',
+			pathAlias: 'hpath',
+			onChange: (config) => (nextConfig = config)
+		});
+
+		await page.getByRole('button', { name: 'Path: Choose plugin destination' }).click();
+		expect(nextConfig).toEqual({ enable: true });
+		await expect
+			.element(page.getByRole('heading', { name: /Plugin destination/ }))
+			.not.toBeInTheDocument();
+
+		await page.getByRole('button', { name: 'Path: Choose plugin destination' }).click();
+		expect(nextConfig).toEqual({ enable: true, hpath: 'C:/plugins/demo' });
+	});
+
 	it('syncs the Path package key alias through its callback', async () => {
 		let selectedAlias: 'hpath' | 'HOUDINI_PATH' | undefined;
 		render(PackageConfigControls, {

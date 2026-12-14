@@ -160,6 +160,7 @@
 	let environmentHistoryFuture = $state<unknown[]>([]);
 	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
+	let preservedPathValues = $state<Record<string, unknown>>({});
 	let pathGroupVisible = $state(true);
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
@@ -179,6 +180,49 @@
 
 	function hasConfigValue(key: string): boolean {
 		return Object.prototype.hasOwnProperty.call(config, key) && config[key] !== undefined;
+	}
+
+	function hasPathConfigValue(): boolean {
+		return hasConfigValue('path') || hasConfigValue('hpath') || hasConfigValue('HOUDINI_PATH');
+	}
+
+	function togglePathControl(): void {
+		const present = hasPathConfigValue();
+		const nextConfig = clonePackageConfig(config);
+		if (present) {
+			pathGroupVisible = false;
+			for (const key of ['path', 'hpath', 'HOUDINI_PATH']) {
+				if (Object.prototype.hasOwnProperty.call(nextConfig, key)) {
+					preservedPathValues[key] = cloneControlValue(nextConfig[key]);
+					delete nextConfig[key];
+				}
+			}
+		} else {
+			pathGroupVisible = true;
+			const preservedAliasValue = hasPreservedPathValue(pathAlias)
+				? cloneControlValue(preservedPathValues[pathAlias])
+				: Object.prototype.hasOwnProperty.call(preservedPathValues, 'path')
+					? cloneControlValue(preservedPathValues.path)
+					: Object.prototype.hasOwnProperty.call(preservedPathValues, 'hpath')
+						? cloneControlValue(preservedPathValues.hpath)
+						: Object.prototype.hasOwnProperty.call(preservedPathValues, 'HOUDINI_PATH')
+							? cloneControlValue(preservedPathValues.HOUDINI_PATH)
+							: destinationChoice === 'custom'
+								? customDestination
+								: destinationChoice;
+			nextConfig[pathAlias] =
+				typeof preservedAliasValue === 'string' && preservedAliasValue.trim()
+					? preservedAliasValue
+					: destinationChoice === 'custom'
+						? customDestination
+						: destinationChoice;
+		}
+		config = nextConfig;
+		onChange?.(nextConfig);
+	}
+
+	function hasPreservedPathValue(alias: 'hpath' | 'HOUDINI_PATH'): boolean {
+		return Object.prototype.hasOwnProperty.call(preservedPathValues, alias);
 	}
 
 	function commitConfigValue(key: EditableKey, value: unknown): void {
@@ -572,12 +616,12 @@
 				<button
 					type="button"
 					class="package-config-keyword"
-					class:is-active={pathGroupVisible}
+					class:is-active={pathGroupVisible && hasPathConfigValue()}
 					title="Choose where the plugin source is installed."
 					aria-label="Path: Choose plugin destination"
 					aria-pressed={pathGroupVisible}
 					{disabled}
-					onclick={() => (pathGroupVisible = !pathGroupVisible)}
+					onclick={togglePathControl}
 				>
 					Path
 				</button>

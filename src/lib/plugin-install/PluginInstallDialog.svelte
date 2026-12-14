@@ -1291,6 +1291,17 @@
 								if (manifestFixState.config.path !== undefined) {
 									manifestFixState.migrateLegacyPath = true;
 								}
+								if (manifestConfig) {
+									const nextConfig = { ...manifestConfig };
+									if (alias === 'hpath' && nextConfig.HOUDINI_PATH !== undefined) {
+										nextConfig.hpath = nextConfig.HOUDINI_PATH;
+										delete nextConfig.HOUDINI_PATH;
+									} else if (alias === 'HOUDINI_PATH' && nextConfig.hpath !== undefined) {
+										nextConfig.HOUDINI_PATH = nextConfig.hpath;
+										delete nextConfig.hpath;
+									}
+									updateManifestConfig(nextConfig);
+								}
 							}}
 						/>
 					{/if}
