@@ -1385,42 +1385,48 @@
 								manifestFixState.legacyPathAlias = alias;
 								if (manifestConfig && manifestConfig.path === undefined) {
 									const nextConfig = { ...manifestConfig };
-									if (alias === 'hpath' && nextConfig.HOUDINI_PATH !== undefined) {
-										nextConfig.hpath = nextConfig.HOUDINI_PATH;
-										delete nextConfig.HOUDINI_PATH;
-										if (Array.isArray(nextConfig.env)) {
-											for (const envEntry of nextConfig.env) {
-												if (envEntry && typeof envEntry === 'object') {
-													delete (envEntry as Record<string, unknown>).HOUDINI_PATH;
-												}
-											}
+									const destination =
+										draft.destinationChoice === 'custom'
+											? draft.customDestination
+											: requestedDestination;
+
+									delete nextConfig.path;
+									delete nextConfig.hpath;
+									delete nextConfig.HOUDINI_PATH;
+									if (Array.isArray(nextConfig.env)) {
+										nextConfig.env = nextConfig.env.map((entry) => {
+											if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+											const envEntry = { ...(entry as Record<string, unknown>) };
+											delete envEntry.HOUDINI_PATH;
+											return envEntry;
+										});
+									} else if (
+										nextConfig.env &&
+										typeof nextConfig.env === 'object' &&
+										!Array.isArray(nextConfig.env)
+									) {
+										const envEntry = { ...(nextConfig.env as Record<string, unknown>) };
+										delete envEntry.HOUDINI_PATH;
+										nextConfig.env = envEntry;
+									}
+
+									if (alias === 'hpath') {
+										nextConfig.hpath = destination;
+									} else if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
+										const firstEntry = nextConfig.env[0];
+										if (firstEntry && typeof firstEntry === 'object' && !Array.isArray(firstEntry)) {
+											(firstEntry as Record<string, unknown>).HOUDINI_PATH = destination;
+										} else {
+											nextConfig.env = [{ HOUDINI_PATH: destination }];
 										}
-									} else if (alias === 'hpath' && nextConfig.hpath === undefined) {
-										nextConfig.hpath =
-											draft.destinationChoice === 'custom'
-												? draft.customDestination
-												: requestedDestination;
-									} else if (alias === 'HOUDINI_PATH') {
-										const destination =
-											draft.destinationChoice === 'custom'
-												? draft.customDestination
-												: requestedDestination;
-										if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
-											const envEntry = nextConfig.env[0];
-											if (envEntry && typeof envEntry === 'object') {
-												(envEntry as Record<string, unknown>).HOUDINI_PATH = destination;
-											}
-											delete nextConfig.hpath;
-											delete nextConfig.HOUDINI_PATH;
-										} else if (
-											nextConfig.env &&
-											typeof nextConfig.env === 'object' &&
-											!Array.isArray(nextConfig.env)
-										) {
-											(nextConfig.env as Record<string, unknown>).HOUDINI_PATH = destination;
-											delete nextConfig.hpath;
-											delete nextConfig.HOUDINI_PATH;
-										}
+									} else if (
+										nextConfig.env &&
+										typeof nextConfig.env === 'object' &&
+										!Array.isArray(nextConfig.env)
+									) {
+										(nextConfig.env as Record<string, unknown>).HOUDINI_PATH = destination;
+									} else {
+										nextConfig.env = [{ HOUDINI_PATH: destination }];
 									}
 									updateManifestConfig(nextConfig);
 								}
