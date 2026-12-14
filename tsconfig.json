@@ -2,8 +2,15 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"allowArbitraryExtensions": true,
+		"allowJs": true,
+		"checkJs": false,
+		"esModuleInterop": true,
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"skipLibCheck": true,
 		"sourceMap": true,
-		"strict": true
+		"strict": true,
+		"moduleResolution": "bundler"
 	},
 	"include": ["src", "test", "*"],
 	"exclude": ["build", ".svelte-kit", "node_modules", "src/service-worker"]
