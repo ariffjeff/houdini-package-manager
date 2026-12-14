@@ -1,13 +1,13 @@
 import { browser } from '$app/environment';
 import { SvelteDate, SvelteMap } from 'svelte/reactivity';
-import type { HoudiniDiscoveryResponse, HoudiniInstall, InstallProgress } from '$lib/houdini/types';
-import type { ActivityEventStatus, InstallActivityMetadata } from '$lib/activity/types';
-import { activityHistoryState, recordActivityEvent } from '$lib/activity/activity-history.svelte';
+import type { HoudiniDiscoveryResponse, HoudiniInstall, InstallProgress } from '#lib/houdini/types';
+import type { ActivityEventStatus, InstallActivityMetadata } from '#lib/activity/types';
+import { activityHistoryState, recordActivityEvent } from '#lib/activity/activity-history.svelte';
 import {
 	getActivityHistoryRetention,
 	initializeActivitySettings
-} from '$lib/settings/activity-settings.svelte';
-import { setLibraryDiscoveryCache } from '$lib/library-state.svelte';
+} from '#lib/settings/activity-settings.svelte';
+import { setLibraryDiscoveryCache } from '#lib/library-state.svelte';
 import { runPluginInstall, type InstallWorkflowCallbacks } from './install-workflow';
 import { normalizeInstallJobRecipe } from './types';
 import type {
@@ -23,7 +23,7 @@ export type InstallJobStatus = 'working' | 'success' | 'error' | 'cancelled';
 export type InstallJobStage =
 	InstallProgress['stage'] | 'preparing' | 'finalizing' | 'complete' | 'cancelled' | 'error';
 
-export type InstallJob = {
+export class InstallJob {
 	id: string;
 	pluginId: string;
 	pluginName: string;
@@ -38,7 +38,30 @@ export type InstallJob = {
 	startedAt: string;
 	finishedAt?: string;
 	recipe?: InstallJobRecipe;
-};
+	update?: (update: Partial<InstallJob>) => void;
+	retry?: () => InstallJob | undefined;
+	cancel?: () => void;
+
+	constructor(job: Omit<InstallJob, 'update' | 'retry' | 'cancel'>) {
+		this.id = job.id;
+		this.pluginId = job.pluginId;
+		this.pluginName = job.pluginName;
+		this.version = job.version;
+		this.installIds = job.installIds;
+		this.destinationPath = job.destinationPath;
+		this.installLabels = job.installLabels;
+		this.status = job.status;
+		this.stage = job.stage;
+		this.percentage = job.percentage;
+		this.message = job.message;
+		this.startedAt = job.startedAt;
+		this.finishedAt = job.finishedAt;
+		this.recipe = job.recipe;
+		this.update = (update) => Object.assign(this, update);
+		this.retry = () => retryInstallJob(this.id);
+		this.cancel = () => cancelInstallJob(this.id);
+	}
+}
 
 export type StartInstallJobOptions = {
 	plugin: InstallDialogPlugin;
@@ -70,7 +93,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 	const installLabels = options.selection.installIds.map(
 		(installId) => options.installs.find((install) => install.id === installId)?.label ?? installId
 	);
-	const job: InstallJob = {
+	const job = new InstallJob({
 		id,
 		pluginId: options.plugin.id,
 		pluginName: options.plugin.name,
@@ -83,7 +106,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		message: 'Preparing Git checkout…',
 		startedAt: now.toISOString(),
 		recipe
-	};
+	});
 
 	const existingJobs = installJobsState.jobs;
 	const activeJobs = existingJobs.filter((candidate) => candidate.status === 'working');
@@ -99,7 +122,7 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 
 	const updateJob = (update: Partial<InstallJob>) => {
 		const activeJob = installJobsState.jobs.find((candidate) => candidate.id === id);
-		if (activeJob) Object.assign(activeJob, update);
+		activeJob?.update?.(update);
 	};
 
 	const callbacks: InstallWorkflowCallbacks = {
