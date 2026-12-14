@@ -27,8 +27,11 @@
 	import PluginDiscoverySection from './PluginDiscoverySection.svelte';
 	import {
 		cancelDiscoveryInstall,
+		clearConfigureDraft,
 		pluginDiscoveryState,
 		persistInstallQueue,
+		persistConfigureDraft,
+		readConfigureDraft,
 		setDiscoveryInstallController
 	} from './discovery-state.svelte';
 	import type { ConfigureDialogPersistedState, PluginDiscoveryCandidate } from './types';
@@ -207,8 +210,9 @@
 						  installKey(pluginDiscoveryState.installCandidate) === key
 						? pluginDiscoveryState.installCandidate
 						: null;
-			const persistedCandidate = existingCandidate?.configureState
-				? { ...candidate, configureState: existingCandidate.configureState }
+			const persistedConfigureState = existingCandidate?.configureState ?? readConfigureDraft(key);
+			const persistedCandidate = persistedConfigureState
+				? { ...candidate, configureState: persistedConfigureState }
 				: candidate;
 			if (existingIndex === -1) {
 				pluginDiscoveryState.installQueue = [
@@ -254,8 +258,9 @@
 		);
 		const existingCandidate =
 			existingIndex !== -1 ? pluginDiscoveryState.installQueue[existingIndex] : null;
-		const persistedCandidate = existingCandidate?.configureState
-			? { ...candidate, configureState: existingCandidate.configureState }
+		const persistedConfigureState = existingCandidate?.configureState ?? readConfigureDraft(key);
+		const persistedCandidate = persistedConfigureState
+			? { ...candidate, configureState: persistedConfigureState }
 			: candidate;
 		const wasAlreadyStaged = existingIndex !== -1;
 		if (existingIndex === -1) {
@@ -292,6 +297,7 @@
 			return;
 		}
 		const key = installKey(candidate);
+		persistConfigureDraft(key, state);
 		const updatedCandidate = { ...candidate, configureState: state };
 		pluginDiscoveryState.installCandidate = updatedCandidate;
 		pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map((queuedCandidate) =>
@@ -303,6 +309,7 @@
 	function removeInstallCandidate(candidate: PluginDiscoveryCandidate) {
 		if (pluginDiscoveryState.installState === 'working') return;
 		const key = installKey(candidate);
+		clearConfigureDraft(key);
 		const remaining = pluginDiscoveryState.installQueue.filter(
 			(queuedCandidate) => installKey(queuedCandidate) !== key
 		);
@@ -334,6 +341,9 @@
 	function closeInstallDialog() {
 		if (pluginDiscoveryState.installState === 'working') return;
 		pluginDiscoveryState.installDialogOpen = false;
+		for (const candidate of pluginDiscoveryState.installQueue) {
+			clearConfigureDraft(installKey(candidate));
+		}
 		pluginDiscoveryState.installQueue = [];
 		pluginDiscoveryState.activeInstallKey = '';
 		pluginDiscoveryState.installCandidate = null;
@@ -343,6 +353,7 @@
 
 	function handoffInstallCandidate(candidate: PluginDiscoveryCandidate) {
 		const submittedKey = installKey(candidate);
+		clearConfigureDraft(submittedKey);
 		const submittedIndex = pluginDiscoveryState.installQueue.findIndex(
 			(queuedCandidate) => installKey(queuedCandidate) === submittedKey
 		);
@@ -475,6 +486,7 @@
 				postInstallActions,
 				onSuccess: () => {
 					const completedKey = installKey(candidate);
+					clearConfigureDraft(completedKey);
 					const remaining = pluginDiscoveryState.installQueue.filter(
 						(queuedCandidate) => installKey(queuedCandidate) !== completedKey
 					);

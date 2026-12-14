@@ -1,8 +1,14 @@
 import { fetchPluginCatalog, resolvePluginRepositories } from './client';
 import type { InstallDialogState } from '#lib/plugin-install/types.ts';
-import type { PluginCatalogEntry, PluginDiscoveryCandidate, PluginDiscoveryResult } from './types';
+import type {
+	ConfigureDialogPersistedState,
+	PluginCatalogEntry,
+	PluginDiscoveryCandidate,
+	PluginDiscoveryResult
+} from './types';
 
 const installQueueStorageKey = 'houdini-package-manager.install-queue';
+const configureDraftStorageKey = 'houdini-package-manager.configure-drafts';
 
 function installCandidateKey(candidate: PluginDiscoveryCandidate): string {
 	if (candidate.mode === 'edit' && candidate.editContext) {
@@ -96,6 +102,43 @@ export function persistInstallQueue(): void {
 				activeKey: pluginDiscoveryState.activeInstallKey
 			})
 		);
+	} catch {}
+}
+
+export function readConfigureDraft(key: string): ConfigureDialogPersistedState | null {
+	if (typeof localStorage === 'undefined') return null;
+	try {
+		const drafts = JSON.parse(localStorage.getItem(configureDraftStorageKey) ?? '{}') as Record<
+			string,
+			ConfigureDialogPersistedState
+		>;
+		return drafts[key] ?? null;
+	} catch {
+		return null;
+	}
+}
+
+export function persistConfigureDraft(key: string, state: ConfigureDialogPersistedState): void {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		const drafts = JSON.parse(localStorage.getItem(configureDraftStorageKey) ?? '{}') as Record<
+			string,
+			ConfigureDialogPersistedState
+		>;
+		drafts[key] = state;
+		localStorage.setItem(configureDraftStorageKey, JSON.stringify(drafts));
+	} catch {}
+}
+
+export function clearConfigureDraft(key: string): void {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		const drafts = JSON.parse(localStorage.getItem(configureDraftStorageKey) ?? '{}') as Record<
+			string,
+			ConfigureDialogPersistedState
+		>;
+		delete drafts[key];
+		localStorage.setItem(configureDraftStorageKey, JSON.stringify(drafts));
 	} catch {}
 }
 
