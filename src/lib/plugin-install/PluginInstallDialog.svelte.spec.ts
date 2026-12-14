@@ -119,6 +119,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeInTheDocument();
 		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
+		expect(document.body.textContent).toContain('"hpm"');
 
 		await page.getByRole('checkbox', { name: 'Insert missing comma separators' }).click();
 		await expect

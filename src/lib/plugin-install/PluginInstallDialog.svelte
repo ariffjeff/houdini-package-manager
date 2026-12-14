@@ -20,8 +20,8 @@
 	import ConfigPreviewPanel from '$lib/live-json-editor/ConfigPreviewPanel.svelte';
 	import {
 		fixBasicJsonSyntax,
-		ingestPackageConfig,
-		inspectPackageConfig
+		inspectPackageConfig,
+		mergeHpmMetadataPreviewText
 	} from '$lib/houdini/package-ingester';
 	import {
 		correctedConfigText,
@@ -405,20 +405,13 @@
 					? manifestPreviewText
 					: draft.manifestText;
 		if (!includeHpmMetadata) return sourceText;
-		const ingestion = ingestPackageConfig(sourceText, {
-			hpath: requestedDestination,
-			applyPathFixes: false,
-			hpm: {
-				managed: true,
-				repository: plugin.repositoryUrl ?? '',
-				version: requestedVersion,
-				...(plugin.pinnedCommit ? { approvedCommit: plugin.pinnedCommit } : {}),
-				...(plugin.manifestBlobSha ? { approvedManifestBlobSha: plugin.manifestBlobSha } : {})
-			}
+		return mergeHpmMetadataPreviewText(sourceText, {
+			managed: true,
+			repository: plugin.repositoryUrl ?? '',
+			version: requestedVersion,
+			...(plugin.pinnedCommit ? { approvedCommit: plugin.pinnedCommit } : {}),
+			...(plugin.manifestBlobSha ? { approvedManifestBlobSha: plugin.manifestBlobSha } : {})
 		});
-		return (
-			ingestion.text ?? (ingestion.config ? JSON.stringify(ingestion.config, null, 2) : sourceText)
-		);
 	});
 	let destinationLockedRanges = $derived(
 		findConfigControlRanges(

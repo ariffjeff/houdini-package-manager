@@ -182,6 +182,52 @@ export function inspectPackageConfig(rawText: string): PackageConfigInspection {
 	return { rawText, config: value, recognized, fatal: false, issues };
 }
 
+export function mergeHpmMetadataPreviewText(
+	rawText: string,
+	hpm: Record<string, unknown>
+): string {
+	try {
+		const value = JSON.parse(rawText) as unknown;
+		if (isRecord(value)) {
+			const combined = mergeHpmMetadataText(rawText, value, hpm);
+			return combined;
+		}
+	} catch {
+		// Invalid JSON is preserved for the syntax issue; add a preview-only HPM block.
+	}
+
+	let inString = false;
+	let escaped = false;
+	let closingBrace = -1;
+	for (let index = rawText.length - 1; index >= 0; index -= 1) {
+		const character = rawText[index];
+		if (inString) {
+			if (escaped) escaped = false;
+			else if (character === '\\') escaped = true;
+			else if (character === '"') inString = false;
+			continue;
+		}
+		if (character === '"') {
+			inString = true;
+			continue;
+		}
+		if (character === '}') {
+			closingBrace = index;
+			break;
+		}
+	}
+	if (closingBrace < 0) return rawText;
+
+	const indentMatch = rawText.match(/(?:^|\n)([\t ]+)"/);
+	const indent = indentMatch?.[1] ?? '\t';
+	const prefix = rawText.slice(0, closingBrace);
+	const suffix = rawText.slice(closingBrace);
+	const trimmedPrefix = prefix.trimEnd();
+	const separator = trimmedPrefix.endsWith(',') ? '' : ',';
+	const hpmJson = JSON.stringify(hpm, null, indent.length).split('\n').join(`\n${indent}`);
+	return `${trimmedPrefix}${separator}\n${indent}"hpm": ${hpmJson}\n}${suffix.slice(1)}`;
+}
+
 export function ingestPackageConfig(
 	rawText: string,
 	options: PackageConfigIngestionOptions

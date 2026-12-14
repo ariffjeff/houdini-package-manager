@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fixBasicJsonSyntax, ingestPackageConfig, inspectPackageConfig } from './package-ingester';
+import {
+	fixBasicJsonSyntax,
+	ingestPackageConfig,
+	inspectPackageConfig,
+	mergeHpmMetadataPreviewText
+} from './package-ingester';
 
 const ingestionOptions = {
 	hpath: 'C:/HPM/plugins/example',
@@ -21,6 +26,21 @@ describe('package config ingester', () => {
 			'{\n    "1000": [10, 80],\n    "1200": [120, 180],\n    "1100": [24, 96]\n}'
 		);
 		expect(inspectPackageConfig(result.text).fatal).toBe(false);
+	});
+
+	it('adds HPM preview metadata without suppressing invalid JSON', () => {
+		const source =
+			'{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}';
+		const preview = mergeHpmMetadataPreviewText(source, {
+			managed: true,
+			repository: 'https://github.com/example/plugin',
+			version: 'v1.0.0'
+		});
+
+		expect(preview).toContain('"hpm"');
+		expect(preview).toContain('"managed": true');
+		expect(preview).not.toBe(source);
+		expect(inspectPackageConfig(preview).fatal).toBe(true);
 	});
 
 	it('preserves custom repository keys while adding HPM metadata', () => {
