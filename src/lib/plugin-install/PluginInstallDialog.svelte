@@ -4,6 +4,7 @@
 	import houdiniBadge from '$lib/assets/houdini_badge_flat.svg';
 	import { compareVersionLabels } from '$lib/activation-map/plugin-detail';
 	import {
+		Check,
 		FileCheck2,
 		GitCommitHorizontal,
 		ShieldCheck,
@@ -1244,6 +1245,8 @@
 								{ 'hpm-controller-highlight': hoveredConfigController === 'hpm-metadata' }
 							]}
 							aria-labelledby="install-hpm-metadata-title"
+							onpointerenter={() => (hoveredConfigController = 'hpm-metadata')}
+							onpointerleave={() => (hoveredConfigController = null)}
 						>
 							<span class="install-manifest-control-rail">
 								<input
@@ -1624,15 +1627,24 @@
 							</li>
 						{/each}
 						{#if selectedInstallCount > 0 && !manifestDraftError && manifestIssues.length === 0 && unresolvedConfigIssueCount === 0 && generatedConfigWarnings.length === 0}
-							<li>
-								<span class="install-config-issue-mark" aria-hidden="true"></span>
+							<li class="is-no-config-issues">
+								<Check
+									class="install-config-no-issues-check"
+									size={14}
+									strokeWidth={2}
+									aria-hidden="true"
+								/>
 								<span>No config issues</span>
 							</li>
 						{/if}
 					</ul>
 				</fieldset>
 				<fieldset
-					class="install-dialog-fieldset install-current-changes"
+					class={[
+						'install-dialog-fieldset',
+						'install-current-changes',
+						{ 'has-current-changes': currentChanges.length > 0 }
+					]}
 					data-testid="current-changes-section"
 				>
 					<legend>Current Changes</legend>
@@ -2081,12 +2093,23 @@
 		color: #f8b35d;
 	}
 
+	.install-config-issues-list li.is-no-config-issues:hover {
+		background: transparent;
+		color: inherit;
+	}
+
 	.install-config-issue-mark {
 		width: 5px;
 		height: 5px;
 		flex: 0 0 auto;
 		border-radius: 50%;
 		background: #f08a24;
+	}
+
+	:global(.install-config-no-issues-check) {
+		flex: 0 0 auto;
+		align-self: center;
+		color: #55b79d;
 	}
 
 	.install-text-badge {
@@ -2171,6 +2194,10 @@
 		margin: 0;
 		color: var(--text-dim);
 		font-size: 12px;
+	}
+
+	.install-current-changes.has-current-changes {
+		border-color: #55b79d;
 	}
 
 	.install-dialog-fieldset.is-missing-install-target {
@@ -2424,6 +2451,11 @@
 		margin-top: 8px;
 		padding: 10px;
 		cursor: pointer;
+	}
+
+	.install-hpm-metadata-section.hpm-controller-highlight {
+		border-color: rgba(57, 155, 130, 0.55) !important;
+		background: rgba(57, 155, 130, 0.12) !important;
 	}
 
 	.install-hpm-metadata-section > div {

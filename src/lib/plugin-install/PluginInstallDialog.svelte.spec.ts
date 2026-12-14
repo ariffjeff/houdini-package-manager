@@ -89,6 +89,13 @@ describe('PluginInstallDialog.svelte', () => {
 
 		const hpmToggle = page.getByRole('checkbox', { name: 'Apply HPM Metadata' });
 		await expect.element(hpmToggle).toBeChecked();
+		const hpmCard = hpmToggle.element().closest('label');
+		hpmCard!.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+		await vi.waitFor(() =>
+			expect(hpmCard?.classList.contains('hpm-controller-highlight')).toBe(true)
+		);
+		expect(getComputedStyle(hpmCard!).backgroundColor).toBe('rgba(57, 155, 130, 0.12)');
+		hpmCard!.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
 		const cardTitle = page.getByText('Apply HPM Metadata', { exact: true }).element();
 		cardTitle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		await expect.element(hpmToggle).not.toBeChecked();
@@ -395,6 +402,9 @@ describe('PluginInstallDialog.svelte', () => {
 	it('lists current changes and highlights their controls on hover', async () => {
 		renderDialog();
 
+		const changesSection = page.getByTestId('current-changes-section').element();
+		expect(changesSection.classList.contains('has-current-changes')).toBe(true);
+		expect(getComputedStyle(changesSection).borderColor).toBe('rgb(85, 183, 157)');
 		await expect.element(page.getByText('HPM metadata', { exact: true })).toBeInTheDocument();
 		await page.getByRole('checkbox', { name: 'Open plugin folder' }).click();
 		await page.getByRole('checkbox', { name: 'Open plugin config' }).click();
@@ -804,6 +814,8 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+
 		await expect
 			.element(
 				page.getByText(
@@ -815,5 +827,11 @@ describe('PluginInstallDialog.svelte', () => {
 		const previewColumn = document.querySelector<HTMLElement>('.install-preview-column');
 		expect(previewColumn).not.toBeNull();
 		expect(previewColumn!.classList.contains('has-generated-config-warning')).toBe(false);
+		const noIssuesCheck = document.querySelector<SVGElement>(
+			'.install-config-no-issues-check'
+		);
+		expect(noIssuesCheck).not.toBeNull();
+		expect(getComputedStyle(noIssuesCheck!).color).toBe('rgb(85, 183, 157)');
+		expect(noIssuesCheck?.closest('li')?.classList.contains('is-no-config-issues')).toBe(true);
 	});
 });
