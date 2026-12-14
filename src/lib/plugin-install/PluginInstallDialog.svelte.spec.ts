@@ -240,6 +240,9 @@ describe('PluginInstallDialog.svelte', () => {
 			.selectOptions('HOUDINI_PATH');
 		await expect.element(pathAliasSelect).toHaveValue('HOUDINI_PATH');
 		await expect
+			.element(page.getByRole('checkbox', { name: 'Replace with' }))
+			.not.toBeChecked();
+		await expect
 			.element(page.getByText(/HOUDINI_PATH must be inside Env/))
 			.toBeInTheDocument();
 		await page

@@ -1292,10 +1292,7 @@
 							}}
 							onPathAliasChange={(alias) => {
 								manifestFixState.legacyPathAlias = alias;
-								if (manifestFixState.config.path !== undefined) {
-									manifestFixState.migrateLegacyPath = true;
-								}
-								if (manifestConfig) {
+								if (manifestConfig && manifestConfig.path === undefined) {
 									const nextConfig = { ...manifestConfig };
 									if (alias === 'hpath' && nextConfig.HOUDINI_PATH !== undefined) {
 										nextConfig.hpath = nextConfig.HOUDINI_PATH;
