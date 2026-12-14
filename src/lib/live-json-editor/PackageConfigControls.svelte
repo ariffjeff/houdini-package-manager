@@ -69,7 +69,7 @@
 		{
 			key: 'enable',
 			label: 'Enable package',
-			description: 'Controls whether Houdini loads this package.',
+			description: 'Controls whether Houdini loads this package. Optional; packages are loaded by default.',
 			kind: 'boolean',
 			defaultValue: true
 		},
