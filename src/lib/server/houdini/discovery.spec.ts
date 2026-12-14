@@ -94,6 +94,19 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		).toEqual(['MISSING']);
 	});
 
+	it('recognizes Houdini-predefined package variables', () => {
+		expect(
+			findUndefinedVariableReferences(
+				{
+					path: '$HOUDINI_USER_PREF_DIR/packages/$HOUDINI_PACKAGE_DIR',
+					env: [{ HOUDINI_PACKAGE_DIR: '$HSITE/houdini20.5/packages' }]
+				},
+				{},
+				hconfigKnownVariableNames
+			)
+		).toEqual([]);
+	});
+
 	it('derives the Houdini version and build from installation roots', () => {
 		expect(parseInstallIdentity('C:/Program Files/Side Effects Software/Houdini 21.0.455')).toEqual(
 			{

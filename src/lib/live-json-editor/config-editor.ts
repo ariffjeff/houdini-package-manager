@@ -19,6 +19,7 @@ import {
 	type ParseError
 } from 'jsonc-parser';
 import type { ConfigControllerId } from './highlight-controller';
+import { isHoudiniPredefinedVariable } from '$lib/houdini/predefined-variables';
 
 export type PathAliasResolution =
 	'keep-hpath' | 'keep-HOUDINI_PATH' | 'replace-hpath' | 'replace-HOUDINI_PATH' | null;
@@ -222,7 +223,10 @@ export function findConfigErrorRanges(
 	const unresolvedPattern = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g;
 	for (const match of text.matchAll(unresolvedPattern)) {
 		const name = match[1] ?? match[2];
-		if (!Object.prototype.hasOwnProperty.call(availableVariables, name)) {
+		if (
+			!isHoudiniPredefinedVariable(name) &&
+			!Object.prototype.hasOwnProperty.call(availableVariables, name)
+		) {
 			ranges.push({
 				start: match.index,
 				end: match.index + match[0].length,

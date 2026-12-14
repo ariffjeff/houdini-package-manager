@@ -28,6 +28,7 @@ import {
 	findPathAliasConflict,
 	findPathAliasLocationIssue
 } from '../../houdini/package-config-fixes.js';
+import { houdiniPredefinedVariableNames } from '../../houdini/predefined-variables.js';
 
 export { findPathAliasConflict } from '../../houdini/package-config-fixes.js';
 
@@ -38,7 +39,7 @@ const hconfigName = isWindows ? 'hconfig.exe' : 'hconfig';
 
 // Known environment variable names used by the Houdini configuration system.
 // There is no need to add variables here that are already automatically extracted from hconfig output.
-export const hconfigKnownVariableNames = ['HOUDINI_PACKAGE_PATH'] as const;
+export const hconfigKnownVariableNames = houdiniPredefinedVariableNames;
 
 type PackageConfig = {
 	plugin: PluginRecord;

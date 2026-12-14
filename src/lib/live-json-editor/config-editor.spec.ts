@@ -297,6 +297,13 @@ describe('config editor helpers', () => {
 		);
 	});
 
+	it('recognizes Houdini-predefined variables as resolved', () => {
+		const source =
+			'{"hpath":"$HOUDINI_USER_PREF_DIR/packages/plugin","env":{"PACKAGE_DIR":"$HOUDINI_PACKAGE_DIR"},"site":"$HSITE","hfs":"$HFS"}';
+		const ranges = findConfigErrorRanges(source, {});
+		expect(ranges.some((range) => range.kind === 'variable')).toBe(false);
+	});
+
 	it('tokenizes JSON values for syntax highlighting', () => {
 		expect(highlightJsonTokens('{"enabled": true, "count": 2, "value": null}')).toEqual([
 			{ text: '{' },
