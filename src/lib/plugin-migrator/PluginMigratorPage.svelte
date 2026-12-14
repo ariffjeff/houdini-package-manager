@@ -1352,13 +1352,17 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
-		grid-template-rows: 56px 0;
+		grid-template-rows: 56px;
+		height: 56px;
 		min-height: 56px;
+		overflow: hidden;
 	}
 
 	.plugin-first-selected-row {
 		grid-template-rows: 56px 28px;
+		height: 84px;
 		min-height: 84px;
+		overflow: visible;
 	}
 
 	.plugin-migration-route {
