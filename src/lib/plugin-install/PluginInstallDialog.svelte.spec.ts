@@ -121,6 +121,12 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await page.getByRole('checkbox', { name: 'Insert missing comma separators' }).click();
 		await expect
+			.element(page.getByRole('checkbox', { name: 'Insert missing comma separators' }))
+			.toBeChecked();
+		await expect
+			.element(page.getByText('The corrected manifest is not valid JSON.', { exact: true }).first())
+			.toBeInTheDocument();
+		await expect
 			.element(
 				page
 					.getByTestId('config-issues-list')

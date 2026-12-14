@@ -142,8 +142,10 @@
 					{/if}
 					{#if manifestDraftError}
 						<p class="config-warning-error">{manifestDraftError}</p>
+					{:else if state.jsonSyntaxFixIssueText}
+						<p class="config-warning-error">{state.jsonSyntaxFixIssueText}</p>
 					{/if}
-					{#if manifestDraftError && state.jsonSyntaxFixText}
+					{#if state.jsonSyntaxFixText}
 						<label class="config-fix-toggle">
 							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
 							<span>Insert missing comma separators</span>

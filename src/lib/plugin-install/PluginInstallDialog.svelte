@@ -650,6 +650,7 @@
 		manifestFixState = createConfigFixState(parsedConfig ?? {}, {
 			defaultHpath,
 			jsonSyntaxFixText: jsonSyntaxFix.fixed ? jsonSyntaxFix.text : '',
+			jsonSyntaxFixIssueText: jsonSyntaxFix.fixed ? 'The corrected manifest is not valid JSON.' : '',
 			...manifestCorrectionContext(draft.packageFile)
 		});
 		if (!previousState) return;

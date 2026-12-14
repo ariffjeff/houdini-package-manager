@@ -42,6 +42,7 @@ export type ConfigFixState = {
 	pathAliasResolution: PathAliasResolution;
 	applyJsonSyntaxFix: boolean;
 	jsonSyntaxFixText: string;
+	jsonSyntaxFixIssueText: string;
 };
 
 export type ConfigFixStateContext = {
@@ -52,6 +53,7 @@ export type ConfigFixStateContext = {
 	undefinedVariableReferences?: string[];
 	migrateLegacyPath?: boolean;
 	jsonSyntaxFixText?: string;
+	jsonSyntaxFixIssueText?: string;
 };
 
 export type PreviewLine = {
@@ -325,7 +327,8 @@ export function createConfigFixState(
 		undefinedVariableReferences: context.undefinedVariableReferences ?? [],
 		pathAliasResolution: recommendedPathResolution(pathAliasConflict),
 		applyJsonSyntaxFix: false,
-		jsonSyntaxFixText: context.jsonSyntaxFixText ?? ''
+		jsonSyntaxFixText: context.jsonSyntaxFixText ?? '',
+		jsonSyntaxFixIssueText: context.jsonSyntaxFixIssueText ?? ''
 	};
 }
 

@@ -195,7 +195,7 @@
 					>
 				</tr>
 			{/if}
-			{#if manifestDraftError}
+			{#if state.jsonSyntaxFixText}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
 					<td class="has-fatal">
 						<div class="config-table-issue">
@@ -204,19 +204,20 @@
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
-							<span>{manifestDraftError}</span>
+							<span>{state.jsonSyntaxFixIssueText || manifestDraftError}</span>
 						</div>
 					</td>
 					<td>
-						{#if state.jsonSyntaxFixText}
-							<label class="config-fix-toggle">
-								<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
-								<span>Insert missing comma separators</span>
-							</label>
-						{:else}
-							<span class="config-table-fix-note">Correct the JSON in the editor above.</span>
-						{/if}
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
+							<span>Insert missing comma separators</span>
+						</label>
 					</td>
+				</tr>
+			{:else if manifestDraftError}
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
+					<td class="has-fatal"><span class="config-table-issue">{manifestDraftError}</span></td>
+					<td><span class="config-table-fix-note">Correct the JSON in the editor above.</span></td>
 				</tr>
 			{/if}
 			{#each state.undefinedVariableReferences as reference (reference)}
