@@ -439,6 +439,10 @@
 		color: #ff9e8d;
 	}
 
+	.config-fix-table td.has-fatal .config-table-issue :global(.config-applied-check) {
+		color: #55b79d;
+	}
+
 	.config-table-issue code,
 	.config-table-fix code {
 		color: #f0c875;

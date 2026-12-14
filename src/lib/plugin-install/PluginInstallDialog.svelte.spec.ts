@@ -128,7 +128,11 @@ describe('PluginInstallDialog.svelte', () => {
 		const syntaxCheckbox = page
 			.getByRole('checkbox', { name: 'Insert missing comma separators' })
 			.element();
-		expect(syntaxCheckbox.closest('tr')?.querySelector('.config-applied-check')).not.toBeNull();
+		const appliedIcon = syntaxCheckbox.closest('tr')?.querySelector<SVGElement>(
+			'.config-applied-check'
+		);
+		expect(appliedIcon).not.toBeNull();
+		expect(getComputedStyle(appliedIcon!).color).toBe('rgb(85, 183, 157)');
 		await expect
 			.element(page.getByText('The corrected manifest is not valid JSON.', { exact: true }).first())
 			.toBeInTheDocument();
