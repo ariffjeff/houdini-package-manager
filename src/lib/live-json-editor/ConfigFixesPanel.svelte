@@ -52,6 +52,8 @@
 				return state.applyPathAliasFix;
 			case 'deprecated-path':
 				return state.migrateLegacyPath;
+			case 'invalid-json':
+				return state.applyJsonSyntaxFix;
 			default:
 				return false;
 		}
@@ -143,9 +145,33 @@
 						</p>
 					{/if}
 					{#if manifestDraftError}
-						<p class="config-warning-error">{manifestDraftError}</p>
+						<div
+							class={[
+								'config-warning-message',
+								{ 'config-warning-applied': state.applyJsonSyntaxFix }
+							]}
+						>
+							{#if state.applyJsonSyntaxFix}
+								<Check class="config-applied-check" size={14} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span class="config-warning-error">{manifestDraftError}</span>
+						</div>
 					{:else if state.jsonSyntaxFixIssueText}
-						<p class="config-warning-error">{state.jsonSyntaxFixIssueText}</p>
+						<div
+							class={[
+								'config-warning-message',
+								{ 'config-warning-applied': state.applyJsonSyntaxFix }
+							]}
+						>
+							{#if state.applyJsonSyntaxFix}
+								<Check class="config-applied-check" size={14} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span class="config-warning-error">{state.jsonSyntaxFixIssueText}</span>
+						</div>
 					{/if}
 					{#if state.jsonSyntaxFixText}
 						<label class="config-fix-toggle">
