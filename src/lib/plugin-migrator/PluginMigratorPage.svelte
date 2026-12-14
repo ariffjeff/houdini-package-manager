@@ -705,6 +705,8 @@
 					<div
 						class:plugin-unavailable={!available}
 						class:plugin-first-row={browseMode === 'plugins-first'}
+						class:plugin-first-selected-row={browseMode === 'plugins-first' &&
+							selectedPluginIds.includes(plugin.id)}
 						class="plugin-row"
 					>
 						<label class="plugin-select" class:plugin-first-select={browseMode === 'plugins-first'}>
@@ -1349,18 +1351,23 @@
 	}
 
 	.plugin-first-row {
-		grid-template-columns: minmax(0, 1fr) 132px 34px;
+		grid-template-columns: minmax(0, 1fr) 34px;
+		grid-template-rows: 56px 28px;
+		min-height: 84px;
 	}
 
 	.plugin-migration-route {
-		grid-column: 2;
+		grid-column: 1 / -1;
+		grid-row: 2;
 		display: grid;
-		align-self: stretch;
+		width: 100%;
+		height: 28px;
 		align-items: center;
 		grid-template-columns: 42px 18px minmax(54px, 1fr);
-		gap: 5px;
-		padding: 4px 6px;
-		border-left: 1px solid rgba(211, 232, 225, 0.1);
+		gap: 4px;
+		box-sizing: border-box;
+		padding: 2px 0;
+		border-top: 1px solid rgba(211, 232, 225, 0.08);
 	}
 
 	.migration-source-chip,
@@ -1388,14 +1395,23 @@
 	}
 
 	.migration-target-grid {
-		display: grid;
+		display: flex;
 		min-width: 54px;
-		grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
+		align-items: center;
 		gap: 3px;
+		overflow-x: auto;
+		overflow-y: hidden;
+		white-space: nowrap;
+	}
+
+	.migration-target-chip,
+	.migration-target-empty {
+		flex: 0 0 24px;
 	}
 
 	.plugin-setup-button {
-		grid-column: 3;
+		grid-column: 2;
+		grid-row: 1;
 		display: grid;
 		width: 34px;
 		height: 34px;
@@ -1426,6 +1442,8 @@
 	}
 
 	.plugin-first-row .plugin-select {
+		grid-column: 1;
+		grid-row: 1;
 		width: 100%;
 		min-height: 56px;
 	}
@@ -1515,6 +1533,10 @@
 
 	.plugin-first-row {
 		min-height: 56px;
+	}
+
+	.plugin-first-selected-row {
+		min-height: 84px;
 	}
 
 	.plugin-source-select:disabled {
