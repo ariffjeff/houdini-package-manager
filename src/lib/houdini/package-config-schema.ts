@@ -2,6 +2,27 @@ export type PackageExpression<T> = Record<string, T>;
 
 export type PackagePathMethod = 'prepend' | 'append' | 'replace';
 
+export type HoudiniPackageExpressionKeyword =
+	'houdini_version' | 'houdini_os' | 'houdini_python' | 'houdini_platform_build';
+
+export type HoudiniPackageExpressionOperator = '==' | '!=' | '<' | '>' | '<=' | '>=';
+
+export const houdiniPackageExpressionKeywords = [
+	'houdini_version',
+	'houdini_os',
+	'houdini_python',
+	'houdini_platform_build'
+] as const satisfies readonly HoudiniPackageExpressionKeyword[];
+
+export const houdiniPackageExpressionOperators = [
+	'==',
+	'!=',
+	'<',
+	'>',
+	'<=',
+	'>='
+] as const satisfies readonly HoudiniPackageExpressionOperator[];
+
 export type PackagePathExpression = PackageExpression<string>;
 
 export type PackagePathEntry = string | PackagePathExpression | PackagePathOperation;

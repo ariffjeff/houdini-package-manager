@@ -124,4 +124,17 @@ describe('DeveloperPage.svelte', () => {
 		});
 		await expect.element(page.getByText('Opened packages.')).toBeInTheDocument();
 	});
+
+	it('adds a Houdini major-version compatibility expression to the package config', async () => {
+		render(DeveloperPage);
+
+		await page.getByRole('button', { name: 'Create draft' }).click();
+		await page.getByRole('button', { name: 'This major' }).click();
+
+		await expect
+			.element(
+				page.getByText("houdini_version >= '21.0' and houdini_version < '22.0'", { exact: true })
+			)
+			.toBeInTheDocument();
+	});
 });

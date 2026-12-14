@@ -220,7 +220,7 @@ export type HoudiniPluginAction =
 	  }
 	| { action: 'open-config'; pluginId: string; installId: string }
 	| { action: 'get-config'; pluginId: string; installId: string }
-	| { action: 'validate-config-paths'; pluginId: string; installId: string; configText: string }
+	| { action: 'validate-config-paths'; pluginId?: string; installId: string; configText: string }
 	| ({
 			action: 'update-config';
 			pluginId: string;

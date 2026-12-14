@@ -3,6 +3,8 @@ import {
 	clonePackageConfig,
 	type HoudiniPackageConfig,
 	houdiniPackageConfigKeys,
+	houdiniPackageExpressionKeywords,
+	houdiniPackageExpressionOperators,
 	knownPackageConfigKeys,
 	updatePackageConfigValue
 } from './package-config-schema';
@@ -46,6 +48,16 @@ describe('Houdini package config schema', () => {
 		]);
 		expect(knownPackageConfigKeys).toContain('hpm');
 		expect(houdiniPackageConfigKeys).not.toContain('version');
+	});
+
+	it('lists the package expression keywords and operators documented by Houdini', () => {
+		expect(houdiniPackageExpressionKeywords).toEqual([
+			'houdini_version',
+			'houdini_os',
+			'houdini_python',
+			'houdini_platform_build'
+		]);
+		expect(houdiniPackageExpressionOperators).toEqual(['==', '!=', '<', '>', '<=', '>=']);
 	});
 
 	it('updates a known value without mutating the source config', () => {

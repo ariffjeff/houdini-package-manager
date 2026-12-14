@@ -8,6 +8,12 @@
 	} from '#lib/houdini/client.ts';
 	import { packageConfigIssues } from '#lib/houdini/known-issues.ts';
 	import { applyPackageConfigFixes } from '#lib/houdini/package-config-fixes.ts';
+	import {
+		houdiniPackageExpressionKeywords,
+		houdiniPackageExpressionOperators,
+		type HoudiniPackageExpressionKeyword,
+		type HoudiniPackageExpressionOperator
+	} from '#lib/houdini/package-config-schema.ts';
 	import type { HoudiniDiscoveryResponse } from '#lib/houdini/types.ts';
 	import ConfigFixesPanel from '#lib/live-json-editor/ConfigFixesPanel.svelte';
 	import PackageConfigControls from '#lib/live-json-editor/PackageConfigControls.svelte';
@@ -24,6 +30,7 @@
 
 	type EditorState = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 	type ConfigEditMode = 'controls' | 'manual';
+	type CompatibilityKeyword = HoudiniPackageExpressionKeyword | 'environment';
 	type DeveloperEditor = ConfigFixState & {
 		packagePath: string;
 		state: EditorState;
@@ -42,6 +49,14 @@
 	let hoveredConfigController = $state<ConfigControllerId | null>(null);
 	let folderActionMessage = $state('');
 	let folderActionError = $state('');
+	let compatibilityKeyword = $state<CompatibilityKeyword>('houdini_version');
+	let compatibilityOperator = $state<HoudiniPackageExpressionOperator>('==');
+	let compatibilityValue = $state('');
+	let compatibilityEnvironmentName = $state('');
+	let compatibilityTarget = $state<'enable' | 'load_package_once'>('enable');
+	let missingPaths = $state<string[]>([]);
+	let missingPathValues = $state<string[]>([]);
+	let pathValidationMessage = $state('');
 	let loadingState = $state<'loading' | 'ready' | 'error'>('loading');
 	let loadingError = $state('');
 	let editor = $state<DeveloperEditor>({
@@ -92,6 +107,16 @@
 			editor.state !== 'saving' &&
 			(editMode === 'manual' ? !manualConfigError : Boolean(sourcePath.trim()))
 	);
+	let compatibilityExpression = $derived.by(() => {
+		const value = compatibilityValue.trim();
+		if (!value) return '';
+		if (compatibilityKeyword === 'environment') {
+			const environmentName = compatibilityEnvironmentName.trim();
+			if (!environmentName) return '';
+			return `$${environmentName} ${compatibilityOperator} '${value.replace(/'/g, "''")}'`;
+		}
+		return `${compatibilityKeyword} ${compatibilityOperator} '${value.replace(/'/g, "''")}'`;
+	});
 
 	onMount(() => {
 		void loadDiscovery();
@@ -126,6 +151,42 @@
 		editor.defaultHpath = value;
 	}
 
+	function applyCompatibilityPreset(
+		preset: 'all' | 'major' | 'exact' | 'windows' | 'linux' | 'macos'
+	): void {
+		let expression: boolean | string = true;
+		if (preset === 'major' && selectedInstall) {
+			const major = Number.parseInt(selectedInstall.version, 10);
+			if (Number.isFinite(major)) {
+				expression = `houdini_version >= '${selectedInstall.version}' and houdini_version < '${major + 1}.0'`;
+			}
+		} else if (preset === 'exact' && selectedInstall) {
+			expression = `houdini_version == '${selectedInstall.version}.${selectedInstall.build}'`;
+		} else if (preset === 'windows' || preset === 'linux' || preset === 'macos') {
+			expression = `houdini_os == '${preset}'`;
+		}
+
+		const nextConfig = { ...editor.config };
+		nextConfig[compatibilityTarget] = expression;
+		updateEditorConfig(nextConfig);
+		editor.message =
+			compatibilityTarget === 'enable'
+				? 'Updated the package enable expression.'
+				: 'Updated the load-package-once expression.';
+		editor.state = 'ready';
+	}
+
+	function applyCompatibilityExpression(): void {
+		if (!compatibilityExpression) return;
+		const nextConfig = { ...editor.config, [compatibilityTarget]: compatibilityExpression };
+		updateEditorConfig(nextConfig);
+		editor.message =
+			compatibilityTarget === 'enable'
+				? 'Applied the package enable expression.'
+				: 'Applied the load-package-once expression.';
+		editor.state = 'ready';
+	}
+
 	function resetManualState(text: string): void {
 		editMode = 'controls';
 		manualConfigText = text;
@@ -134,6 +195,9 @@
 	}
 
 	function resetChanges(): void {
+		missingPaths = [];
+		missingPathValues = [];
+		pathValidationMessage = '';
 		const configState = createConfigFixState(editor.config, {
 			defaultHpath: sourcePath,
 			pathAliasConflict: editor.pathAliasConflict,
@@ -150,6 +214,9 @@
 		if (!packageFile.trim()) packageFile = 'MyPlugin.json';
 		folderActionMessage = '';
 		folderActionError = '';
+		missingPaths = [];
+		missingPathValues = [];
+		pathValidationMessage = '';
 		const config: Record<string, unknown> = { enable: true };
 		if (sourcePath.trim()) config.hpath = sourcePath.trim();
 		editor = {
@@ -185,6 +252,9 @@
 		const manifest = normalizePackageFile(packageFile);
 		if (!selectedInstallId || !manifest || editor.state === 'saving') return;
 		packageFile = manifest;
+		missingPaths = [];
+		missingPathValues = [];
+		pathValidationMessage = '';
 		editor.state = 'loading';
 		editor.message = '';
 		try {
@@ -287,6 +357,15 @@
 						2
 					);
 		try {
+			const validation = await runHoudiniPluginAction({
+				action: 'validate-config-paths',
+				installId: selectedInstallId,
+				configText
+			});
+			missingPaths = validation.missingPaths ?? [];
+			missingPathValues = validation.missingPathValues ?? [];
+			pathValidationMessage =
+				missingPaths.length > 0 ? `${validation.message} The manifest can still be saved.` : '';
 			const result = await runHoudiniPluginAction({
 				action: 'update-developer-config',
 				installId: selectedInstallId,
@@ -321,7 +400,17 @@
 		<div>
 			<p class="developer-eyebrow">Plugin development</p>
 			<h1>Developer config</h1>
-			<p>Set up a local plugin package manifest for a Houdini install.</p>
+			<p>
+				Set up a local plugin package manifest for a Houdini install.
+				<a
+					class="developer-docs-link"
+					href="https://www.sidefx.com/docs/houdini/ref/plugins.html"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					Houdini package syntax
+				</a>
+			</p>
 		</div>
 		<button type="button" class="developer-primary-button" onclick={createDraft}>
 			<Plus size={15} strokeWidth={2} aria-hidden="true" />
@@ -435,6 +524,18 @@
 				{/if}
 			</p>
 		{/if}
+		{#if pathValidationMessage}
+			<p
+				class={['developer-status', { 'is-warning': missingPaths.length > 0 }]}
+				role={missingPaths.length > 0 ? 'alert' : 'status'}
+				aria-live="polite"
+			>
+				{pathValidationMessage}
+				{#if missingPathValues.length}
+					<span class="developer-package-path">{missingPathValues.join(', ')}</span>
+				{/if}
+			</p>
+		{/if}
 
 		{#if packageFile || existingConfigFound}
 			<section class="developer-workspace" aria-label="Developer manifest workspace">
@@ -480,6 +581,152 @@
 
 				<div class="developer-editor-grid">
 					<div class="developer-left-column">
+						<section
+							class="developer-compatibility"
+							aria-labelledby="developer-compatibility-title"
+						>
+							<div class="developer-compatibility-heading">
+								<div>
+									<p>Package compatibility</p>
+									<h3 id="developer-compatibility-title">Control when this package loads</h3>
+								</div>
+								<label>
+									<span>Apply to</span>
+									<select
+										aria-label="Compatibility target"
+										value={compatibilityTarget}
+										onchange={(event) =>
+											(compatibilityTarget = (event.currentTarget as HTMLSelectElement).value as
+												'enable' | 'load_package_once')}
+										disabled={editor.state === 'saving'}
+									>
+										<option value="enable">enable</option>
+										<option value="load_package_once">load_package_once</option>
+									</select>
+								</label>
+							</div>
+
+							<div class="developer-compatibility-presets" aria-label="Compatibility presets">
+								<button
+									type="button"
+									onclick={() => applyCompatibilityPreset('all')}
+									disabled={editor.state === 'saving'}
+								>
+									All builds
+								</button>
+								<button
+									type="button"
+									onclick={() => applyCompatibilityPreset('major')}
+									disabled={!selectedInstall || editor.state === 'saving'}
+								>
+									This major
+								</button>
+								<button
+									type="button"
+									onclick={() => applyCompatibilityPreset('exact')}
+									disabled={!selectedInstall || editor.state === 'saving'}
+								>
+									This build
+								</button>
+								<button
+									type="button"
+									onclick={() => applyCompatibilityPreset('windows')}
+									disabled={editor.state === 'saving'}
+								>
+									Windows
+								</button>
+								<button
+									type="button"
+									onclick={() => applyCompatibilityPreset('linux')}
+									disabled={editor.state === 'saving'}
+								>
+									Linux
+								</button>
+								<button
+									type="button"
+									onclick={() => applyCompatibilityPreset('macos')}
+									disabled={editor.state === 'saving'}
+								>
+									macOS
+								</button>
+							</div>
+
+							<div class="developer-expression-builder">
+								<label>
+									<span>Keyword</span>
+									<select
+										aria-label="Expression keyword"
+										value={compatibilityKeyword}
+										onchange={(event) =>
+											(compatibilityKeyword = (event.currentTarget as HTMLSelectElement)
+												.value as CompatibilityKeyword)}
+										disabled={editor.state === 'saving'}
+									>
+										{#each houdiniPackageExpressionKeywords as keyword (keyword)}
+											<option value={keyword}>{keyword}</option>
+										{/each}
+										<option value="environment">Environment variable</option>
+									</select>
+								</label>
+								{#if compatibilityKeyword === 'environment'}
+									<label>
+										<span>Variable</span>
+										<input
+											type="text"
+											aria-label="Expression environment variable"
+											placeholder="USE_PLUGIN"
+											bind:value={compatibilityEnvironmentName}
+											disabled={editor.state === 'saving'}
+										/>
+									</label>
+								{/if}
+								<label>
+									<span>Operator</span>
+									<select
+										aria-label="Expression operator"
+										value={compatibilityOperator}
+										onchange={(event) =>
+											(compatibilityOperator = (event.currentTarget as HTMLSelectElement)
+												.value as HoudiniPackageExpressionOperator)}
+										disabled={editor.state === 'saving'}
+									>
+										{#each houdiniPackageExpressionOperators as operator (operator)}
+											<option value={operator}>{operator}</option>
+										{/each}
+									</select>
+								</label>
+								<label>
+									<span>Value</span>
+									<input
+										type="text"
+										aria-label="Expression value"
+										placeholder={compatibilityKeyword === 'houdini_os'
+											? 'windows'
+											: compatibilityKeyword === 'houdini_python'
+												? 'python3.11'
+												: compatibilityKeyword === 'houdini_platform_build'
+													? 'gcc.12.2'
+													: compatibilityKeyword === 'environment'
+														? 'TRUE'
+														: '22.0'}
+										bind:value={compatibilityValue}
+										disabled={editor.state === 'saving'}
+									/>
+								</label>
+							</div>
+
+							<div class="developer-expression-result">
+								<code>{compatibilityExpression || 'Complete the expression fields'}</code>
+								<button
+									type="button"
+									class="developer-secondary-button"
+									disabled={!compatibilityExpression || editor.state === 'saving'}
+									onclick={applyCompatibilityExpression}
+								>
+									Apply expression
+								</button>
+							</div>
+						</section>
 						<ConfigFixesPanel
 							bind:state={editor}
 							disabled={editor.state === 'loading' ||
@@ -523,6 +770,8 @@
 							issueDescriptions={configIssueDescriptions}
 							highlightedControllerId={hoveredConfigController}
 							editable={editMode === 'manual'}
+							{missingPaths}
+							{missingPathValues}
 							onReset={resetChanges}
 							onEdit={editMode === 'manual' ? updateManualConfigText : undefined}
 							onLockedRangeHover={(range) =>
@@ -606,6 +855,19 @@
 		font-weight: 800;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
+	}
+
+	.developer-docs-link {
+		margin-left: 7px;
+		color: var(--text-muted);
+		font-size: 11px;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+	}
+
+	.developer-docs-link:hover,
+	.developer-docs-link:focus-visible {
+		color: var(--text);
 	}
 
 	.developer-primary-button,
@@ -739,6 +1001,11 @@
 		color: #a6cbb1;
 	}
 
+	.developer-status.is-warning {
+		border-color: rgba(240, 138, 36, 0.42);
+		color: var(--hpm-warning-text);
+	}
+
 	.developer-package-path {
 		display: block;
 		margin-top: 4px;
@@ -824,6 +1091,119 @@
 	.developer-workspace-header strong {
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 12px;
+	}
+
+	.developer-compatibility {
+		display: grid;
+		gap: 10px;
+		margin-bottom: 10px;
+		padding: 12px;
+		border: 1px solid rgba(57, 155, 130, 0.38);
+		border-radius: 6px;
+		background:
+			linear-gradient(135deg, rgba(57, 155, 130, 0.07), transparent 65%), rgba(0, 0, 0, 0.12);
+	}
+
+	.developer-compatibility-heading,
+	.developer-expression-result {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.developer-compatibility-heading p {
+		margin: 0 0 3px;
+		color: var(--text-dim);
+		font-size: 10px;
+		text-transform: uppercase;
+	}
+
+	.developer-compatibility-heading h3 {
+		margin: 0;
+		font-size: 13px;
+	}
+
+	.developer-compatibility-heading label {
+		display: grid;
+		gap: 4px;
+		color: var(--text-dim);
+		font-size: 10px;
+	}
+
+	.developer-compatibility-heading select,
+	.developer-expression-builder select,
+	.developer-expression-builder input {
+		min-height: 32px;
+		box-sizing: border-box;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: var(--surface);
+		color: var(--text);
+		padding: 6px 8px;
+		font: inherit;
+		font-size: 11px;
+	}
+
+	.developer-compatibility-presets {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 5px;
+	}
+
+	.developer-compatibility-presets button {
+		min-height: 30px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.025);
+		color: var(--text-muted);
+		font-size: 10px;
+		cursor: pointer;
+	}
+
+	.developer-compatibility-presets button:hover:not(:disabled),
+	.developer-compatibility-presets button:focus-visible {
+		border-color: rgba(57, 155, 130, 0.55);
+		background: rgba(57, 155, 130, 0.09);
+		color: var(--text);
+		outline: none;
+	}
+
+	.developer-expression-builder {
+		display: grid;
+		grid-template-columns: minmax(0, 1.3fr) 84px minmax(0, 1fr);
+		gap: 6px;
+	}
+
+	.developer-expression-builder:has([aria-label='Expression environment variable']) {
+		grid-template-columns: minmax(0, 1fr) minmax(90px, 0.8fr) 84px minmax(0, 1fr);
+	}
+
+	.developer-expression-builder label {
+		display: grid;
+		min-width: 0;
+		gap: 4px;
+		color: var(--text-dim);
+		font-size: 10px;
+	}
+
+	.developer-expression-builder select,
+	.developer-expression-builder input {
+		width: 100%;
+	}
+
+	.developer-expression-result {
+		align-items: flex-start;
+		padding-top: 8px;
+		border-top: 1px solid var(--line);
+	}
+
+	.developer-expression-result code {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		color: #a9d7c8;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
 	}
 
 	.developer-mode-switch {
@@ -947,6 +1327,21 @@
 		.developer-mode-switch {
 			width: 100%;
 			justify-content: space-between;
+		}
+
+		.developer-compatibility-heading,
+		.developer-expression-result {
+			align-items: flex-start;
+			flex-direction: column;
+		}
+
+		.developer-expression-builder,
+		.developer-expression-builder:has([aria-label='Expression environment variable']) {
+			grid-template-columns: 1fr;
+		}
+
+		.developer-compatibility-presets {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 </style>
