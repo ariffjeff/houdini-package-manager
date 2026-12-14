@@ -1318,8 +1318,8 @@
 		align-items: center;
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 8px;
-		min-height: 84px;
-		padding: 7px 8px;
+		min-height: 64px;
+		padding: 5px 8px;
 		border: 1px solid rgba(211, 232, 225, 0.08);
 		border-radius: 5px;
 		background: rgba(255, 255, 255, 0.025);
@@ -1366,14 +1366,14 @@
 
 	.plugin-first-row .plugin-select {
 		width: 100%;
-		min-height: 64px;
+		min-height: 56px;
 	}
 
 	.plugin-first-select {
 		position: relative;
 		align-self: stretch;
 		box-sizing: border-box;
-		min-height: 64px;
+		min-height: 56px;
 		padding-left: 34px;
 	}
 
@@ -1390,8 +1390,8 @@
 
 	.plugin-first-select::before {
 		position: absolute;
-		top: 8px;
-		bottom: 8px;
+		top: 6px;
+		bottom: 6px;
 		left: 4px;
 		width: 22px;
 		box-sizing: border-box;
@@ -1453,7 +1453,7 @@
 	}
 
 	.plugin-first-row {
-		min-height: 64px;
+		min-height: 56px;
 	}
 
 	.plugin-source-select:disabled {
