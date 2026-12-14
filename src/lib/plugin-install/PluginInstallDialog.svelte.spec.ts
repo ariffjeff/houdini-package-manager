@@ -261,11 +261,9 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByRole('checkbox', { name: 'Replace with' }))
 			.not.toBeChecked();
 		await expect
-			.element(page.getByText(/HOUDINI_PATH must be inside Env/))
+			.element(page.getByRole('button', { name: 'Enable Env for HOUDINI_PATH' }))
 			.toBeInTheDocument();
-		await page
-			.getByRole('checkbox', { name: 'Enable Env and normalize location' })
-			.click();
+		await page.getByRole('button', { name: 'Enable Env for HOUDINI_PATH' }).click();
 		await pathAliasSelect.selectOptions('hpath');
 		await expect
 			.element(page.getByRole('combobox', { name: 'Replacement alias for deprecated path' }))

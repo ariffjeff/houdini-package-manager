@@ -1,5 +1,13 @@
 <script lang="ts">
-	import { FolderOpen, Plus, Redo2, RotateCcw, Trash2, Undo2 } from '@lucide/svelte';
+	import {
+		FolderOpen,
+		Plus,
+		Redo2,
+		RotateCcw,
+		Trash2,
+		TriangleAlert,
+		Undo2
+	} from '@lucide/svelte';
 	import CheckboxToggle from '$lib/CheckboxToggle.svelte';
 	import {
 		clonePackageConfig,
@@ -27,8 +35,6 @@
 		onOpenHpmPluginFolder?: () => void;
 		pathAlias?: 'hpath' | 'HOUDINI_PATH';
 		onPathAliasChange?: (alias: 'hpath' | 'HOUDINI_PATH') => void;
-		applyHoudiniEnvFix?: boolean;
-		onHoudiniEnvFixChange?: (checked: boolean) => void;
 	};
 
 	type EditableKey = Exclude<HoudiniPackageConfigKey, 'path' | 'hpath'>;
@@ -153,9 +159,7 @@
 		onResetCustomDestination,
 		onOpenHpmPluginFolder,
 		pathAlias = 'hpath',
-		onPathAliasChange,
-		applyHoudiniEnvFix = false,
-		onHoudiniEnvFixChange
+		onPathAliasChange
 	}: Props = $props();
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
@@ -227,6 +231,29 @@
 
 	function hasPreservedPathValue(alias: 'hpath' | 'HOUDINI_PATH'): boolean {
 		return Object.prototype.hasOwnProperty.call(preservedPathValues, alias);
+	}
+
+	function enableEnvForHoudiniPath(): void {
+		const nextConfig = clonePackageConfig(config);
+		const destination =
+			destinationChoice === 'custom'
+				? customDestination
+				: destinationChoice;
+		delete nextConfig.HOUDINI_PATH;
+		if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
+			const firstEntry = nextConfig.env[0];
+			if (firstEntry && typeof firstEntry === 'object') {
+				(firstEntry as Record<string, unknown>).HOUDINI_PATH = destination;
+			} else {
+				nextConfig.env = [{ HOUDINI_PATH: destination }];
+			}
+		} else if (nextConfig.env && typeof nextConfig.env === 'object' && !Array.isArray(nextConfig.env)) {
+			(nextConfig.env as Record<string, unknown>).HOUDINI_PATH = destination;
+		} else {
+			nextConfig.env = [{ HOUDINI_PATH: destination }];
+		}
+		config = nextConfig;
+		onChange?.(nextConfig);
 	}
 
 	function commitConfigValue(key: EditableKey, value: unknown): void {
@@ -677,40 +704,38 @@
 					</div>
 					<span class="package-config-status">Configured</span>
 				</div>
-				<label class="package-config-path-alias">
+				<div class="package-config-path-alias">
 					<span>Package key</span>
-					<select
-						aria-label="Path package key"
-						value={pathAlias}
-						disabled={disabled}
-						onchange={(event) =>
-							onPathAliasChange?.(
-								(event.currentTarget as HTMLSelectElement).value as
-									| 'hpath'
-									| 'HOUDINI_PATH'
-							)}
-					>
-						<option value="hpath">hpath</option>
-						<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-					</select>
-				</label>
-				{#if pathAlias === 'HOUDINI_PATH' && !hasConfigValue('env')}
-					<div class="package-config-path-env-warning" role="status">
-						<span>HOUDINI_PATH must be inside Env. Enable Env to apply this alias.</span>
-						<label class="package-config-path-env-fix">
-							<input
-								type="checkbox"
-								checked={applyHoudiniEnvFix}
+					<div class="package-config-path-alias-control">
+						<select
+							aria-label="Path package key"
+							value={pathAlias}
+							disabled={disabled}
+							onchange={(event) =>
+								onPathAliasChange?.(
+									(event.currentTarget as HTMLSelectElement).value as
+										| 'hpath'
+										| 'HOUDINI_PATH'
+								)}
+						>
+							<option value="hpath">hpath</option>
+							<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+						</select>
+						{#if pathAlias === 'HOUDINI_PATH' && !hasConfigValue('env')}
+							<button
+								type="button"
+								class="package-config-path-env-warning"
+								aria-label="Enable Env for HOUDINI_PATH"
+								title="Enable Env control for HOUDINI_PATH"
+								data-tooltip="Enable the Env control"
 								disabled={disabled}
-								onchange={(event) =>
-									onHoudiniEnvFixChange?.(
-										(event.currentTarget as HTMLInputElement).checked
-									)}
-							/>
-							<span>Enable Env and normalize location</span>
-						</label>
+								onclick={enableEnvForHoudiniPath}
+							>
+								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+							</button>
+						{/if}
 					</div>
-				{/if}
+				</div>
 				<div class="package-config-path-options">
 					{#each remoteSourceOptions as sourcePath (sourcePath)}
 						<div class="package-config-path-option-row">
@@ -1500,27 +1525,32 @@
 		font: inherit;
 	}
 
-	.package-config-path-env-warning {
-		display: grid;
+	.package-config-path-alias-control {
+		display: flex;
+		align-items: center;
 		gap: 6px;
-		padding: 7px 8px;
+	}
+
+	.package-config-path-env-warning {
+		display: inline-flex;
+		width: 28px;
+		height: 28px;
+		align-items: center;
+		justify-content: center;
+		justify-self: end;
+		padding: 0;
 		border: 1px solid rgba(240, 138, 36, 0.38);
 		border-radius: 4px;
 		background: rgba(240, 138, 36, 0.08);
-		color: #f0b76a;
-		font-size: 11px;
-	}
-
-	.package-config-path-env-fix {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		color: var(--text);
+		color: #f08a24;
 		cursor: pointer;
 	}
 
-	.package-config-path-env-fix input {
-		accent-color: #399b82;
+	.package-config-path-env-warning:hover,
+	.package-config-path-env-warning:focus-visible {
+		border-color: #f08a24;
+		background: rgba(240, 138, 36, 0.16);
+		outline: none;
 	}
 
 	.package-config-path-options {

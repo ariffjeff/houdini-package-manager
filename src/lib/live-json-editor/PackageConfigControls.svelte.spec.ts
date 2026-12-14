@@ -52,22 +52,23 @@ describe('PackageConfigControls.svelte', () => {
 		expect(selectedAlias).toBe('HOUDINI_PATH');
 	});
 
-	it('shows and exposes an Env autofix when HOUDINI_PATH is outside Env', async () => {
-		let enabled = false;
+	it('shows a warning icon that enables Env for HOUDINI_PATH', async () => {
+		let nextConfig: Record<string, unknown> | undefined;
 		render(PackageConfigControls, {
 			config: { enable: true },
 			pathAlias: 'HOUDINI_PATH',
-			applyHoudiniEnvFix: false,
-			onHoudiniEnvFixChange: (checked) => (enabled = checked)
+			destinationChoice: 'custom',
+			customDestination: 'C:/plugins/demo',
+			onChange: (config) => (nextConfig = config)
 		});
 
-		await expect
-			.element(page.getByText(/HOUDINI_PATH must be inside Env/))
-			.toBeInTheDocument();
-		await page
-			.getByRole('checkbox', { name: 'Enable Env and normalize location' })
-			.click();
-		expect(enabled).toBe(true);
+		const warningIcon = page.getByRole('button', { name: 'Enable Env for HOUDINI_PATH' });
+		await expect.element(warningIcon).toHaveAttribute('title', 'Enable Env control for HOUDINI_PATH');
+		await warningIcon.click();
+		expect(nextConfig).toEqual({
+			enable: true,
+			env: [{ HOUDINI_PATH: 'C:/plugins/demo' }]
+		});
 	});
 
 	it('updates known values while preserving unknown keys', async () => {

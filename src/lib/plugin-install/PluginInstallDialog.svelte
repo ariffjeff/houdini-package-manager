@@ -1288,10 +1288,6 @@
 							onResetCustomDestination={resetCustomDestination}
 							onOpenHpmPluginFolder={openHpmPluginFolder}
 							pathAlias={manifestFixState.legacyPathAlias}
-							applyHoudiniEnvFix={manifestFixState.applyPathAliasLocationFix}
-							onHoudiniEnvFixChange={(checked) => {
-								manifestFixState.applyPathAliasLocationFix = checked;
-							}}
 							onPathAliasChange={(alias) => {
 								manifestFixState.legacyPathAlias = alias;
 								if (manifestConfig && manifestConfig.path === undefined) {
@@ -1313,6 +1309,7 @@
 												: requestedDestination;
 									} else if (alias === 'HOUDINI_PATH') {
 										delete nextConfig.hpath;
+										delete nextConfig.HOUDINI_PATH;
 										const destination =
 											draft.destinationChoice === 'custom'
 												? draft.customDestination
@@ -1322,9 +1319,6 @@
 											if (envEntry && typeof envEntry === 'object') {
 												(envEntry as Record<string, unknown>).HOUDINI_PATH = destination;
 											}
-											delete nextConfig.HOUDINI_PATH;
-										} else {
-											nextConfig.HOUDINI_PATH = destination;
 										}
 									}
 									updateManifestConfig(nextConfig);
