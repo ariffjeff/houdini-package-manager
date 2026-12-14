@@ -482,6 +482,21 @@
 		);
 		if (aliasLocationIssue) warnings.push(aliasLocationIssue.message);
 
+		const stalePaths = [
+			...new Set(
+				targets
+					.filter(
+						(target: ActivationTarget) =>
+							target.pluginId === plugin.id &&
+							target.packageFile === draft.packageFile
+					)
+					.flatMap((target: ActivationTarget) =>
+						[...(target.stalePaths ?? []), ...(target.missingPaths ?? [])]
+					)
+					.filter(Boolean)
+			)
+		];
+
 		const definedPathAliases: string[] = [];
 		if (hasHpath) definedPathAliases.push('hpath');
 		if (hasLegacyPath) definedPathAliases.push('path');
@@ -510,6 +525,22 @@
 				) {
 					unresolvedVariables.push(name);
 				}
+			}
+		}
+
+		if (stalePaths.length) {
+			const unresolvedMissingPaths = stalePaths.filter((stalePath) =>
+				variableEnvironments.some((variables) => {
+					const evaluatedText = evaluateConfigVariables(installPreviewText, variables)
+						.replaceAll('\\', '/')
+						.toLowerCase();
+					return evaluatedText.includes(stalePath.replaceAll('\\', '/').toLowerCase());
+				})
+			);
+			if (unresolvedMissingPaths.length) {
+				warnings.push(
+					`Package config references missing path${unresolvedMissingPaths.length === 1 ? '' : 's'}: ${unresolvedMissingPaths.join(', ')}. Restore or replace the source path.`
+				);
 			}
 		}
 
@@ -761,11 +792,25 @@
 				)
 			)
 		];
+		const sourcePathFixCandidates = [
+			...new Set(
+				targets
+					.filter(
+						(target: ActivationTarget) =>
+							target.pluginId === plugin.id &&
+							target.packageFile === packageFile &&
+							!relevantTargets.some((item) => item.packagePath === target.packagePath)
+					)
+					.flatMap((target: ActivationTarget) => target.sourcePaths ?? [])
+					.filter(Boolean)
+			)
+		];
 
 		return {
 			pathAliasConflict,
 			pathAliasLocationIssue,
 			undefinedVariableReferences,
+			sourcePathFixCandidates,
 			migrateLegacyPath:
 				relevantTargets.some((target: ActivationTarget) => target.usesLegacyPath) || undefined
 		};

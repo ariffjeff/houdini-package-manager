@@ -34,6 +34,8 @@ export type ActivationTarget = {
 	pathAliasLocationIssue?: PackagePathAliasLocationIssue;
 	undefinedVariableReferences?: string[];
 	issueKinds?: KnownIssueKind[];
+	stalePaths?: string[];
+	missingPaths?: string[];
 	origin: PackageOrigin | null;
 	note: string;
 	issues?: string[];

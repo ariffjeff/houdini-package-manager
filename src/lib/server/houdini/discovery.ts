@@ -675,6 +675,8 @@ function buildDiscoveryResponse(
 				pathAliasLocationIssue: packageConfig?.pathAliasLocationIssue ?? undefined,
 				undefinedVariableReferences: packageConfig?.undefinedVariableReferences ?? [],
 				issueKinds: packageConfig?.issueKinds ?? [],
+				stalePaths: packageConfig?.stalePaths ?? [],
+				missingPaths: packageConfig?.missingPaths ?? [],
 				origin: packageConfig?.origin ?? null,
 				issues,
 				note: packageConfig

@@ -775,6 +775,45 @@ describe('PluginInstallDialog.svelte', () => {
 		expect(onInstall).not.toHaveBeenCalled();
 	});
 
+	it('warns live for a stale path and clears the warning after correction', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/removed/plugin","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'warning',
+					artifactVersion: null,
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/packages/houdini-tools.json',
+					sourcePaths: [],
+					stalePaths: ['C:/removed/plugin'],
+					missingPaths: ['C:/removed/plugin'],
+					origin: 'user',
+					note: ''
+				}
+			]
+		});
+
+		await expect
+			.element(page.getByText(/Package config references missing path/i))
+			.toBeVisible();
+		await page.getByRole('radio', { name: 'Manual edit' }).click();
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill('{"hpath":"C:/valid/plugin","enable":true}');
+		await expect
+			.element(page.getByText(/Package config references missing path/i))
+			.not.toBeInTheDocument();
+	});
+
 	it('warns when the generated config contains a variable that cannot be resolved', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
