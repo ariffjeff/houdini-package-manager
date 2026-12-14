@@ -197,8 +197,26 @@
 			{/if}
 			{#if manifestDraftError}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
-					<td class="has-fatal"><span class="config-table-issue">{manifestDraftError}</span></td>
-					<td><span class="config-table-fix-note">Correct the JSON in the editor above.</span></td>
+					<td class="has-fatal">
+						<div class="config-table-issue">
+							{#if state.applyJsonSyntaxFix}
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>{manifestDraftError}</span>
+						</div>
+					</td>
+					<td>
+						{#if state.jsonSyntaxFixText}
+							<label class="config-fix-toggle">
+								<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
+								<span>Insert missing comma separators</span>
+							</label>
+						{:else}
+							<span class="config-table-fix-note">Correct the JSON in the editor above.</span>
+						{/if}
+					</td>
 				</tr>
 			{/if}
 			{#each state.undefinedVariableReferences as reference (reference)}

@@ -18,7 +18,11 @@
 	import ConfigFixesPanel from '$lib/live-json-editor/ConfigFixesPanel.svelte';
 	import PackageConfigControls from '$lib/live-json-editor/PackageConfigControls.svelte';
 	import ConfigPreviewPanel from '$lib/live-json-editor/ConfigPreviewPanel.svelte';
-	import { ingestPackageConfig, inspectPackageConfig } from '$lib/houdini/package-ingester';
+	import {
+		fixBasicJsonSyntax,
+		ingestPackageConfig,
+		inspectPackageConfig
+	} from '$lib/houdini/package-ingester';
 	import {
 		correctedConfigText,
 		createConfigFixState,
@@ -168,6 +172,9 @@
 		plugin.manifestPreflight?.[draft.packageFile]
 	);
 	let effectiveManifestInspectionText = $derived.by(() => {
+		if (manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText) {
+			return manifestFixState.jsonSyntaxFixText;
+		}
 		if (manifestEditMode === 'controls' && manifestConfig) {
 			return correctedConfigText(
 				manifestFixState,
@@ -183,13 +190,14 @@
 		return inspectPackageConfig(effectiveManifestInspectionText).issues;
 	});
 	let manifestDraftError = $derived.by(() => {
-		if (!draft.manifestText.trim()) {
+		const inspectedText = effectiveManifestInspectionText;
+		if (!inspectedText.trim()) {
 			return draft.manifestTextInitial
 				? 'The corrected manifest cannot be empty. Restore the inspected JSON or enter a JSON object.'
 				: '';
 		}
 		try {
-			const parsed = JSON.parse(draft.manifestText) as unknown;
+			const parsed = JSON.parse(inspectedText) as unknown;
 			if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
 				return 'The corrected manifest must have a JSON object as its root.';
 			}
@@ -637,9 +645,11 @@
 	) {
 		const parsedConfig = parseManifestObject(manifestText);
 		const previousState = preserveFixChoices ? manifestFixState : null;
+		const jsonSyntaxFix = fixBasicJsonSyntax(manifestText);
 		manifestConfig = parsedConfig;
 		manifestFixState = createConfigFixState(parsedConfig ?? {}, {
 			defaultHpath,
+			jsonSyntaxFixText: jsonSyntaxFix.fixed ? jsonSyntaxFix.text : '',
 			...manifestCorrectionContext(draft.packageFile)
 		});
 		if (!previousState) return;
@@ -657,6 +667,8 @@
 		manifestFixState.migrateLegacyPath =
 			previousState.migrateLegacyPath &&
 			Object.prototype.hasOwnProperty.call(parsedConfig ?? {}, 'path');
+		manifestFixState.applyJsonSyntaxFix =
+			previousState.applyJsonSyntaxFix && Boolean(manifestFixState.jsonSyntaxFixText);
 		manifestFixState.legacyPathAlias = previousState.legacyPathAlias;
 		manifestFixState.pathAliasResolution = previousState.pathAliasResolution;
 	}
@@ -870,11 +882,17 @@
 			.filter((install: HoudiniInstall) => draft.selectedInstallIds.includes(install.id))
 			.map((install: HoudiniInstall) => install.id);
 		const correctedText =
-			manifestEditMode === 'controls' && manifestConfig ? manifestPreviewText : draft.manifestText;
+			manifestEditMode === 'controls'
+				? manifestFixState.applyJsonSyntaxFix
+					? effectiveManifestInspectionText
+					: manifestConfig
+						? manifestPreviewText
+						: draft.manifestText
+				: draft.manifestText;
 		const hasCorrectedManifest =
 			draft.manifestText !== draft.manifestTextInitial ||
 			(manifestEditMode === 'controls' &&
-				Boolean(manifestConfig && correctedText !== draft.manifestText));
+				Boolean(correctedText !== draft.manifestText));
 		const selection: InstallDialogSelection = {
 			packageFile: draft.packageFile,
 			version: requestedVersion,

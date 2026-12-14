@@ -143,6 +143,12 @@
 					{#if manifestDraftError}
 						<p class="config-warning-error">{manifestDraftError}</p>
 					{/if}
+					{#if manifestDraftError && state.jsonSyntaxFixText}
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
+							<span>Insert missing comma separators</span>
+						</label>
+					{/if}
 					{#if state.undefinedVariableReferences.length}
 						<ul>
 							{#each state.undefinedVariableReferences as reference (reference)}

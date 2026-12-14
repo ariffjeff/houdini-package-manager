@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingestPackageConfig, inspectPackageConfig } from './package-ingester';
+import { fixBasicJsonSyntax, ingestPackageConfig, inspectPackageConfig } from './package-ingester';
 
 const ingestionOptions = {
 	hpath: 'C:/HPM/plugins/example',
@@ -11,6 +11,18 @@ const ingestionOptions = {
 };
 
 describe('package config ingester', () => {
+	it('fixes missing commas between object properties', () => {
+		const source =
+			'{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}';
+		const result = fixBasicJsonSyntax(source);
+
+		expect(result.fixed).toBe(true);
+		expect(result.text).toBe(
+			'{\n    "1000": [10, 80],\n    "1200": [120, 180],\n    "1100": [24, 96]\n}'
+		);
+		expect(inspectPackageConfig(result.text).fatal).toBe(false);
+	});
+
 	it('preserves custom repository keys while adding HPM metadata', () => {
 		const result = ingestPackageConfig(
 			JSON.stringify({

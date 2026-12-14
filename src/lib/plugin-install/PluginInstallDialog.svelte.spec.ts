@@ -95,7 +95,8 @@ describe('PluginInstallDialog.svelte', () => {
 					issues: []
 				},
 				'invalid.json': {
-					content: '{"hpath":',
+					content:
+						'{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}',
 					recognized: true,
 					fatal: false,
 					issues: []
@@ -117,6 +118,15 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeInTheDocument();
 		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
+
+		await page.getByRole('checkbox', { name: 'Insert missing comma separators' }).click();
+		await expect
+			.element(
+				page
+					.getByTestId('config-issues-list')
+					.getByText('The corrected manifest is not valid JSON.', { exact: true })
+			)
+			.not.toBeInTheDocument();
 	});
 
 	it('shows the selected tag date below the version', async () => {

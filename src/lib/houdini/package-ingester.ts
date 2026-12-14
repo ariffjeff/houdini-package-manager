@@ -42,6 +42,83 @@ export type PackageConfigIngestionResult = {
 	text?: string;
 };
 
+export function fixBasicJsonSyntax(rawText: string): { text: string; fixed: boolean } {
+	try {
+		const value = JSON.parse(rawText) as unknown;
+		if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+			return { text: rawText, fixed: false };
+		}
+	} catch {
+		// Continue with conservative comma insertion candidates.
+	}
+
+	let working = rawText;
+	for (let pass = 0; pass < 20; pass += 1) {
+		const removal = removeTrailingCommas(working);
+		if (removal.fixed) working = removal.text;
+
+		let inString = false;
+		let escaped = false;
+		for (let index = 0; index < working.length; index += 1) {
+			const character = working[index];
+			if (inString) {
+				if (escaped) escaped = false;
+				else if (character === '\\') escaped = true;
+				else if (character === '"') inString = false;
+				continue;
+			}
+			if (character === '"') {
+				inString = true;
+				continue;
+			}
+			if (!/\s/.test(character)) continue;
+
+			const candidate = `${working.slice(0, index)},${working.slice(index)}`;
+			const valid = isJsonObject(candidate);
+			if (valid) return { text: candidate, fixed: true };
+		}
+
+		if (removal.fixed) continue;
+		break;
+	}
+
+	return isJsonObject(working) && working !== rawText ? { text: working, fixed: true } : { text: rawText, fixed: false };
+}
+
+function isJsonObject(text: string): boolean {
+	try {
+		const value = JSON.parse(text) as unknown;
+		return typeof value === 'object' && value !== null && !Array.isArray(value);
+	} catch {
+		return false;
+	}
+}
+
+function removeTrailingCommas(text: string): { text: string; fixed: boolean } {
+	let inString = false;
+	let escaped = false;
+	for (let index = 0; index < text.length; index += 1) {
+		const character = text[index];
+		if (inString) {
+			if (escaped) escaped = false;
+			else if (character === '\\') escaped = true;
+			else if (character === '"') inString = false;
+			continue;
+		}
+		if (character === '"') {
+			inString = true;
+			continue;
+		}
+		if (character !== ',') continue;
+
+		const next = text.slice(index + 1).match(/^\s*([}\]])/)?.[1];
+		if (next) {
+			return { text: `${text.slice(0, index)}${text.slice(index + 1)}`, fixed: true };
+		}
+	}
+	return { text, fixed: false };
+}
+
 export function inspectPackageConfig(rawText: string): PackageConfigInspection {
 	let value: unknown;
 	try {
