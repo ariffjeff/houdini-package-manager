@@ -58,9 +58,10 @@ describe('PackageConfigControls.svelte', () => {
 			pathAlias: 'hpath'
 		});
 
-		await expect
-			.element(page.getByRole('heading', { name: /Plugin destination/ }))
-			.not.toBeInTheDocument();
+		expect(
+			document.querySelector('.package-config-path-card:not(.package-config-destination-fallback)')
+		).toBeNull();
+		await expect.element(page.getByText('Custom folder', { exact: true })).toBeInTheDocument();
 	});
 
 	it('makes the whole boolean control card toggleable', async () => {
@@ -89,12 +90,15 @@ describe('PackageConfigControls.svelte', () => {
 
 		await page.getByRole('button', { name: 'Path: Choose plugin destination' }).click();
 		expect(nextConfig).toEqual({ enable: true });
-		await expect
-			.element(page.getByRole('heading', { name: /Plugin destination/ }))
-			.not.toBeInTheDocument();
+		expect(
+			document.querySelector('.package-config-path-card:not(.package-config-destination-fallback)')
+		).toBeNull();
 
 		await page.getByRole('button', { name: 'Path: Choose plugin destination' }).click();
 		expect(nextConfig).toEqual({ enable: true, hpath: 'C:/plugins/demo' });
+		expect(
+			document.querySelector('.package-config-path-card:not(.package-config-destination-fallback)')
+		).not.toBeNull();
 	});
 
 	it('syncs the Path package key alias through its callback', async () => {

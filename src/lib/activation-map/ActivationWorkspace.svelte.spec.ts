@@ -1331,7 +1331,9 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await page.getByRole('checkbox', { name: 'Show non-tagged commits' }).click();
 		await page.getByRole('button', { name: 'All', exact: true }).click();
-		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('dialog').getByText('HPM', { exact: true }))
+			.toBeInTheDocument();
 		await expect.element(page.getByText('→', { exact: true })).toHaveLength(2);
 		await expect.element(page.getByText('c99890d', { exact: true })).toHaveLength(1);
 

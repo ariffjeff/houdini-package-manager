@@ -715,6 +715,93 @@
 	{/if}
 
 	<div class="package-config-card-list">
+		{#if !pathGroupVisible}
+			<section
+				class="package-config-card package-config-path-card package-config-destination-fallback"
+				class:hpm-controller-highlight={highlightedControllerId === 'plugin-destination'}
+				aria-labelledby="package-destination-control-title"
+			>
+				<div class="package-config-card-heading">
+					<div>
+						<h3 id="package-destination-control-title">
+							<code>Destination</code>
+							<span>Plugin destination</span>
+						</h3>
+						<p>Git will clone or update the remote source at this exact folder.</p>
+					</div>
+				</div>
+				<div class="package-config-path-options">
+					{#each remoteSourceOptions as sourcePath (sourcePath)}
+						<div class="package-config-path-option-row">
+							<label class="package-config-path-option">
+								<input
+									type="radio"
+									name="package-config-destination-fallback"
+									checked={destinationChoice === sourcePath}
+									disabled={disabled}
+									onchange={() => onDestinationChange?.(sourcePath)}
+								/>
+								<span>
+									<strong
+										>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
+									>
+									<small>{sourcePath}</small>
+								</span>
+							</label>
+							{#if sourcePath === hpmPluginDestination && onOpenHpmPluginFolder}
+								<button
+									type="button"
+									class="package-config-icon-button"
+									title="Open HPM plugin folder"
+									aria-label="Open HPM plugin folder"
+									disabled={disabled || hpmFolderActionState === 'working'}
+									onclick={onOpenHpmPluginFolder}
+								>
+									<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
+								</button>
+							{/if}
+						</div>
+					{/each}
+					<label class="package-config-path-option package-config-custom-option">
+						<input
+							type="radio"
+							name="package-config-destination-fallback"
+							checked={destinationChoice === 'custom'}
+							disabled={disabled}
+							onchange={() => onDestinationChange?.('custom')}
+						/>
+						<span>
+							<strong>Custom folder</strong>
+							<div class="package-config-path-custom-control">
+								<input
+									type="text"
+									aria-label="Custom plugin destination"
+									value={customDestination}
+									readonly={destinationChoice !== 'custom'}
+									disabled={disabled}
+									onclick={() => onActivateCustomDestination?.()}
+									onfocus={() => onActivateCustomDestination?.()}
+									oninput={(event) =>
+										onCustomDestinationChange?.(
+											(event.currentTarget as HTMLInputElement).value
+										)}
+								/>
+								<button
+									type="button"
+									class="package-config-icon-button"
+									title="Reset custom destination"
+									aria-label="Reset custom destination"
+									disabled={disabled || !customDestinationChanged}
+									onclick={onResetCustomDestination}
+								>
+									<RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
+								</button>
+							</div>
+						</span>
+					</label>
+				</div>
+			</section>
+		{/if}
 		{#if pathGroupVisible}
 			<section
 				class="package-config-card package-config-path-card"
