@@ -113,6 +113,7 @@ describe('PluginInstallDialog.svelte', () => {
 					.getByText('The corrected manifest is not valid JSON.', { exact: true })
 			)
 			.toBeInTheDocument();
+		expect(document.body.textContent).not.toContain('Package manifest is not valid JSON');
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
 			.toBeInTheDocument();

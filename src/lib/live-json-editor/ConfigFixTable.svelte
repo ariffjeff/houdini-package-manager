@@ -63,7 +63,8 @@
 		</thead>
 		<tbody>
 			{#each manifestIssues as issue (issue.code)}
-				<tr
+				{#if issue.code !== 'invalid-json'}
+					<tr
 					class={[
 						{
 							'hpm-controller-highlight':
@@ -72,9 +73,7 @@
 								(issue.code === 'path-alias-conflict' &&
 									highlightedControllerId === 'path-alias-conflict') ||
 								(issue.code === 'path-alias-location' &&
-									highlightedControllerId === 'path-alias-location') ||
-								(issue.code === 'invalid-json' &&
-									highlightedControllerId === 'manifest-draft-error')
+									highlightedControllerId === 'path-alias-location')
 						}
 					]}
 				>
@@ -179,7 +178,8 @@
 							<span class="config-table-fix-note">{issueFix(issue)}</span>
 						{/if}
 					</td>
-				</tr>
+					</tr>
+				{/if}
 			{/each}
 
 			{#if manifestUninspected}
