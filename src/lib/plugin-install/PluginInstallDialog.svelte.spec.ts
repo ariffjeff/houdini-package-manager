@@ -894,6 +894,12 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect.element(page.getByText(/Package config references missing path/i)).toBeVisible();
 		const missingPathToken = page.getByText('C:/removed/plugin', { exact: true }).element();
 		expect(missingPathToken.classList.contains('config-error-token')).toBe(true);
+		await page.getByRole('button', { name: 'Apply config', exact: true }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
+			.toBeVisible();
+		await expect.element(page.getByText('Configure page issues', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Go back', exact: true }).click();
 		await page.getByRole('radio', { name: 'Manual edit' }).click();
 		await page
 			.getByRole('textbox', { name: 'Corrected package manifest JSON' })

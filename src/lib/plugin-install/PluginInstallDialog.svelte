@@ -1121,8 +1121,9 @@
 
 	function requestSubmitInstall() {
 		if (
-			mode === 'edit' &&
-			(livePathValidationState === 'validating' || livePathValidationTimeout !== null)
+			configurePageHasIssues ||
+			livePathValidationState === 'validating' ||
+			livePathValidationTimeout !== null
 		) {
 			applyConfigPreviewOpen = true;
 			return;
@@ -1131,7 +1132,7 @@
 	}
 
 	function confirmApplyConfig() {
-		if (livePathValidationState === 'validating') return;
+		if (livePathValidationState === 'validating' || !canInstall) return;
 		applyConfigPreviewOpen = false;
 		submitInstall();
 	}
@@ -1296,6 +1297,7 @@
 								class="install-blocked-action-hover"
 								tabindex="-1"
 								aria-label="Why action is blocked"
+								onclick={() => (applyConfigPreviewOpen = true)}
 								onpointerenter={() => (hoveredConfigController = 'config-issues')}
 								onpointerleave={() => {
 									if (hoveredConfigController === 'config-issues') hoveredConfigController = null;
@@ -2063,6 +2065,33 @@
 							</span>
 						</div>
 					</div>
+					{#if configurePageHasIssues}
+						<div class="apply-config-preview-process is-warning">
+							<TriangleAlert
+								size={18}
+								strokeWidth={2}
+								class="apply-config-preview-warning"
+								aria-label="Configure page issues"
+							/>
+							<div>
+								<strong>Configure page issues</strong>
+								<span>Review the Issue Summary before continuing.</span>
+							</div>
+						</div>
+					{:else}
+						<div class="apply-config-preview-process">
+							<Check
+								size={18}
+								strokeWidth={2}
+								class="apply-config-preview-success"
+								aria-label="Configure page checks complete"
+							/>
+							<div>
+								<strong>Configure page issues</strong>
+								<span>No unresolved issues found.</span>
+							</div>
+						</div>
+					{/if}
 				</div>
 				<div class="apply-config-preview-actions">
 					<button
@@ -2076,12 +2105,21 @@
 						type="button"
 						class={[
 							'dialog-primary-button',
-							{ 'apply-config-preview-warning-button': liveMissingPaths.length }
+							{
+								'apply-config-preview-warning-button':
+									liveMissingPaths.length || configurePageHasIssues
+							}
 						]}
-						disabled={livePathValidationState === 'validating'}
+						disabled={livePathValidationState === 'validating' || !canInstall}
 						onclick={confirmApplyConfig}
 					>
-						{liveMissingPaths.length ? 'Apply anyway' : 'Apply config'}
+						{liveMissingPaths.length || configurePageHasIssues
+							? mode === 'edit'
+								? 'Apply anyway'
+								: 'Install anyway'
+							: mode === 'edit'
+								? 'Apply config'
+								: 'Install plugin'}
 					</button>
 				</div>
 			</dialog>
