@@ -120,13 +120,13 @@
 		return `${compatibilityKeyword} ${compatibilityOperator} '${value.replace(/'/g, "''")}'`;
 	});
 	let compatibilityInstallOptions = $derived.by(() => {
-		const options = new Map<string, { version: string; label: string }>();
+		const options: Array<{ version: string; label: string }> = [];
 		for (const install of discovery?.installs ?? []) {
-			if (!options.has(install.version)) {
-				options.set(install.version, { version: install.version, label: install.label });
+			if (!options.some((option) => option.version === install.version)) {
+				options.push({ version: install.version, label: install.label });
 			}
 		}
-		return [...options.values()].sort((left, right) => left.version.localeCompare(right.version));
+		return options.sort((left, right) => left.version.localeCompare(right.version));
 	});
 	let compatibilitySelectedExpression = $derived.by(() =>
 		compatibilitySelectedVersions.map((version) => `houdini_version == '${version}'`).join(' or ')
