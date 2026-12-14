@@ -6,6 +6,7 @@
 	import { Download, Pencil, X } from '@lucide/svelte';
 	import type { ActivationTarget, PluginRecord } from '$lib/activation-map/types';
 	import type { HoudiniInstall } from '$lib/houdini/types';
+	import { setLibraryDiscoveryCache } from '$lib/library-state.svelte';
 	import {
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
@@ -393,6 +394,7 @@
 				});
 				const discovery = result.discovery;
 				if (!discovery) throw new Error('The updated config could not be rescanned.');
+				setLibraryDiscoveryCache(discovery);
 				setDiscoveryState(discovery.installs, discovery.plugins, discovery.targets);
 				pluginDiscoveryState.installState = 'success';
 				pluginDiscoveryState.installMessage = result.message;

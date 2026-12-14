@@ -5,6 +5,7 @@ import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/type
 import { cancelInstallJob, installJobsState } from '$lib/plugin-install/install-jobs.svelte';
 import type { PluginDiscoveryCandidate } from './types';
 import { persistInstallQueue, pluginDiscoveryState } from './discovery-state.svelte';
+import { readLibraryDiscoveryCache, resetLibraryDiscoveryCache } from '$lib/library-state.svelte';
 import PluginDiscoveryPage from './PluginDiscoveryPage.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -119,6 +120,7 @@ afterEach(() => {
 	pluginDiscoveryState.installState = 'idle';
 	pluginDiscoveryState.installMessage = '';
 	localStorage.removeItem('houdini-package-manager.install-queue');
+	resetLibraryDiscoveryCache();
 	vi.clearAllMocks();
 });
 
@@ -254,5 +256,6 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			})
 		);
 		expect(pluginDiscoveryState.installQueue).toEqual([]);
+		expect(readLibraryDiscoveryCache()).toBe(discovery);
 	});
 });
