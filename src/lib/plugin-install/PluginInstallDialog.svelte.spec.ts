@@ -232,6 +232,17 @@ describe('PluginInstallDialog.svelte', () => {
 			expect(aliasSelect?.disabled).toBe(false);
 			expect(aliasSelect?.closest('label')?.classList.contains('config-fix-toggle')).toBe(true);
 		}
+
+		const pathAliasSelect = page.getByRole('combobox', { name: 'Path package key' });
+		await expect.element(pathAliasSelect).toHaveValue('hpath');
+		await page
+			.getByRole('combobox', { name: 'Replacement alias for deprecated path' })
+			.selectOptions('HOUDINI_PATH');
+		await expect.element(pathAliasSelect).toHaveValue('HOUDINI_PATH');
+		await pathAliasSelect.selectOptions('hpath');
+		await expect
+			.element(page.getByRole('combobox', { name: 'Replacement alias for deprecated path' }))
+			.toHaveValue('hpath');
 	});
 
 	it('styles config issues and highlights their related controls on hover', async () => {

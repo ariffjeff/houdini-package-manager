@@ -4,6 +4,20 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('syncs the Path package key alias through its callback', async () => {
+		let selectedAlias: 'hpath' | 'HOUDINI_PATH' | undefined;
+		render(PackageConfigControls, {
+			config: {},
+			pathAlias: 'hpath',
+			onPathAliasChange: (alias) => (selectedAlias = alias)
+		});
+
+		const aliasSelect = page.getByRole('combobox', { name: 'Path package key' });
+		await aliasSelect.selectOptions('HOUDINI_PATH');
+		await expect.element(aliasSelect).toHaveValue('HOUDINI_PATH');
+		expect(selectedAlias).toBe('HOUDINI_PATH');
+	});
+
 	it('updates known values while preserving unknown keys', async () => {
 		let nextConfig: Record<string, unknown> | undefined;
 

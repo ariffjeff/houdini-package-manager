@@ -1285,6 +1285,13 @@
 							onActivateCustomDestination={activateCustomDestination}
 							onResetCustomDestination={resetCustomDestination}
 							onOpenHpmPluginFolder={openHpmPluginFolder}
+							pathAlias={manifestFixState.legacyPathAlias}
+							onPathAliasChange={(alias) => {
+								manifestFixState.legacyPathAlias = alias;
+								if (manifestFixState.config.path !== undefined) {
+									manifestFixState.migrateLegacyPath = true;
+								}
+							}}
 						/>
 					{/if}
 				{/if}

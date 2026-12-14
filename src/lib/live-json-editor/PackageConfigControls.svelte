@@ -25,6 +25,8 @@
 		onActivateCustomDestination?: () => void;
 		onResetCustomDestination?: () => void;
 		onOpenHpmPluginFolder?: () => void;
+		pathAlias?: 'hpath' | 'HOUDINI_PATH';
+		onPathAliasChange?: (alias: 'hpath' | 'HOUDINI_PATH') => void;
 	};
 
 	type EditableKey = Exclude<HoudiniPackageConfigKey, 'path' | 'hpath'>;
@@ -147,7 +149,9 @@
 		onCustomDestinationChange,
 		onActivateCustomDestination,
 		onResetCustomDestination,
-		onOpenHpmPluginFolder
+		onOpenHpmPluginFolder,
+		pathAlias = 'hpath',
+		onPathAliasChange
 	}: Props = $props();
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
@@ -613,6 +617,23 @@
 					</div>
 					<span class="package-config-status">Configured</span>
 				</div>
+				<label class="package-config-path-alias">
+					<span>Package key</span>
+					<select
+						aria-label="Path package key"
+						value={pathAlias}
+						disabled={disabled}
+						onchange={(event) =>
+							onPathAliasChange?.(
+								(event.currentTarget as HTMLSelectElement).value as
+									| 'hpath'
+									| 'HOUDINI_PATH'
+							)}
+					>
+						<option value="hpath">hpath</option>
+						<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+					</select>
+				</label>
 				<div class="package-config-path-options">
 					{#each remoteSourceOptions as sourcePath (sourcePath)}
 						<div class="package-config-path-option-row">
@@ -1364,6 +1385,30 @@
 			linear-gradient(135deg, rgba(57, 155, 130, 0.08), transparent 55%),
 			rgba(0, 0, 0, 0.16);
 		box-shadow: inset 3px 0 rgba(57, 155, 130, 0.35);
+	}
+
+	.package-config-path-alias {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 7px 8px;
+		border: 1px solid rgba(57, 155, 130, 0.22);
+		border-radius: 4px;
+		background: rgba(57, 155, 130, 0.05);
+		color: var(--text-muted);
+		font-size: 11px;
+	}
+
+	.package-config-path-alias select {
+		min-width: 132px;
+		height: 30px;
+		padding: 4px 7px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: var(--surface-raised);
+		color: var(--text);
+		font: inherit;
 	}
 
 	.package-config-path-options {
