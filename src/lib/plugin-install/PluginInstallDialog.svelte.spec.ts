@@ -124,9 +124,7 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await vi.waitFor(() => expect(validateMock).toHaveBeenCalled());
 		const callCount = validateMock.mock.calls.length;
-		await page
-			.getByRole('combobox', { name: 'Path package key' })
-			.selectOptions('HOUDINI_PATH');
+		await page.getByRole('combobox', { name: 'Path package key' }).selectOptions('HOUDINI_PATH');
 		await new Promise((resolve) => window.setTimeout(resolve, 500));
 		expect(validateMock).toHaveBeenCalledTimes(callCount);
 	});
@@ -204,8 +202,7 @@ describe('PluginInstallDialog.svelte', () => {
 					issues: []
 				},
 				'invalid.json': {
-					content:
-						'{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}',
+					content: '{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}',
 					recognized: true,
 					fatal: false,
 					issues: []
@@ -213,7 +210,9 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-		await page.getByRole('combobox', { name: 'Houdini package manifest' }).selectOptions('invalid.json');
+		await page
+			.getByRole('combobox', { name: 'Houdini package manifest' })
+			.selectOptions('invalid.json');
 
 		await expect
 			.element(
@@ -236,9 +235,9 @@ describe('PluginInstallDialog.svelte', () => {
 		const syntaxCheckbox = page
 			.getByRole('checkbox', { name: 'Insert missing comma separators' })
 			.element();
-		const appliedIcon = syntaxCheckbox.closest('tr')?.querySelector<SVGElement>(
-			'.config-applied-check'
-		);
+		const appliedIcon = syntaxCheckbox
+			.closest('tr')
+			?.querySelector<SVGElement>('.config-applied-check');
 		expect(appliedIcon).not.toBeNull();
 		expect(getComputedStyle(appliedIcon!).color).toBe('rgb(85, 183, 157)');
 		await expect
@@ -284,9 +283,7 @@ describe('PluginInstallDialog.svelte', () => {
 		renderDialog();
 
 		await expect
-			.element(
-				page.getByRole('button', { name: 'Open v1.0.0 on GitHub', exact: true })
-			)
+			.element(page.getByRole('button', { name: 'Open v1.0.0 on GitHub', exact: true }))
 			.toBeInTheDocument();
 	});
 
@@ -328,9 +325,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.getByRole('combobox', { name: 'Replacement alias for deprecated path' })
 			.selectOptions('HOUDINI_PATH');
 		await expect.element(pathAliasSelect).toHaveValue('HOUDINI_PATH');
-		await expect
-			.element(page.getByRole('checkbox', { name: 'Replace with' }))
-			.not.toBeChecked();
+		await expect.element(page.getByRole('checkbox', { name: 'Replace with' })).not.toBeChecked();
 		await expect
 			.element(page.getByRole('button', { name: 'Enable Env for HOUDINI_PATH' }))
 			.toBeInTheDocument();
@@ -668,7 +663,6 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-
 		await page.getByRole('checkbox', { name: 'Resolve duplicate path aliases' }).click();
 
 		await page.getByRole('checkbox', { name: 'Replace with' }).click();
@@ -715,7 +709,6 @@ describe('PluginInstallDialog.svelte', () => {
 				}
 			}
 		});
-
 
 		await page.getByRole('radio', { name: 'Manual edit' }).click();
 		await page
@@ -830,6 +823,9 @@ describe('PluginInstallDialog.svelte', () => {
 							: 'All package paths exist.',
 						missingPaths: request.configText.includes('C:/removed/plugin')
 							? ['C:/removed/plugin']
+							: [],
+						missingPathValues: request.configText.includes('C:/removed/plugin')
+							? ['C:/removed/plugin']
 							: []
 					}
 				: { message: 'Updated.' }
@@ -867,9 +863,17 @@ describe('PluginInstallDialog.svelte', () => {
 			]
 		});
 
-		await expect
-			.element(page.getByText(/Package config references missing path/i))
-			.toBeVisible();
+		await vi.waitFor(() =>
+			expect(clientMocks.runHoudiniPluginAction).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: 'validate-config-paths',
+					installId: install.id
+				})
+			)
+		);
+		await expect.element(page.getByText(/Package config references missing path/i)).toBeVisible();
+		const missingPathToken = page.getByText('C:/removed/plugin', { exact: true }).element();
+		expect(missingPathToken.classList.contains('config-error-token')).toBe(true);
 		await page.getByRole('radio', { name: 'Manual edit' }).click();
 		await page
 			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
@@ -944,7 +948,11 @@ describe('PluginInstallDialog.svelte', () => {
 		});
 
 		await expect
-			.element(page.getByText(/Generated config still contains unresolved variable value.*HOUDINI_USER_PREF_DIR/i))
+			.element(
+				page.getByText(
+					/Generated config still contains unresolved variable value.*HOUDINI_USER_PREF_DIR/i
+				)
+			)
 			.not.toBeInTheDocument();
 	});
 
@@ -973,9 +981,7 @@ describe('PluginInstallDialog.svelte', () => {
 		const previewColumn = document.querySelector<HTMLElement>('.install-preview-column');
 		expect(previewColumn).not.toBeNull();
 		expect(previewColumn!.classList.contains('has-generated-config-warning')).toBe(false);
-		const noIssuesCheck = document.querySelector<SVGElement>(
-			'.install-config-no-issues-check'
-		);
+		const noIssuesCheck = document.querySelector<SVGElement>('.install-config-no-issues-check');
 		expect(noIssuesCheck).not.toBeNull();
 		expect(getComputedStyle(noIssuesCheck!).color).toBe('rgb(85, 183, 157)');
 		expect(noIssuesCheck?.closest('li')?.classList.contains('is-no-config-issues')).toBe(true);

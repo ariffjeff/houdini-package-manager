@@ -1171,6 +1171,16 @@ export function resolvePackagePaths(
 	variables: Record<string, string>,
 	packageDirectory: string
 ): string[] {
+	return resolvePackagePathEntries(value, variables, packageDirectory).map(
+		(entry) => entry.resolved
+	);
+}
+
+export function resolvePackagePathEntries(
+	value: Record<string, unknown>,
+	variables: Record<string, string>,
+	packageDirectory: string
+): Array<{ raw: string; resolved: string }> {
 	const packageVariables = {
 		...variables,
 		...packageEnvironment(value.env),
@@ -1190,10 +1200,13 @@ export function resolvePackagePaths(
 		.map((entry) => expandPackagePath(entry, packageVariables))
 		.map((entry) => (path.isAbsolute(entry) ? entry : path.resolve(packageDirectory, entry)))
 		.map((entry) => path.normalize(entry))
+		.map((resolved, index) => ({ raw: rawPaths[index], resolved }))
 		.filter(
 			(entry, index, all) =>
-				entry &&
-				all.findIndex((candidate) => sourcePathKey(candidate) === sourcePathKey(entry)) === index
+				entry.resolved &&
+				all.findIndex(
+					(candidate) => sourcePathKey(candidate.resolved) === sourcePathKey(entry.resolved)
+				) === index
 		);
 }
 
@@ -1461,16 +1474,21 @@ async function inspectGitPath(
 	const repositoryRoot = await runGit(['rev-parse', '--show-toplevel']);
 	if (!repositoryRoot) return null;
 
-	const [description, tag, branch, commit, remote, localTags, tagDates, trackedFiles] = await Promise.all([
-		runGit(['describe', '--tags', '--always', '--dirty']),
-		runGit(['describe', '--tags', '--exact-match', 'HEAD']),
-		runGit(['symbolic-ref', '--short', '-q', 'HEAD']),
-		runGit(['rev-parse', '--short', 'HEAD']),
-		runGit(['config', '--get', 'remote.origin.url']),
-		runGit(['tag', '--sort=-version:refname']),
-		runGit(['for-each-ref', '--format=%(refname:short)%09%(creatordate:iso-strict)', 'refs/tags']),
-		runGit(['ls-tree', '-r', '--name-only', 'HEAD'])
-	]);
+	const [description, tag, branch, commit, remote, localTags, tagDates, trackedFiles] =
+		await Promise.all([
+			runGit(['describe', '--tags', '--always', '--dirty']),
+			runGit(['describe', '--tags', '--exact-match', 'HEAD']),
+			runGit(['symbolic-ref', '--short', '-q', 'HEAD']),
+			runGit(['rev-parse', '--short', 'HEAD']),
+			runGit(['config', '--get', 'remote.origin.url']),
+			runGit(['tag', '--sort=-version:refname']),
+			runGit([
+				'for-each-ref',
+				'--format=%(refname:short)%09%(creatordate:iso-strict)',
+				'refs/tags'
+			]),
+			runGit(['ls-tree', '-r', '--name-only', 'HEAD'])
+		]);
 	const remoteTags =
 		syncRemoteGit && remote
 			? await runGit(['ls-remote', '--tags', '--refs', '--sort=-version:refname', 'origin'])

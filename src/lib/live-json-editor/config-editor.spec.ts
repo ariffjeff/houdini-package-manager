@@ -305,13 +305,13 @@ describe('config editor helpers', () => {
 	});
 
 	it('highlights live missing path values as destination errors', () => {
-		const source =
-			'{\n  "hpath": "C:/removed/plugin",\n  "enable": true\n}';
+		const source = '{\n  "hpath": "C:/removed/plugin",\n  "enable": true\n}';
 		const ranges = findConfigErrorRanges(
 			source,
 			{},
 			[],
 			{},
+			['C:/removed/plugin'],
 			['C:/removed/plugin']
 		);
 		const missingPathRange = ranges.find(
@@ -323,6 +323,23 @@ describe('config editor helpers', () => {
 			kind: 'variable',
 			description: 'Missing package path: C:/removed/plugin'
 		});
+
+		const variableSource = '{\n  "env": [{ "HOUDINI_PATH": "$PLUGIN_ROOT/plugin" }]\n}';
+		const variableRanges = findConfigErrorRanges(
+			variableSource,
+			{},
+			[],
+			{},
+			['C:/missing/plugin'],
+			['$PLUGIN_ROOT/plugin']
+		);
+		expect(
+			variableRanges.find(
+				(range) =>
+					range.controllerId === 'plugin-destination' &&
+					variableSource.slice(range.start, range.end) === '$PLUGIN_ROOT/plugin'
+			)
+		).toBeDefined();
 	});
 
 	it('tokenizes JSON values for syntax highlighting', () => {

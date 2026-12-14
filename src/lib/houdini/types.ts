@@ -240,4 +240,5 @@ export type HoudiniPluginActionResponse = {
 	config?: Record<string, unknown>;
 	packagePath?: string;
 	missingPaths?: string[];
+	missingPathValues?: string[];
 };

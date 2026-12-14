@@ -3,7 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
 	findMissingPackagePaths,
-	resolvePackagePaths,
+	resolvePackagePathEntries,
 	scanHoudiniWorkspace
 } from './discovery.js';
 import { applyPackageConfigFixes } from '../../houdini/package-config-fixes.js';
@@ -154,20 +154,27 @@ async function validateConfigPaths(
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 	const packageDirectory =
-		install.packageRoots.find((root) => root.origin === 'user')?.path ??
-		install.packageDirectory;
+		install.packageRoots.find((root) => root.origin === 'user')?.path ?? install.packageDirectory;
 	if (!packageDirectory) throw new Error('The Houdini install has no package directory.');
-	const resolvedPaths = resolvePackagePaths(
+	const resolvedEntries = resolvePackagePathEntries(
 		config as Record<string, unknown>,
 		install.variables,
 		packageDirectory
 	);
-	const missingPaths = await findMissingPackagePaths(resolvedPaths);
+	const missingPaths = await findMissingPackagePaths(
+		resolvedEntries.map((entry) => entry.resolved)
+	);
+	const missingResolved = new Set(missingPaths.map((entry) => path.normalize(entry).toLowerCase()));
+	const missingPathValues = resolvedEntries
+		.filter((entry) => missingResolved.has(path.normalize(entry.resolved).toLowerCase()))
+		.map((entry) => entry.raw)
+		.filter((entry, index, all) => all.indexOf(entry) === index);
 	return {
 		message: missingPaths.length
 			? `Found ${missingPaths.length} missing package path${missingPaths.length === 1 ? '' : 's'}.`
 			: 'All package paths exist.',
-		missingPaths
+		missingPaths,
+		missingPathValues
 	};
 }
 

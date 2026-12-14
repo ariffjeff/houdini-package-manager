@@ -31,6 +31,7 @@
 		issueKinds = [],
 		issueDescriptions = {},
 		missingPaths = [],
+		missingPathValues = [],
 		highlightedControllerId = null,
 		onEdit,
 		onReset,
@@ -49,6 +50,7 @@
 		issueKinds?: readonly string[];
 		issueDescriptions?: Readonly<Record<string, string>>;
 		missingPaths?: readonly string[];
+		missingPathValues?: readonly string[];
 		highlightedControllerId?: ConfigControllerId | null;
 		onEdit?: (text: string) => void;
 		onReset?: () => void;
@@ -77,7 +79,8 @@
 					evaluatedVariables,
 					issueKinds,
 					issueDescriptions,
-					missingPaths
+					missingPaths,
+					missingPathValues
 				)
 			: []
 	);
@@ -455,7 +458,7 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(originalText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(originalText, evaluatedVariables, issueKinds, issueDescriptions) : []) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(originalText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(originalText, evaluatedVariables, issueKinds, issueDescriptions, missingPaths, missingPathValues) : []) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
@@ -473,7 +476,7 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions) : []) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions, missingPaths, missingPathValues) : []) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',

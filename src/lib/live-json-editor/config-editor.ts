@@ -178,7 +178,8 @@ export function findConfigErrorRanges(
 	variables: Record<string, string> = {},
 	issueKinds: readonly string[] = [],
 	issueDescriptions: Readonly<Record<string, string>> = {},
-	missingPaths: readonly string[] = []
+	missingPaths: readonly string[] = [],
+	missingPathValues: readonly string[] = []
 ): ConfigErrorRange[] {
 	const ranges: ConfigErrorRange[] = [];
 	const availableVariables = { ...variables };
@@ -240,7 +241,21 @@ export function findConfigErrorRanges(
 		}
 	}
 
-	for (const missingPath of missingPaths) {
+	const missingPathCandidates = [...missingPathValues, ...missingPaths];
+	const root = parseTree(text);
+	if (root) {
+		for (const node of findMissingPathValueNodes(root, new Set(missingPathCandidates))) {
+			ranges.push({
+				start: node.offset + (node.type === 'string' ? 1 : 0),
+				end: node.offset + node.length - (node.type === 'string' ? 1 : 0),
+				kind: 'variable',
+				description: `Missing package path: ${node.value}`,
+				controllerId: 'plugin-destination'
+			});
+		}
+	}
+
+	for (const missingPath of missingPathCandidates) {
 		const normalizedMissingPath = missingPath.trim();
 		if (!normalizedMissingPath) continue;
 		let searchFrom = 0;
@@ -321,6 +336,49 @@ function findPropertiesByKey(node: Node, key: string): Node[] {
 	}
 	for (const child of node.children ?? []) properties.push(...findPropertiesByKey(child, key));
 	return properties;
+}
+
+function findMissingPathValueNodes(node: Node, missingPathCandidates: ReadonlySet<string>): Node[] {
+	const matches: Node[] = [];
+	if (node.type === 'property') {
+		const keyNode = node.children?.[0];
+		const valueNode = node.children?.[1];
+		if (
+			keyNode?.value === 'path' ||
+			keyNode?.value === 'hpath' ||
+			keyNode?.value === 'HOUDINI_PATH'
+		) {
+			for (const candidateNode of findStringNodes(valueNode)) {
+				if (typeof candidateNode.value !== 'string') continue;
+				if (
+					[...missingPathCandidates].some(
+						(candidate) =>
+							candidate.trim() === candidateNode.value ||
+							normalizePathForComparison(candidate) ===
+								normalizePathForComparison(candidateNode.value)
+					)
+				) {
+					matches.push(candidateNode);
+				}
+			}
+		}
+	}
+	for (const child of node.children ?? []) {
+		matches.push(...findMissingPathValueNodes(child, missingPathCandidates));
+	}
+	return matches.filter(
+		(match, index, all) => all.findIndex((candidate) => candidate.offset === match.offset) === index
+	);
+}
+
+function findStringNodes(node: Node | undefined): Node[] {
+	if (!node) return [];
+	if (node.type === 'string') return [node];
+	return (node.children ?? []).flatMap((child) => findStringNodes(child));
+}
+
+function normalizePathForComparison(value: string): string {
+	return value.trim().replace(/\\/g, '/').replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase();
 }
 
 export function createConfigFixState(

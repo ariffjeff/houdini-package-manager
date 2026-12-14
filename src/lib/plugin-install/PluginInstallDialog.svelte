@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import GithubLogo from '$lib/assets/GithubLogo.svelte';
 	import houdiniBadge from '$lib/assets/houdini_badge_flat.svg';
 	import { compareVersionLabels } from '$lib/activation-map/plugin-detail';
@@ -123,6 +123,7 @@
 	let hpmFolderActionState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let hpmFolderActionMessage = $state('');
 	let liveMissingPaths = $state<string[]>([]);
+	let liveMissingPathValues = $state<string[]>([]);
 	let livePathValidationState = $state<'idle' | 'validating' | 'ready'>('idle');
 	let livePathValidationValue = $state('');
 	let livePathValidationTimeout: number | null = null;
@@ -186,12 +187,7 @@
 				manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText
 					? manifestFixState.jsonSyntaxFixText
 					: draft.manifestText;
-			return correctedConfigText(
-				manifestFixState,
-				requestedDestination,
-				sourceText,
-				true
-			);
+			return correctedConfigText(manifestFixState, requestedDestination, sourceText, true);
 		}
 		if (manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText) {
 			return manifestFixState.jsonSyntaxFixText;
@@ -551,13 +547,18 @@
 	);
 
 	onMount(resetDraft);
+	onDestroy(() => {
+		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+	});
 
 	function scheduleLivePathValidation(explicitText?: string) {
 		if (mode !== 'edit') return;
 		const installId = editContext?.installId;
+		const pluginId = plugin?.id;
 		const text = explicitText ?? installPreviewText;
-		if (!installId || !text.trim()) {
+		if (!pluginId || !installId || !text.trim()) {
 			liveMissingPaths = [];
+			liveMissingPathValues = [];
 			livePathValidationState = 'idle';
 			return;
 		}
@@ -569,6 +570,7 @@
 			}
 		} catch {
 			liveMissingPaths = [];
+			liveMissingPathValues = [];
 			livePathValidationState = 'idle';
 			return;
 		}
@@ -588,6 +590,7 @@
 		const normalizedPathValue = String(semanticPathValue ?? '').trim();
 		if (!normalizedPathValue) {
 			liveMissingPaths = [];
+			liveMissingPathValues = [];
 			livePathValidationState = 'idle';
 			return;
 		}
@@ -599,22 +602,23 @@
 			void Promise.resolve(
 				runHoudiniPluginAction({
 					action: 'validate-config-paths',
-					pluginId: plugin.id,
+					pluginId,
 					installId,
 					configText: text
 				})
 			)
 				.then((result) => {
 					liveMissingPaths = result?.missingPaths ?? [];
+					liveMissingPathValues = result?.missingPathValues ?? result?.missingPaths ?? [];
 					livePathValidationState = 'ready';
 				})
 				.catch(() => {
 					liveMissingPaths = [];
+					liveMissingPathValues = [];
 					livePathValidationState = 'ready';
 				});
 		}, 350);
 	}
-
 
 	function resetDraft() {
 		const existingSource = remoteSourceOptions[0] ?? hpmPluginDestination;
@@ -757,7 +761,9 @@
 		manifestFixState = createConfigFixState(parsedConfig ?? {}, {
 			defaultHpath,
 			jsonSyntaxFixText: jsonSyntaxFix.fixed ? jsonSyntaxFix.text : '',
-			jsonSyntaxFixIssueText: jsonSyntaxFix.fixed ? 'The corrected manifest is not valid JSON.' : '',
+			jsonSyntaxFixIssueText: jsonSyntaxFix.fixed
+				? 'The corrected manifest is not valid JSON.'
+				: '',
 			...manifestCorrectionContext(draft.packageFile)
 		});
 		if (!previousState) return;
@@ -779,9 +785,11 @@
 			previousState.applyJsonSyntaxFix && Boolean(manifestFixState.jsonSyntaxFixText);
 		manifestFixState.applyAddPathFix =
 			previousState.applyAddPathFix &&
-			Boolean(manifestFixState.config.path === undefined &&
+			Boolean(
+				manifestFixState.config.path === undefined &&
 				manifestFixState.config.hpath === undefined &&
-				manifestFixState.config.HOUDINI_PATH === undefined);
+				manifestFixState.config.HOUDINI_PATH === undefined
+			);
 		manifestFixState.legacyPathAlias = previousState.legacyPathAlias;
 		manifestFixState.pathAliasResolution = previousState.pathAliasResolution;
 	}
@@ -1018,8 +1026,7 @@
 				: draft.manifestText;
 		const hasCorrectedManifest =
 			draft.manifestText !== draft.manifestTextInitial ||
-			(manifestEditMode === 'controls' &&
-				Boolean(correctedText !== draft.manifestText));
+			(manifestEditMode === 'controls' && Boolean(correctedText !== draft.manifestText));
 		const selection: InstallDialogSelection = {
 			packageFile: draft.packageFile,
 			version: requestedVersion,
@@ -1051,7 +1058,20 @@
 	function formatVersionDate(value: string) {
 		const date = new Date(value);
 		if (Number.isNaN(date.getTime())) return value;
-		const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+		const months = [
+			'JAN',
+			'FEB',
+			'MAR',
+			'APR',
+			'MAY',
+			'JUN',
+			'JUL',
+			'AUG',
+			'SEP',
+			'OCT',
+			'NOV',
+			'DEC'
+		];
 		return `${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 	}
 
@@ -1415,7 +1435,7 @@
 							onResetCustomDestination={resetCustomDestination}
 							onOpenHpmPluginFolder={openHpmPluginFolder}
 							pathAlias={manifestFixState.legacyPathAlias}
-							livePathValidationState={livePathValidationState}
+							{livePathValidationState}
 							onPathAliasChange={(alias) => {
 								manifestFixState.legacyPathAlias = alias;
 								if (manifestConfig && manifestConfig.path === undefined) {
@@ -1449,7 +1469,11 @@
 										nextConfig.hpath = destination;
 									} else if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
 										const firstEntry = nextConfig.env[0];
-										if (firstEntry && typeof firstEntry === 'object' && !Array.isArray(firstEntry)) {
+										if (
+											firstEntry &&
+											typeof firstEntry === 'object' &&
+											!Array.isArray(firstEntry)
+										) {
 											(firstEntry as Record<string, unknown>).HOUDINI_PATH = destination;
 										} else {
 											nextConfig.env = [{ HOUDINI_PATH: destination }];
@@ -1464,9 +1488,7 @@
 										nextConfig.env = [{ HOUDINI_PATH: destination }];
 									}
 									updateManifestConfig(nextConfig);
-									scheduleLivePathValidation(
-										JSON.stringify(nextConfig)
-									);
+									scheduleLivePathValidation(JSON.stringify(nextConfig));
 								}
 							}}
 						/>
@@ -1490,6 +1512,7 @@
 						previewText={installPreviewText}
 						{evaluatedVariables}
 						missingPaths={mode === 'edit' ? liveMissingPaths : []}
+						missingPathValues={mode === 'edit' ? liveMissingPathValues : []}
 						issueKinds={manifestIssues.map((issue) =>
 							issue.code === 'path-alias-conflict'
 								? 'duplicate-path-aliases'
@@ -2574,10 +2597,7 @@
 		opacity: 0.5;
 	}
 
-	.install-manifest-column
-		:is(
-			.install-hpm-metadata-section p
-		) {
+	.install-manifest-column :is(.install-hpm-metadata-section p) {
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 12px;
