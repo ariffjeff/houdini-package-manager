@@ -356,7 +356,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.toHaveAttribute('aria-selected', 'true');
 	});
 
-	it('shows the count of unresolved manifest and dynamic config issues without double counting rows', async () => {
+	it('shows specific unresolved manifest issues instead of an aggregate count', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
 				'houdini-tools.json': {
@@ -389,9 +389,7 @@ describe('PluginInstallDialog.svelte', () => {
 			]
 		});
 
-		await expect
-			.element(page.getByText('3 unresolved config issues', { exact: true }))
-			.toBeInTheDocument();
+		await expect.element(page.getByText(/unresolved config issues$/i)).not.toBeInTheDocument();
 	});
 
 	it('lists current changes and highlights their controls on hover', async () => {
@@ -466,9 +464,6 @@ describe('PluginInstallDialog.svelte', () => {
 
 		const configIssues = page.getByTestId('config-issues-section');
 		await expect.element(configIssues).toBeInTheDocument();
-		await expect
-			.element(page.getByText('0 unresolved config issues', { exact: true }))
-			.not.toBeInTheDocument();
 	});
 
 	it('shows the missing install target warning when there are no config issues', async () => {
@@ -486,9 +481,6 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText('No Houdini install target selected', { exact: true }))
 			.toBeVisible();
-		await expect
-			.element(page.getByText('0 unresolved config issues', { exact: true }))
-			.not.toBeInTheDocument();
 	});
 
 	it('highlights only the Houdini installs fieldset until an install target is selected', async () => {
@@ -527,9 +519,6 @@ describe('PluginInstallDialog.svelte', () => {
 		).borderColor;
 		expect(manifestColumn.classList.contains('has-unresolved-config-issues')).toBe(true);
 		expect(getComputedStyle(configIssuesSection).borderColor).toBe('rgb(240, 138, 36)');
-		await expect
-			.element(page.getByText('1 unresolved config issues', { exact: true }))
-			.toBeInTheDocument();
 
 		await page.getByRole('checkbox', { name: 'Replace with' }).click();
 
@@ -558,9 +547,6 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText('No Houdini install target selected', { exact: true }))
 			.toBeVisible();
-		await expect
-			.element(page.getByText('1 unresolved config issues', { exact: true }))
-			.toBeVisible();
 	});
 
 	it('hides the missing install target warning after selecting a target and retains the config count', async () => {
@@ -584,9 +570,6 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText('No Houdini install target selected', { exact: true }))
 			.not.toBeInTheDocument();
-		await expect
-			.element(page.getByText('1 unresolved config issues', { exact: true }))
-			.toBeVisible();
 	});
 
 	it('updates and removes the count as selected auto-fixes resolve issues', async () => {
@@ -604,14 +587,8 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-		await expect
-			.element(page.getByText('2 unresolved config issues', { exact: true }))
-			.toBeInTheDocument();
 
 		await page.getByRole('checkbox', { name: 'Resolve duplicate path aliases' }).click();
-		await expect
-			.element(page.getByText('1 unresolved config issues', { exact: true }))
-			.toBeInTheDocument();
 
 		await page.getByRole('checkbox', { name: 'Replace with' }).click();
 		await expect
@@ -659,9 +636,6 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-		await expect
-			.element(page.getByText('1 unresolved config issues', { exact: true }))
-			.toBeInTheDocument();
 
 		await page.getByRole('radio', { name: 'Manual edit' }).click();
 		await page

@@ -1607,21 +1607,6 @@
 								</li>
 							{/each}
 						{/if}
-						{#if unresolvedConfigIssueCount > 0}
-							<li
-								role="presentation"
-								onpointerenter={() => (hoveredConfigController = 'manifest-editor')}
-								onpointerleave={() => (hoveredConfigController = null)}
-							>
-								<span class="install-config-issue-mark" aria-hidden="true"></span>
-								<span>
-									{#each badgeTextSegments(`${unresolvedConfigIssueCount} unresolved config issues`) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
-										{#if segment.badge}<span class="install-text-badge">{segment.text}</span
-											>{:else}{segment.text}{/if}
-									{/each}
-								</span>
-							</li>
-						{/if}
 						{#each generatedConfigWarnings as warning (warning)}
 							<li
 								role="presentation"
