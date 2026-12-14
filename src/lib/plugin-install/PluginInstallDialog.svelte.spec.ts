@@ -328,7 +328,6 @@ describe('PluginInstallDialog.svelte', () => {
 		});
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
-
 		await expect.element(page.getByTestId('config-issues-section')).toBeInTheDocument();
 		await expect.element(page.getByText('No config issues', { exact: true })).toBeVisible();
 	});
@@ -776,6 +775,18 @@ describe('PluginInstallDialog.svelte', () => {
 	});
 
 	it('warns live for a stale path and clears the warning after correction', async () => {
+		clientMocks.runHoudiniPluginAction.mockImplementation(async (request) =>
+			request.action === 'validate-config-paths'
+				? {
+						message: request.configText.includes('C:/removed/plugin')
+							? 'Found 1 missing package path.'
+							: 'All package paths exist.',
+						missingPaths: request.configText.includes('C:/removed/plugin')
+							? ['C:/removed/plugin']
+							: []
+					}
+				: { message: 'Updated.' }
+		);
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
 				'houdini-tools.json': {
@@ -802,6 +813,7 @@ describe('PluginInstallDialog.svelte', () => {
 			]
 		});
 
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect
 			.element(page.getByText(/Package config references missing path/i))
 			.toBeVisible();

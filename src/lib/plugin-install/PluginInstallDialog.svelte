@@ -120,6 +120,7 @@
 	let hpmMetadataChanged = $state(false);
 	let hpmFolderActionState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let hpmFolderActionMessage = $state('');
+	let liveMissingPaths = $state<string[]>([]);
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let initialPackageFile = $state('');
@@ -482,21 +483,6 @@
 		);
 		if (aliasLocationIssue) warnings.push(aliasLocationIssue.message);
 
-		const stalePaths = [
-			...new Set(
-				targets
-					.filter(
-						(target: ActivationTarget) =>
-							target.pluginId === plugin.id &&
-							target.packageFile === draft.packageFile
-					)
-					.flatMap((target: ActivationTarget) =>
-						[...(target.stalePaths ?? []), ...(target.missingPaths ?? [])]
-					)
-					.filter(Boolean)
-			)
-		];
-
 		const definedPathAliases: string[] = [];
 		if (hasHpath) definedPathAliases.push('hpath');
 		if (hasLegacyPath) definedPathAliases.push('path');
@@ -528,20 +514,10 @@
 			}
 		}
 
-		if (stalePaths.length) {
-			const unresolvedMissingPaths = stalePaths.filter((stalePath) =>
-				variableEnvironments.some((variables) => {
-					const evaluatedText = evaluateConfigVariables(installPreviewText, variables)
-						.replaceAll('\\', '/')
-						.toLowerCase();
-					return evaluatedText.includes(stalePath.replaceAll('\\', '/').toLowerCase());
-				})
+		if (liveMissingPaths.length) {
+			warnings.push(
+				`Package config references missing path${liveMissingPaths.length === 1 ? '' : 's'}: ${liveMissingPaths.join(', ')}. Restore or replace the source path.`
 			);
-			if (unresolvedMissingPaths.length) {
-				warnings.push(
-					`Package config references missing path${unresolvedMissingPaths.length === 1 ? '' : 's'}: ${unresolvedMissingPaths.join(', ')}. Restore or replace the source path.`
-				);
-			}
 		}
 
 		if (unresolvedVariables.length) {
@@ -570,6 +546,33 @@
 	);
 
 	onMount(resetDraft);
+
+	$effect(() => {
+		const text = installPreviewText;
+		const installId =
+			mode === 'edit'
+				? editContext?.installId
+				: draft.selectedInstallIds[0];
+		if (!installId || !text.trim()) {
+			liveMissingPaths = [];
+			return;
+		}
+		const timeout = window.setTimeout(() => {
+			void Promise.resolve(runHoudiniPluginAction({
+				action: 'validate-config-paths',
+				pluginId: plugin.id,
+				installId,
+				configText: text
+			}))
+				.then((result) => {
+					liveMissingPaths = result?.missingPaths ?? [];
+				})
+				.catch(() => {
+					liveMissingPaths = [];
+				});
+		}, 350);
+		return () => window.clearTimeout(timeout);
+	});
 
 	function resetDraft() {
 		const existingSource = remoteSourceOptions[0] ?? hpmPluginDestination;

@@ -1,7 +1,11 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { scanHoudiniWorkspace } from './discovery.js';
+import {
+	findMissingPackagePaths,
+	resolvePackagePaths,
+	scanHoudiniWorkspace
+} from './discovery.js';
 import { applyPackageConfigFixes } from '../../houdini/package-config-fixes.js';
 import type {
 	HoudiniInstall,
@@ -17,6 +21,9 @@ export async function runPluginAction(
 	}
 	if (request.action === 'update-developer-config') {
 		return updateDeveloperPackageConfig(request);
+	}
+	if (request.action === 'validate-config-paths') {
+		return validateConfigPaths(request);
 	}
 	if (request.action === 'open-path') return openInstallPath(request);
 	if (request.action === 'open-hpm-plugin-folder') return openHpmPluginFolder(request);
@@ -122,6 +129,45 @@ export async function runPluginAction(
 	return {
 		message: `${plugin.name} ${request.enabled ? 'enabled' : 'disabled'} for the selected Houdini install.`,
 		discovery: await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] })
+	};
+}
+
+async function validateConfigPaths(
+	request: Extract<HoudiniPluginAction, { action: 'validate-config-paths' }>
+): Promise<HoudiniPluginActionResponse> {
+	if (typeof request.installId !== 'string' || !request.installId.trim()) {
+		throw new Error('A Houdini install is required.');
+	}
+	if (typeof request.configText !== 'string' || !request.configText.trim()) {
+		throw new Error('Config text must be a non-empty JSON string.');
+	}
+	let config: unknown;
+	try {
+		config = JSON.parse(request.configText);
+	} catch {
+		throw new Error('Config text must contain valid JSON.');
+	}
+	if (!config || typeof config !== 'object' || Array.isArray(config)) {
+		throw new Error('Config text must contain a JSON object.');
+	}
+	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const install = current.installs.find((candidate) => candidate.id === request.installId);
+	if (!install) throw new Error('The Houdini install was not found.');
+	const packageDirectory =
+		install.packageRoots.find((root) => root.origin === 'user')?.path ??
+		install.packageDirectory;
+	if (!packageDirectory) throw new Error('The Houdini install has no package directory.');
+	const resolvedPaths = resolvePackagePaths(
+		config as Record<string, unknown>,
+		install.variables,
+		packageDirectory
+	);
+	const missingPaths = await findMissingPackagePaths(resolvedPaths);
+	return {
+		message: missingPaths.length
+			? `Found ${missingPaths.length} missing package path${missingPaths.length === 1 ? '' : 's'}.`
+			: 'All package paths exist.',
+		missingPaths
 	};
 }
 
