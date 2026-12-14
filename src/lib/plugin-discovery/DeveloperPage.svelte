@@ -54,6 +54,8 @@
 	let compatibilityValue = $state('');
 	let compatibilityEnvironmentName = $state('');
 	let compatibilityTarget = $state<'enable' | 'load_package_once'>('enable');
+	let compatibilityScope = $state<'all' | 'selected' | 'custom'>('all');
+	let compatibilitySelectedVersions = $state<string[]>([]);
 	let missingPaths = $state<string[]>([]);
 	let missingPathValues = $state<string[]>([]);
 	let pathValidationMessage = $state('');
@@ -117,6 +119,23 @@
 		}
 		return `${compatibilityKeyword} ${compatibilityOperator} '${value.replace(/'/g, "''")}'`;
 	});
+	let compatibilityInstallOptions = $derived.by(() => {
+		const options = new Map<
+			string,
+			{ version: string; label: string }
+		>();
+		for (const install of discovery?.installs ?? []) {
+			if (!options.has(install.version)) {
+				options.set(install.version, { version: install.version, label: install.label });
+			}
+		}
+		return [...options.values()].sort((left, right) => left.version.localeCompare(right.version));
+	});
+	let compatibilitySelectedExpression = $derived.by(() =>
+		compatibilitySelectedVersions
+			.map((version) => `houdini_version == '${version}'`)
+			.join(' or ')
+	);
 
 	onMount(() => {
 		void loadDiscovery();
@@ -155,6 +174,19 @@
 		preset: 'all' | 'major' | 'exact' | 'windows' | 'linux' | 'macos'
 	): void {
 		let expression: boolean | string = true;
+		if (preset === 'all') {
+			expression = true;
+			const nextConfig = { ...editor.config };
+			delete nextConfig[compatibilityTarget];
+			updateEditorConfig(nextConfig);
+			compatibilityScope = 'all';
+			editor.message =
+				compatibilityTarget === 'enable'
+					? 'Removed the enable override. The package loads in every Houdini version.'
+					: 'Removed the load_package_once override. The package uses Houdini’s default load behavior.';
+			editor.state = 'ready';
+			return;
+		}
 		if (preset === 'major' && selectedInstall) {
 			const major = Number.parseInt(selectedInstall.version, 10);
 			if (Number.isFinite(major)) {
@@ -169,6 +201,7 @@
 		const nextConfig = { ...editor.config };
 		nextConfig[compatibilityTarget] = expression;
 		updateEditorConfig(nextConfig);
+		compatibilityScope = 'custom';
 		editor.message =
 			compatibilityTarget === 'enable'
 				? 'Updated the package enable expression.'
@@ -176,10 +209,43 @@
 		editor.state = 'ready';
 	}
 
+	function setCompatibilityScope(scope: 'all' | 'selected' | 'custom'): void {
+		compatibilityScope = scope;
+		if (scope === 'all') {
+			applyCompatibilityPreset('all');
+			return;
+		}
+		if (scope === 'selected' && compatibilitySelectedVersions.length === 0 && selectedInstall) {
+			compatibilitySelectedVersions = [selectedInstall.version];
+			applySelectedCompatibilityVersions();
+		}
+	}
+
+	function toggleCompatibilityVersion(version: string, checked: boolean): void {
+		compatibilitySelectedVersions = checked
+			? [...new Set([...compatibilitySelectedVersions, version])]
+			: compatibilitySelectedVersions.filter((candidate) => candidate !== version);
+	}
+
+	function applySelectedCompatibilityVersions(): void {
+		if (!compatibilitySelectedExpression) return;
+		const nextConfig = {
+			...editor.config,
+			[compatibilityTarget]: compatibilitySelectedExpression
+		};
+		updateEditorConfig(nextConfig);
+		editor.message =
+			compatibilityTarget === 'enable'
+				? 'Applied the selected Houdini version expression.'
+				: 'Applied the selected Houdini version expression to load-package-once.';
+		editor.state = 'ready';
+	}
+
 	function applyCompatibilityExpression(): void {
 		if (!compatibilityExpression) return;
 		const nextConfig = { ...editor.config, [compatibilityTarget]: compatibilityExpression };
 		updateEditorConfig(nextConfig);
+		compatibilityScope = 'custom';
 		editor.message =
 			compatibilityTarget === 'enable'
 				? 'Applied the package enable expression.'

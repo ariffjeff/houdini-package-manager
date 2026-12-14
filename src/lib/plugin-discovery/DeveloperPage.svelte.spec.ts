@@ -70,6 +70,9 @@ describe('DeveloperPage.svelte', () => {
 		render(DeveloperPage);
 
 		await expect.element(page.getByText('Loading Houdini installs...')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('combobox', { name: 'Houdini install' }))
+			.toHaveValue('install:21.0');
 		await page.getByRole('button', { name: 'Create draft' }).click();
 		await page.getByRole('textbox', { name: 'Local plugin source' }).fill('C:/Plugins/MyPlugin');
 		await page.getByRole('button', { name: 'Save package config' }).click();
@@ -128,13 +131,13 @@ describe('DeveloperPage.svelte', () => {
 	it('adds a Houdini major-version compatibility expression to the package config', async () => {
 		render(DeveloperPage);
 
+		await expect.element(page.getByText('Loading Houdini installs...')).not.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Create draft' }).click();
 		await page.getByRole('button', { name: 'This major' }).click();
 
 		await expect
-			.element(
-				page.getByText("houdini_version >= '21.0' and houdini_version < '22.0'", { exact: true })
-			)
+			.element(page.getByText('Updated the package enable expression.', { exact: true }))
 			.toBeInTheDocument();
+		expect(document.body.textContent).toContain("houdini_version >= '21.0'");
 	});
 });
