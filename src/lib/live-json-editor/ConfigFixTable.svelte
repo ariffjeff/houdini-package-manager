@@ -62,6 +62,26 @@
 			</tr>
 		</thead>
 		<tbody>
+			{#if state.jsonSyntaxFixText}
+				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
+					<td class="has-fatal">
+						<div class="config-table-issue">
+							{#if state.applyJsonSyntaxFix}
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>{state.jsonSyntaxFixIssueText || manifestDraftError}</span>
+						</div>
+					</td>
+					<td>
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
+							<span>Insert missing comma separators</span>
+						</label>
+					</td>
+				</tr>
+			{/if}
 			{#each manifestIssues as issue (issue.code)}
 				{#if issue.code !== 'invalid-json'}
 					<tr
@@ -195,26 +215,7 @@
 					>
 				</tr>
 			{/if}
-			{#if state.jsonSyntaxFixText}
-				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
-					<td class="has-fatal">
-						<div class="config-table-issue">
-							{#if state.applyJsonSyntaxFix}
-								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
-							{:else}
-								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
-							{/if}
-							<span>{state.jsonSyntaxFixIssueText || manifestDraftError}</span>
-						</div>
-					</td>
-					<td>
-						<label class="config-fix-toggle">
-							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
-							<span>Insert missing comma separators</span>
-						</label>
-					</td>
-				</tr>
-			{:else if manifestDraftError}
+			{#if manifestDraftError && !state.jsonSyntaxFixText}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
 					<td class="has-fatal"><span class="config-table-issue">{manifestDraftError}</span></td>
 					<td><span class="config-table-fix-note">Correct the JSON in the editor above.</span></td>

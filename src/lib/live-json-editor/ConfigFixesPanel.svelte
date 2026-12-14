@@ -113,6 +113,29 @@
 							<p>Review these manifest issues before installing.</p>
 						</div>
 					</div>
+					{#if state.jsonSyntaxFixText}
+						<div
+							class={[
+								'config-warning-message',
+								{ 'config-warning-applied': state.applyJsonSyntaxFix }
+							]}
+						>
+							{#if state.applyJsonSyntaxFix}
+								<Check class="config-applied-check" size={14} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span class="config-warning-error">
+								{state.jsonSyntaxFixIssueText || manifestDraftError}
+							</span>
+						</div>
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
+							<span>Insert missing comma separators</span>
+						</label>
+					{:else if manifestDraftError}
+						<p class="config-warning-error">{manifestDraftError}</p>
+					{/if}
 					{#if manifestIssues.some((issue) => issue.code !== 'invalid-json')}
 						<ul>
 							{#each manifestIssues as issue (issue.code)}
@@ -143,41 +166,6 @@
 							This manifest was not fetched during discovery. HPM will validate the checked-out file
 							before installation.
 						</p>
-					{/if}
-					{#if manifestDraftError}
-						<div
-							class={[
-								'config-warning-message',
-								{ 'config-warning-applied': state.applyJsonSyntaxFix }
-							]}
-						>
-							{#if state.applyJsonSyntaxFix}
-								<Check class="config-applied-check" size={14} strokeWidth={2} aria-hidden="true" />
-							{:else}
-								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
-							{/if}
-							<span class="config-warning-error">{manifestDraftError}</span>
-						</div>
-					{:else if state.jsonSyntaxFixIssueText}
-						<div
-							class={[
-								'config-warning-message',
-								{ 'config-warning-applied': state.applyJsonSyntaxFix }
-							]}
-						>
-							{#if state.applyJsonSyntaxFix}
-								<Check class="config-applied-check" size={14} strokeWidth={2} aria-hidden="true" />
-							{:else}
-								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
-							{/if}
-							<span class="config-warning-error">{state.jsonSyntaxFixIssueText}</span>
-						</div>
-					{/if}
-					{#if state.jsonSyntaxFixText}
-						<label class="config-fix-toggle">
-							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
-							<span>Insert missing comma separators</span>
-						</label>
 					{/if}
 					{#if state.undefinedVariableReferences.length}
 						<ul>
