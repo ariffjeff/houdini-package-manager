@@ -4,6 +4,17 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('does not show the Path card when no path key exists', async () => {
+		render(PackageConfigControls, {
+			config: { enable: true },
+			pathAlias: 'hpath'
+		});
+
+		await expect
+			.element(page.getByRole('heading', { name: /Plugin destination/ }))
+			.not.toBeInTheDocument();
+	});
+
 	it('makes the whole boolean control card toggleable', async () => {
 		let nextConfig: Record<string, unknown> | undefined;
 		render(PackageConfigControls, {
@@ -41,7 +52,7 @@ describe('PackageConfigControls.svelte', () => {
 	it('syncs the Path package key alias through its callback', async () => {
 		let selectedAlias: 'hpath' | 'HOUDINI_PATH' | undefined;
 		render(PackageConfigControls, {
-			config: {},
+			config: { hpath: 'C:/plugins/demo' },
 			pathAlias: 'hpath',
 			onPathAliasChange: (alias) => (selectedAlias = alias)
 		});
@@ -55,7 +66,7 @@ describe('PackageConfigControls.svelte', () => {
 	it('shows a warning icon that enables Env for HOUDINI_PATH', async () => {
 		let nextConfig: Record<string, unknown> | undefined;
 		render(PackageConfigControls, {
-			config: { enable: true },
+			config: { enable: true, hpath: 'C:/plugins/demo' },
 			pathAlias: 'HOUDINI_PATH',
 			destinationChoice: 'custom',
 			customDestination: 'C:/plugins/demo',

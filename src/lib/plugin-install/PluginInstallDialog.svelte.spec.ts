@@ -105,7 +105,7 @@ describe('PluginInstallDialog.svelte', () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
 				'houdini-tools.json': {
-					content: '{"hpath":"C:/plugins/houdini-tools"}',
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
 					recognized: true,
 					fatal: false,
 					issues: []
@@ -154,7 +154,6 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
 			.toBeInTheDocument();
-		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
 		expect(document.body.textContent).toContain('"hpm"');
 
@@ -328,7 +327,7 @@ describe('PluginInstallDialog.svelte', () => {
 			},
 			manifestPreflight: {
 				'houdini-tools.json': {
-					content: '{"hpath":"C:/plugins/houdini-tools"}',
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
 					recognized: true,
 					fatal: false,
 					issues: []
@@ -610,7 +609,6 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
 			.toBeInTheDocument();
-		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
 
 		await page.getByRole('radio', { name: 'Manual edit' }).click();
@@ -660,7 +658,16 @@ describe('PluginInstallDialog.svelte', () => {
 			message: 'Opened HPM plugin folder.'
 		});
 		const onInstall = vi.fn();
-		renderDialog(onInstall);
+		renderDialog(onInstall, {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
 
 		const discoveredRadio = page.getByRole('radio', { name: /Discovered source/ });
 		const hpmRadio = page.getByRole('radio', { name: /HPM/ });
@@ -686,7 +693,16 @@ describe('PluginInstallDialog.svelte', () => {
 
 	it('surfaces errors when opening the HPM folder fails', async () => {
 		clientMocks.runHoudiniPluginAction.mockRejectedValue(new Error('Could not open folder.'));
-		renderDialog();
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
 
 		await page.getByRole('button', { name: 'Open HPM plugin folder' }).click();
 

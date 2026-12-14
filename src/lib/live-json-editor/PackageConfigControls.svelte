@@ -169,7 +169,7 @@
 	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
 	let preservedPathValues = $state<Record<string, unknown>>({});
-	let pathGroupVisible = $state(true);
+	let pathGroupVisible = $state(hasPathConfigValue());
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
 			([key]) =>
@@ -184,6 +184,10 @@
 		environmentHistoryPast = [];
 		environmentHistoryFuture = [];
 		environmentHistoryObservedSignature = signature;
+	});
+
+	$effect(() => {
+		pathGroupVisible = hasPathConfigValue();
 	});
 
 	function hasConfigValue(key: string): boolean {
@@ -240,6 +244,7 @@
 				? customDestination
 				: destinationChoice;
 		delete nextConfig.HOUDINI_PATH;
+		delete nextConfig.hpath;
 		if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
 			const firstEntry = nextConfig.env[0];
 			if (firstEntry && typeof firstEntry === 'object') {
