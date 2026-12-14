@@ -1314,6 +1314,7 @@
 	.plugin-row {
 		position: relative;
 		display: grid;
+		flex: 0 0 auto;
 		align-items: center;
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 8px;
@@ -1365,14 +1366,14 @@
 
 	.plugin-first-row .plugin-select {
 		width: 100%;
-		min-height: 44px;
+		min-height: 64px;
 	}
 
 	.plugin-first-select {
 		position: relative;
 		align-self: stretch;
 		box-sizing: border-box;
-		min-height: 44px;
+		min-height: 64px;
 		padding-left: 34px;
 	}
 
@@ -1452,7 +1453,7 @@
 	}
 
 	.plugin-first-row {
-		min-height: 44px;
+		min-height: 64px;
 	}
 
 	.plugin-source-select:disabled {
