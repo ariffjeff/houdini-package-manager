@@ -127,6 +127,8 @@
 	let livePathValidationState = $state<'idle' | 'validating' | 'ready'>('idle');
 	let livePathValidationValue = $state('');
 	let livePathValidationTimeout: number | null = null;
+	let livePathValidationRequest = 0;
+	let applyConfigPreviewOpen = $state(false);
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let initialPackageFile = $state('');
@@ -557,9 +559,13 @@
 		const pluginId = plugin?.id;
 		const text = explicitText ?? installPreviewText;
 		if (!pluginId || !installId || !text.trim()) {
+			if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+			livePathValidationTimeout = null;
+			livePathValidationRequest++;
 			liveMissingPaths = [];
 			liveMissingPathValues = [];
 			livePathValidationState = 'idle';
+			livePathValidationValue = '';
 			return;
 		}
 		let parsedConfig: Record<string, unknown> | null = null;
@@ -569,9 +575,13 @@
 				parsedConfig = parsed as Record<string, unknown>;
 			}
 		} catch {
+			if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+			livePathValidationTimeout = null;
+			livePathValidationRequest++;
 			liveMissingPaths = [];
 			liveMissingPathValues = [];
 			livePathValidationState = 'idle';
+			livePathValidationValue = '';
 			return;
 		}
 		const semanticPathValue =
@@ -589,16 +599,22 @@
 						: '';
 		const normalizedPathValue = String(semanticPathValue ?? '').trim();
 		if (!normalizedPathValue) {
+			if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+			livePathValidationTimeout = null;
+			livePathValidationRequest++;
 			liveMissingPaths = [];
 			liveMissingPathValues = [];
 			livePathValidationState = 'idle';
+			livePathValidationValue = '';
 			return;
 		}
 		if (livePathValidationValue === normalizedPathValue) return;
 		livePathValidationValue = normalizedPathValue;
 		livePathValidationState = 'validating';
 		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+		const requestId = ++livePathValidationRequest;
 		livePathValidationTimeout = window.setTimeout(() => {
+			livePathValidationTimeout = null;
 			void Promise.resolve(
 				runHoudiniPluginAction({
 					action: 'validate-config-paths',
@@ -608,11 +624,13 @@
 				})
 			)
 				.then((result) => {
+					if (requestId !== livePathValidationRequest) return;
 					liveMissingPaths = result?.missingPaths ?? [];
 					liveMissingPathValues = result?.missingPathValues ?? result?.missingPaths ?? [];
 					livePathValidationState = 'ready';
 				})
 				.catch(() => {
+					if (requestId !== livePathValidationRequest) return;
 					liveMissingPaths = [];
 					liveMissingPathValues = [];
 					livePathValidationState = 'ready';
@@ -913,9 +931,36 @@
 		draft.destinationChoice = 'custom';
 	}
 
+	function previewTextForDestination(destination: string): string {
+		if (manifestEditMode === 'controls' && manifestConfig) {
+			if (manifestFixState.applyAddPathFix) {
+				const sourceText =
+					manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText
+						? manifestFixState.jsonSyntaxFixText
+						: draft.manifestText;
+				return correctedConfigText(manifestFixState, destination, sourceText, true);
+			}
+			if (manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText) {
+				return manifestFixState.jsonSyntaxFixText;
+			}
+			return correctedConfigText(manifestFixState, destination, draft.manifestText, true);
+		}
+		return draft.manifestText;
+	}
+
+	function changeDestination(destinationChoice: string) {
+		draft.destinationChoice = destinationChoice;
+		scheduleLivePathValidation(
+			previewTextForDestination(
+				destinationChoice === 'custom' ? draft.customDestination : destinationChoice
+			)
+		);
+	}
+
 	function resetCustomDestination() {
 		draft.destinationChoice = 'custom';
 		draft.customDestination = manifestDestination;
+		scheduleLivePathValidation(previewTextForDestination(manifestDestination));
 	}
 
 	async function openHpmPluginFolder() {
@@ -1008,6 +1053,23 @@
 			requestedVersion &&
 			compareVersionLabels(currentVersion, requestedVersion) === 0
 		);
+	}
+
+	function requestSubmitInstall() {
+		if (
+			mode === 'edit' &&
+			(livePathValidationState === 'validating' || livePathValidationTimeout !== null)
+		) {
+			applyConfigPreviewOpen = true;
+			return;
+		}
+		submitInstall();
+	}
+
+	function confirmApplyConfig() {
+		if (livePathValidationState === 'validating') return;
+		applyConfigPreviewOpen = false;
+		submitInstall();
 	}
 
 	function submitInstall() {
@@ -1161,7 +1223,7 @@
 							type="button"
 							class="dialog-primary-button"
 							disabled={!canInstall}
-							onclick={submitInstall}
+							onclick={requestSubmitInstall}
 						>
 							{#if mode === 'edit'}
 								<Pencil size={15} strokeWidth={2} aria-hidden="true" />
@@ -1426,10 +1488,10 @@
 							{hpmFolderActionState}
 							{hpmFolderActionMessage}
 							{customDestinationChanged}
-							onDestinationChange={(choice) => (draft.destinationChoice = choice)}
+							onDestinationChange={changeDestination}
 							onCustomDestinationChange={(value) => {
 								draft.customDestination = value;
-								scheduleLivePathValidation(draft.manifestText);
+								scheduleLivePathValidation(previewTextForDestination(value));
 							}}
 							onActivateCustomDestination={activateCustomDestination}
 							onResetCustomDestination={resetCustomDestination}
@@ -1842,9 +1904,263 @@
 			</div>
 		</div>
 	</dialog>
+	{#if applyConfigPreviewOpen}
+		<div class="apply-config-preview-backdrop">
+			<button
+				type="button"
+				class="apply-config-preview-dismiss"
+				aria-label="Close apply config preview"
+				onclick={() => (applyConfigPreviewOpen = false)}
+			></button>
+			<dialog
+				open
+				class="apply-config-preview-dialog"
+				aria-labelledby="apply-config-preview-title"
+				aria-describedby="apply-config-preview-description"
+			>
+				<div class="apply-config-preview-header">
+					<div>
+						<h2 id="apply-config-preview-title">Review config changes</h2>
+						<p id="apply-config-preview-description">
+							Confirm the config after active checks finish.
+						</p>
+					</div>
+					<button
+						type="button"
+						class="dialog-close-button"
+						aria-label="Close apply config preview"
+						onclick={() => (applyConfigPreviewOpen = false)}
+					>
+						×
+					</button>
+				</div>
+				<div class="apply-config-preview-content">
+					<pre>{installPreviewText || '(empty)'}</pre>
+				</div>
+				<div class="apply-config-preview-processes">
+					<h3>Active processes</h3>
+					<div
+						class={[
+							'apply-config-preview-process',
+							{ 'is-warning': livePathValidationState === 'ready' && liveMissingPaths.length }
+						]}
+					>
+						{#if livePathValidationState === 'validating'}
+							<span class="apply-config-preview-spinner" aria-label="Path value validation running"
+							></span>
+						{:else if liveMissingPaths.length}
+							<TriangleAlert
+								size={18}
+								strokeWidth={2}
+								class="apply-config-preview-warning"
+								aria-label="Path value validation warning"
+							/>
+						{:else}
+							<Check
+								size={18}
+								strokeWidth={2}
+								class="apply-config-preview-success"
+								aria-label="Path value validation complete"
+							/>
+						{/if}
+						<div>
+							<strong>Path value validation</strong>
+							<span>
+								{#if livePathValidationState === 'validating'}
+									Checking package paths...
+								{:else if liveMissingPaths.length}
+									{liveMissingPaths.length} missing path{liveMissingPaths.length === 1 ? '' : 's'} found
+								{:else}
+									All package paths exist
+								{/if}
+							</span>
+						</div>
+					</div>
+				</div>
+				<div class="apply-config-preview-actions">
+					<button
+						type="button"
+						class="dialog-secondary-button"
+						onclick={() => (applyConfigPreviewOpen = false)}
+					>
+						Go back
+					</button>
+					<button
+						type="button"
+						class={[
+							'dialog-primary-button',
+							{ 'apply-config-preview-warning-button': liveMissingPaths.length }
+						]}
+						disabled={livePathValidationState === 'validating'}
+						onclick={confirmApplyConfig}
+					>
+						{liveMissingPaths.length ? 'Apply anyway' : 'Apply config'}
+					</button>
+				</div>
+			</dialog>
+		</div>
+	{/if}
 </div>
 
 <style>
+	.apply-config-preview-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 9100;
+		display: grid;
+		place-items: center;
+		padding: 24px;
+		background: rgba(9, 14, 15, 0.78);
+	}
+
+	.apply-config-preview-dismiss {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		background: transparent;
+		cursor: default;
+	}
+
+	.apply-config-preview-dialog {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		width: min(720px, 100%);
+		max-height: min(760px, calc(100dvh - 48px));
+		flex-direction: column;
+		gap: 16px;
+		overflow: hidden;
+		margin: 0;
+		padding: 22px;
+		border: 1px solid var(--line-strong);
+		border-radius: 8px;
+		background: #182224;
+		box-shadow: 0 22px 70px rgba(0, 14, 15, 0.52);
+	}
+
+	.apply-config-preview-header,
+	.apply-config-preview-actions {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.apply-config-preview-header h2 {
+		margin: 0;
+		font-size: 20px;
+	}
+
+	.apply-config-preview-header p {
+		margin: 6px 0 0;
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+
+	.apply-config-preview-content {
+		min-height: 180px;
+		overflow: auto;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: #101718;
+	}
+
+	.apply-config-preview-content pre {
+		margin: 0;
+		padding: 14px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		font-family: var(--font-mono);
+		font-size: 12px;
+		line-height: 1.6;
+	}
+
+	.apply-config-preview-processes {
+		border-top: 1px solid var(--line);
+		padding-top: 14px;
+	}
+
+	.apply-config-preview-processes h3 {
+		margin: 0 0 10px;
+		font-size: 12px;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--text-muted);
+	}
+
+	.apply-config-preview-process {
+		display: grid;
+		grid-template-columns: 24px 1fr;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		padding: 8px 10px;
+		border: 1px solid transparent;
+		border-radius: 6px;
+	}
+
+	.apply-config-preview-process.is-warning {
+		border-color: rgba(224, 164, 88, 0.48);
+		background: rgba(224, 164, 88, 0.08);
+	}
+
+	.apply-config-preview-process div {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.apply-config-preview-process span {
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+
+	.apply-config-preview-spinner {
+		width: 16px;
+		height: 16px;
+		border: 2px solid rgba(231, 214, 174, 0.25);
+		border-top-color: #e7d6ae;
+		border-radius: 50%;
+		animation: apply-config-preview-spin 0.8s linear infinite;
+	}
+
+	.apply-config-preview-success {
+		color: #70c49d;
+	}
+
+	.apply-config-preview-warning {
+		color: #e0a458;
+	}
+
+	.apply-config-preview-process.is-warning strong,
+	.apply-config-preview-process.is-warning span {
+		color: #e0a458;
+	}
+
+	.apply-config-preview-actions {
+		justify-content: flex-end;
+	}
+
+	.apply-config-preview-warning-button {
+		border-color: #e0a458;
+		background: #b86f25;
+		color: #fff7ea;
+	}
+
+	.apply-config-preview-warning-button:hover:not(:disabled),
+	.apply-config-preview-warning-button:focus-visible:not(:disabled) {
+		border-color: #f0bd76;
+		background: #c98232;
+	}
+
+	@keyframes apply-config-preview-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
 	.issues-dialog-backdrop {
 		position: fixed;
 		inset: 0;

@@ -881,6 +881,135 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText(/Package config references missing path/i))
 			.not.toBeInTheDocument();
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill('{"hpath":"C:/removed/plugin","enable":true}');
+		await expect.element(page.getByText(/Package config references missing path/i)).toBeVisible();
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill('{"hpath":"C:/valid/plugin","enable":true}');
+		await expect
+			.element(page.getByText(/Package config references missing path/i))
+			.not.toBeInTheDocument();
+	});
+
+	it('shows an apply preview while path validation is active', async () => {
+		let resolveValidation:
+			| ((value: { message: string; missingPaths: string[]; missingPathValues: string[] }) => void)
+			| undefined;
+		clientMocks.runHoudiniPluginAction.mockImplementation(async (request) =>
+			request.action === 'validate-config-paths'
+				? await new Promise((resolve) => {
+						resolveValidation = resolve;
+					})
+				: { message: 'Updated.' }
+		);
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/removed/plugin","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await vi.waitFor(() => expect(resolveValidation).toBeTypeOf('function'));
+		await page.getByRole('button', { name: 'Apply config', exact: true }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
+			.toBeVisible();
+		await expect.element(page.getByText('Checking package paths...')).toBeVisible();
+		await expect
+			.element(
+				page
+					.getByRole('dialog', { name: 'Review config changes' })
+					.getByRole('button', { name: 'Apply config', exact: true })
+			)
+			.toBeDisabled();
+
+		resolveValidation?.({
+			message: 'Found 1 missing package path.',
+			missingPaths: ['C:/removed/plugin'],
+			missingPathValues: ['C:/removed/plugin']
+		});
+		await expect.element(page.getByText('1 missing path found')).toBeVisible();
+		await expect
+			.element(page.getByRole('img', { name: 'Path value validation warning', exact: true }))
+			.toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Apply anyway', exact: true }))
+			.toBeEnabled();
+		await expect
+			.element(page.getByRole('button', { name: 'Apply anyway', exact: true }))
+			.toHaveClass(/apply-config-preview-warning-button/);
+	});
+
+	it('revalidates whenever the Custom folder text changes', async () => {
+		clientMocks.runHoudiniPluginAction.mockImplementation(async (request) =>
+			request.action === 'validate-config-paths'
+				? {
+						message: request.configText.includes('C:/custom/first')
+							? 'Found 1 missing package path.'
+							: 'All package paths exist.',
+						missingPaths: request.configText.includes('C:/custom/first') ? ['C:/custom/first'] : [],
+						missingPathValues: request.configText.includes('C:/custom/first')
+							? ['C:/custom/first']
+							: []
+					}
+				: { message: 'Updated.' }
+		);
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins/demo","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await vi.waitFor(() =>
+			expect(clientMocks.runHoudiniPluginAction).toHaveBeenCalledWith(
+				expect.objectContaining({ action: 'validate-config-paths' })
+			)
+		);
+		const customFolder = page.getByRole('textbox', { name: 'Custom plugin destination' });
+		await customFolder.fill('C:/custom/first');
+		await vi.waitFor(() =>
+			expect(clientMocks.runHoudiniPluginAction).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: 'validate-config-paths',
+					configText: expect.stringContaining('C:/custom/first')
+				})
+			)
+		);
+
+		await customFolder.fill('C:/custom/second');
+		await vi.waitFor(() =>
+			expect(clientMocks.runHoudiniPluginAction).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: 'validate-config-paths',
+					configText: expect.stringContaining('C:/custom/second')
+				})
+			)
+		);
 	});
 
 	it('warns when the generated config contains a variable that cannot be resolved', async () => {
