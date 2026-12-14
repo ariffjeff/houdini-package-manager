@@ -552,10 +552,10 @@
 
 	onMount(resetDraft);
 
-	function scheduleLivePathValidation() {
+	function scheduleLivePathValidation(explicitText?: string) {
 		if (mode !== 'edit') return;
 		const installId = editContext?.installId;
-		const text = installPreviewText;
+		const text = explicitText ?? installPreviewText;
 		if (!installId || !text.trim()) {
 			liveMissingPaths = [];
 			livePathValidationState = 'idle';
@@ -675,7 +675,7 @@
 		initialApplyPathAliasFix = manifestFixState.applyPathAliasFix;
 		initialApplyPathAliasLocationFix = manifestFixState.applyPathAliasLocationFix;
 		initialMigrateLegacyPath = manifestFixState.migrateLegacyPath;
-		scheduleLivePathValidation();
+		scheduleLivePathValidation(manifestText);
 	}
 
 	function selectPackageFile(packageFile: string) {
@@ -703,7 +703,7 @@
 	function updateManifestText(manifestText: string, preserveFixChoices = false) {
 		draft.manifestText = manifestText;
 		resetManifestCorrection(manifestText, requestedDestination, preserveFixChoices);
-		scheduleLivePathValidation();
+		scheduleLivePathValidation(manifestText);
 	}
 
 	function updateManifestConfig(nextConfig: Record<string, unknown>) {
@@ -1409,7 +1409,7 @@
 							onDestinationChange={(choice) => (draft.destinationChoice = choice)}
 							onCustomDestinationChange={(value) => {
 								draft.customDestination = value;
-								scheduleLivePathValidation();
+								scheduleLivePathValidation(draft.manifestText);
 							}}
 							onActivateCustomDestination={activateCustomDestination}
 							onResetCustomDestination={resetCustomDestination}
@@ -1464,7 +1464,9 @@
 										nextConfig.env = [{ HOUDINI_PATH: destination }];
 									}
 									updateManifestConfig(nextConfig);
-									scheduleLivePathValidation();
+									scheduleLivePathValidation(
+										JSON.stringify(nextConfig)
+									);
 								}
 							}}
 						/>
