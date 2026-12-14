@@ -190,10 +190,12 @@ export type InstallProgress = {
 
 export type HoudiniPluginMigrationRequest = {
 	action: 'migrate-configs';
-	destinationInstallId: string;
+	destinationInstallId?: string;
 	sources: Array<{
 		pluginId: string;
 		sourceInstallId: string;
+		mode?: 'copy' | 'move';
+		destinationInstallIds?: string[];
 	}>;
 };
 

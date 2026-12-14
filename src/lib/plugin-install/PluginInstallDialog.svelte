@@ -5,8 +5,10 @@
 	import { compareVersionLabels } from '$lib/activation-map/plugin-detail';
 	import {
 		Check,
+		Download,
 		FileCheck2,
 		GitCommitHorizontal,
+		Pencil,
 		ShieldCheck,
 		Tag,
 		TriangleAlert
@@ -549,6 +551,10 @@
 
 	$effect(() => {
 		const text = installPreviewText;
+		if (mode !== 'edit') {
+			liveMissingPaths = [];
+			return;
+		}
 		const installId =
 			mode === 'edit'
 				? editContext?.installId
@@ -1099,6 +1105,11 @@
 							disabled={!canInstall}
 							onclick={submitInstall}
 						>
+							{#if mode === 'edit'}
+								<Pencil size={15} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<Download size={15} strokeWidth={2} aria-hidden="true" />
+							{/if}
 							{mode === 'edit' ? 'Apply config' : 'Install plugin'}
 						</button>
 					</div>
@@ -3015,6 +3026,10 @@
 	}
 
 	.dialog-primary-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
 		border-color: rgba(57, 155, 130, 0.5);
 		background: #2e8065;
 		color: #f2fff9;

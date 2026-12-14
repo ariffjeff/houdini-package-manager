@@ -788,6 +788,13 @@ describe('PluginInstallDialog.svelte', () => {
 				: { message: 'Updated.' }
 		);
 		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
 			manifestPreflight: {
 				'houdini-tools.json': {
 					content: '{"hpath":"C:/removed/plugin","enable":true}',
@@ -813,7 +820,6 @@ describe('PluginInstallDialog.svelte', () => {
 			]
 		});
 
-		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect
 			.element(page.getByText(/Package config references missing path/i))
 			.toBeVisible();
