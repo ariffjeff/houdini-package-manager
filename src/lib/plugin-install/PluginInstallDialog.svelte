@@ -124,6 +124,8 @@
 	let hpmFolderActionMessage = $state('');
 	let liveMissingPaths = $state<string[]>([]);
 	let livePathValidationState = $state<'idle' | 'validating' | 'ready'>('idle');
+	let livePathValidationValue = $state('');
+	let livePathValidationTimeout: number | null = null;
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let initialPackageFile = $state('');
@@ -550,30 +552,58 @@
 
 	onMount(resetDraft);
 
-	$effect(() => {
+	function scheduleLivePathValidation() {
+		if (mode !== 'edit') return;
+		const installId = editContext?.installId;
 		const text = installPreviewText;
-		if (mode !== 'edit') {
-			liveMissingPaths = [];
-			livePathValidationState = 'idle';
-			return;
-		}
-		const installId =
-			mode === 'edit'
-				? editContext?.installId
-				: draft.selectedInstallIds[0];
 		if (!installId || !text.trim()) {
 			liveMissingPaths = [];
 			livePathValidationState = 'idle';
 			return;
 		}
+		let parsedConfig: Record<string, unknown> | null = null;
+		try {
+			const parsed = JSON.parse(text) as unknown;
+			if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+				parsedConfig = parsed as Record<string, unknown>;
+			}
+		} catch {
+			liveMissingPaths = [];
+			livePathValidationState = 'idle';
+			return;
+		}
+		const semanticPathValue =
+			typeof parsedConfig?.hpath === 'string'
+				? parsedConfig.hpath
+				: typeof parsedConfig?.path === 'string'
+					? parsedConfig.path
+					: Array.isArray(parsedConfig?.env)
+						? parsedConfig.env
+								.filter(
+									(entry): entry is Record<string, unknown> =>
+										!!entry && typeof entry === 'object' && !Array.isArray(entry)
+								)
+								.find((entry) => typeof entry.HOUDINI_PATH === 'string')?.HOUDINI_PATH
+						: '';
+		const normalizedPathValue = String(semanticPathValue ?? '').trim();
+		if (!normalizedPathValue) {
+			liveMissingPaths = [];
+			livePathValidationState = 'idle';
+			return;
+		}
+		if (livePathValidationValue === normalizedPathValue) return;
+		livePathValidationValue = normalizedPathValue;
 		livePathValidationState = 'validating';
-		const timeout = window.setTimeout(() => {
-			void Promise.resolve(runHoudiniPluginAction({
-				action: 'validate-config-paths',
-				pluginId: plugin.id,
-				installId,
-				configText: text
-			}))
+		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+		livePathValidationTimeout = window.setTimeout(() => {
+			void Promise.resolve(
+				runHoudiniPluginAction({
+					action: 'validate-config-paths',
+					pluginId: plugin.id,
+					installId,
+					configText: text
+				})
+			)
 				.then((result) => {
 					liveMissingPaths = result?.missingPaths ?? [];
 					livePathValidationState = 'ready';
@@ -583,8 +613,8 @@
 					livePathValidationState = 'ready';
 				});
 		}, 350);
-		return () => window.clearTimeout(timeout);
-	});
+	}
+
 
 	function resetDraft() {
 		const existingSource = remoteSourceOptions[0] ?? hpmPluginDestination;
@@ -645,6 +675,7 @@
 		initialApplyPathAliasFix = manifestFixState.applyPathAliasFix;
 		initialApplyPathAliasLocationFix = manifestFixState.applyPathAliasLocationFix;
 		initialMigrateLegacyPath = manifestFixState.migrateLegacyPath;
+		scheduleLivePathValidation();
 	}
 
 	function selectPackageFile(packageFile: string) {
@@ -672,6 +703,7 @@
 	function updateManifestText(manifestText: string, preserveFixChoices = false) {
 		draft.manifestText = manifestText;
 		resetManifestCorrection(manifestText, requestedDestination, preserveFixChoices);
+		scheduleLivePathValidation();
 	}
 
 	function updateManifestConfig(nextConfig: Record<string, unknown>) {
@@ -1375,7 +1407,10 @@
 							{hpmFolderActionMessage}
 							{customDestinationChanged}
 							onDestinationChange={(choice) => (draft.destinationChoice = choice)}
-							onCustomDestinationChange={(value) => (draft.customDestination = value)}
+							onCustomDestinationChange={(value) => {
+								draft.customDestination = value;
+								scheduleLivePathValidation();
+							}}
 							onActivateCustomDestination={activateCustomDestination}
 							onResetCustomDestination={resetCustomDestination}
 							onOpenHpmPluginFolder={openHpmPluginFolder}
@@ -1429,6 +1464,7 @@
 										nextConfig.env = [{ HOUDINI_PATH: destination }];
 									}
 									updateManifestConfig(nextConfig);
+									scheduleLivePathValidation();
 								}
 							}}
 						/>

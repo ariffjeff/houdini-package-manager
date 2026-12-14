@@ -84,6 +84,53 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('does not restart path validation when only the alias changes', async () => {
+		const validateMock = vi.fn(async () => ({
+			message: 'All package paths exist.',
+			missingPaths: []
+		}));
+		clientMocks.runHoudiniPluginAction.mockImplementation(validateMock);
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins/demo","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/packages/houdini-tools.json',
+					sourcePaths: ['C:/plugins/demo'],
+					usesLegacyPath: true,
+					origin: 'user',
+					note: ''
+				}
+			]
+		});
+
+		await vi.waitFor(() => expect(validateMock).toHaveBeenCalled());
+		const callCount = validateMock.mock.calls.length;
+		await page
+			.getByRole('combobox', { name: 'Path package key' })
+			.selectOptions('HOUDINI_PATH');
+		await new Promise((resolve) => window.setTimeout(resolve, 500));
+		expect(validateMock).toHaveBeenCalledTimes(callCount);
+	});
+
 	it('toggles the Path control when the unrecognized-config autofix adds hpath', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
