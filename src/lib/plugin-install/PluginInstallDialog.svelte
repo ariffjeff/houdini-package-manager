@@ -612,7 +612,7 @@
 		}
 
 		if (!parseManifestObject(draft.manifestText)) {
-			manifestEditMode = 'manual';
+			manifestEditMode = 'controls';
 			manifestModeError = 'Control mode requires a valid JSON object manifest.';
 			return;
 		}
@@ -667,8 +667,12 @@
 	}
 
 	function resetManifestEditMode(manifestText: string) {
-		manifestEditMode =
-			manifestText.trim() && !parseManifestObject(manifestText) ? 'manual' : 'controls';
+		if (manifestText.trim() && !parseManifestObject(manifestText)) {
+			manifestEditMode = 'controls';
+			manifestModeError = 'Control mode requires a valid JSON object manifest.';
+			return;
+		}
+		manifestEditMode = 'controls';
 		manifestModeError = '';
 	}
 
@@ -1177,21 +1181,19 @@
 									<p class="install-manifest-mode-error" role="alert">{manifestModeError}</p>
 								{/if}
 							</section>
-							{#if manifestEditMode === 'controls'}
-								<label class="install-manifest-select">
-									<select
-										aria-label="Houdini package manifest"
-										value={draft.packageFile}
-										disabled={installState === 'working' || mode === 'edit'}
-										onchange={(event) =>
-											selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
-									>
-										{#each packageFiles as packageFile (packageFile)}
-											<option value={packageFile}>{packageFile}</option>
-										{/each}
-									</select>
-								</label>
-							{/if}
+							<label class="install-manifest-select">
+								<select
+									aria-label="Houdini package manifest"
+									value={draft.packageFile}
+									disabled={installState === 'working' || mode === 'edit'}
+									onchange={(event) =>
+										selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
+								>
+									{#each packageFiles as packageFile (packageFile)}
+										<option value={packageFile}>{packageFile}</option>
+									{/each}
+								</select>
+							</label>
 						</div>
 					</section>
 				{/if}

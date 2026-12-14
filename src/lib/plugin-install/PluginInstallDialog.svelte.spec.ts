@@ -47,6 +47,8 @@ function renderDialog(
 		targets?: ActivationTarget[];
 		mode?: 'install' | 'edit';
 		versionDate?: string;
+		packageFiles?: string[];
+		packageFile?: string;
 		editContext?: {
 			pluginId: string;
 			installId: string;
@@ -60,7 +62,8 @@ function renderDialog(
 			id: 'github:example/houdini-tools',
 			name: 'Houdini Tools',
 			repositoryUrl: 'https://github.com/example/houdini-tools',
-			packageFile: 'houdini-tools.json',
+			packageFile: options.packageFile ?? 'houdini-tools.json',
+			packageFiles: options.packageFiles,
 			manifestPreflight: options.manifestPreflight
 		},
 		versions: [{ value: 'v1.0.0', kind: 'tag', date: options.versionDate }],
@@ -80,6 +83,38 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('keeps control options and the manifest selector after selecting invalid JSON', async () => {
+		renderDialog(vi.fn(), {
+			packageFiles: ['valid.json', 'invalid.json'],
+			packageFile: 'valid.json',
+			manifestPreflight: {
+				'valid.json': {
+					content: '{"hpath":"C:/plugins/valid"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				},
+				'invalid.json': {
+					content: '{"hpath":',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('combobox', { name: 'Houdini package manifest' }).selectOptions('invalid.json');
+
+		await expect
+			.element(page.getByText('Control mode requires a valid JSON object manifest.', { exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
+	});
+
 	it('shows the selected tag date below the version', async () => {
 		renderDialog(vi.fn(), { versionDate: '2026-10-12T00:00:00Z' });
 
@@ -500,7 +535,7 @@ describe('PluginInstallDialog.svelte', () => {
 
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
-			.not.toBeInTheDocument();
+			.toBeInTheDocument();
 		await expect
 			.element(page.getByText('Plugin destination', { exact: true }))
 			.not.toBeInTheDocument();
