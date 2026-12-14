@@ -8,6 +8,17 @@ const execFileAsync = promisify(execFile);
 const commandTimeout = 120_000;
 const gitAnsiEscapeSequence = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, 'g');
 
+function githubGitEnvironment(): NodeJS.ProcessEnv | undefined {
+	const token = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim();
+	if (!token) return undefined;
+	return {
+		...process.env,
+		GIT_CONFIG_COUNT: '1',
+		GIT_CONFIG_KEY_0: 'http.extraheader',
+		GIT_CONFIG_VALUE_0: `AUTHORIZATION: bearer ${token}`
+	};
+}
+
 export type InstalledProvenance = {
 	commit: string;
 	manifestBlobSha: string;
@@ -45,14 +56,14 @@ export async function ensureGitCheckout(
 				await assertManifestWorktreeExact(destination, packageFile);
 			}
 		}
-		if (destinationExists && await runGit(destination, ['rev-parse', '--is-inside-work-tree'])) {
+		if (destinationExists && (await runGit(destination, ['rev-parse', '--is-inside-work-tree']))) {
 			await runGitRequired(
 				destination,
 				['fetch', ...(onProgress ? ['--progress'] : []), '--tags', '--prune', 'origin'],
 				signal,
 				onProgress
 			);
-		} else if (destinationExists && await hasEntries(destination)) {
+		} else if (destinationExists && (await hasEntries(destination))) {
 			throw new Error(`Managed plugin directory is not a Git checkout: ${destination}`);
 		} else if (destinationExists) {
 			await rm(destination, { recursive: true, force: true });
@@ -120,7 +131,9 @@ export async function ensureGitCheckout(
 	const hasCuratedProvenance = Boolean(pinnedCommit || manifestBlobSha);
 	if (packageFile) await assertManifestWorktreeExact(destination, packageFile);
 	if (pinnedCommit && !verifiedCommit) {
-		throw new Error(`Checked out commit ${checkedOutCommit} does not match curated commit ${pinnedCommit}.`);
+		throw new Error(
+			`Checked out commit ${checkedOutCommit} does not match curated commit ${pinnedCommit}.`
+		);
 	}
 	if (manifestBlobSha && !verifiedManifest) {
 		throw new Error(`Checked out manifest blob does not match curated provenance.`);
@@ -144,7 +157,8 @@ async function runGit(cwd: string | undefined, args: string[]): Promise<string> 
 			encoding: 'utf8',
 			maxBuffer: 1024 * 1024,
 			timeout: commandTimeout,
-			windowsHide: true
+			windowsHide: true,
+			env: githubGitEnvironment()
 		});
 		return result.stdout.trim();
 	} catch {
@@ -167,6 +181,7 @@ async function runGitRequired(
 			maxBuffer: 1024 * 1024,
 			timeout: commandTimeout,
 			windowsHide: true,
+			env: githubGitEnvironment(),
 			signal
 		});
 		return result.stdout.trim();
@@ -194,6 +209,7 @@ function runGitWithProgress(
 				maxBuffer: 1024 * 1024,
 				timeout: commandTimeout,
 				windowsHide: true,
+				env: githubGitEnvironment(),
 				signal
 			},
 			(error, result) => {
@@ -273,10 +289,16 @@ async function isDirectory(filePath: string): Promise<boolean> {
 function normalizeRepositoryIdentity(repositoryUrl: string): string {
 	const value = repositoryUrl.trim();
 	if (/^[A-Za-z]:[\\/]/.test(value) || value.startsWith('/') || value.startsWith('\\\\')) {
-		return path.normalize(value).replace(/\\/g, '/').replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase();
+		return path
+			.normalize(value)
+			.replace(/\\/g, '/')
+			.replace(/\/+$/, '')
+			.replace(/\.git$/i, '')
+			.toLowerCase();
 	}
 	const ssh = /^git@([^:]+):([^/]+)\/(.+?)(?:\.git)?\/?$/i.exec(value);
-	if (ssh) return `${ssh[1].toLowerCase()}/${ssh[2].toLowerCase()}/${ssh[3].replace(/\.git$/i, '').toLowerCase()}`;
+	if (ssh)
+		return `${ssh[1].toLowerCase()}/${ssh[2].toLowerCase()}/${ssh[3].replace(/\.git$/i, '').toLowerCase()}`;
 	try {
 		const url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`);
 		const segments = url.pathname.split('/').filter(Boolean);
@@ -284,14 +306,21 @@ function normalizeRepositoryIdentity(repositoryUrl: string): string {
 			return `${url.hostname.toLowerCase()}/${segments[0].toLowerCase()}/${segments[1].replace(/\.git$/i, '').toLowerCase()}`;
 		}
 	} catch {}
-	return value.replace(/\\/g, '/').replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase();
+	return value
+		.replace(/\\/g, '/')
+		.replace(/\/+$/, '')
+		.replace(/\.git$/i, '')
+		.toLowerCase();
 }
 
 function originsMatch(left: string, right: string): boolean {
 	return Boolean(left && normalizeRepositoryIdentity(left) === normalizeRepositoryIdentity(right));
 }
 
-async function assertManifestWorktreeExact(destination: string, packageFile: string): Promise<void> {
+async function assertManifestWorktreeExact(
+	destination: string,
+	packageFile: string
+): Promise<void> {
 	const manifestPath = path.join(destination, ...packageFile.replaceAll('\\', '/').split('/'));
 	let details;
 	try {

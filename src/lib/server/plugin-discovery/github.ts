@@ -12,6 +12,11 @@ const cacheDuration = 5 * 60 * 1000;
 const requestTimeout = 10_000;
 const metadataCache = new Map<string, { expiresAt: number; value: GithubRepositorySnapshot }>();
 
+function githubAuthHeaders(): Record<string, string> {
+	const token = process.env.GITHUB_TOKEN?.trim() || process.env.GH_TOKEN?.trim();
+	return token ? { authorization: `Bearer ${token}` } : {};
+}
+
 export type GithubRepositorySnapshot = {
 	repository: GithubRepository;
 	displayName: string;
@@ -117,7 +122,10 @@ export async function fetchGithubFile(
 	const encodedRef = encodeURIComponent(ref);
 	const url = `https://raw.githubusercontent.com/${repository.owner}/${repository.repository}/${encodedRef}/${encodedPath}`;
 	const response = await fetcher(url, {
-		headers: { 'user-agent': 'houdini-package-manager' },
+		headers: {
+			'user-agent': 'houdini-package-manager',
+			...githubAuthHeaders()
+		},
 		signal: AbortSignal.timeout(requestTimeout)
 	});
 	if (!response.ok) throw new Error(`GitHub file request failed with HTTP ${response.status}.`);
@@ -134,7 +142,8 @@ async function requestGithub<T>(url: string, fetcher: typeof fetch): Promise<T> 
 		response = await fetcher(url, {
 			headers: {
 				accept: 'application/vnd.github+json',
-				'user-agent': 'houdini-package-manager'
+				'user-agent': 'houdini-package-manager',
+				...githubAuthHeaders()
 			},
 			signal: AbortSignal.timeout(requestTimeout)
 		});
@@ -145,7 +154,14 @@ async function requestGithub<T>(url: string, fetcher: typeof fetch): Promise<T> 
 
 	if (!response.ok) {
 		if (response.status === 403 || response.status === 429) {
-			throw new Error('GitHub API rate limit reached. Wait a few minutes and try again.');
+			const resetSeconds = Number(response.headers.get('x-ratelimit-reset'));
+			const resetDate =
+				Number.isFinite(resetSeconds) && resetSeconds > 0 ? new Date(resetSeconds * 1000) : null;
+			throw new Error(
+				resetDate
+					? `GitHub API rate limit reached. Try again after ${resetDate.toLocaleString()}.`
+					: 'GitHub API rate limit reached. Try again later.'
+			);
 		}
 		if (response.status === 404) {
 			throw new Error('The GitHub repository was not found or is not public.');
@@ -193,10 +209,9 @@ export async function fetchGithubCommitDate(
 	commitUrlOrRef: string,
 	fetcher: typeof fetch
 ): Promise<string | null> {
-	const url =
-		commitUrlOrRef.startsWith(githubApiBase)
-			? commitUrlOrRef
-			: `${githubApiBase}/repos/${repository.owner}/${repository.repository}/commits/${encodeURIComponent(commitUrlOrRef)}`;
+	const url = commitUrlOrRef.startsWith(githubApiBase)
+		? commitUrlOrRef
+		: `${githubApiBase}/repos/${repository.owner}/${repository.repository}/commits/${encodeURIComponent(commitUrlOrRef)}`;
 	const response = await requestGithub<GithubCommitResponse>(url, fetcher);
 	return (
 		readString(response.commit?.committer?.date) ||

@@ -58,6 +58,33 @@ describe('GitHub repository parsing', () => {
 		expect(result.license).toBe('License file present');
 	});
 
+	it('uses a server-side GitHub token for authenticated API requests', async () => {
+		const previousToken = process.env.GITHUB_TOKEN;
+		process.env.GITHUB_TOKEN = 'test-private-token';
+		try {
+			let authorization = '';
+			const fetcher = async (input: RequestInfo | URL, init?: RequestInit) => {
+				authorization = new Headers(init?.headers).get('authorization') ?? '';
+				const url = input.toString();
+				if (url.endsWith('/repos/private-owner/private-repo')) {
+					return Response.json({
+						name: 'Private',
+						owner: { login: 'private-owner' },
+						default_branch: 'main'
+					});
+				}
+				if (url.includes('/tags?')) return Response.json([]);
+				if (url.includes('/git/trees/')) return Response.json({ tree: [] });
+				throw new Error(`Unexpected request: ${url}`);
+			};
+			await resolveGithubRepository('https://github.com/private-owner/private-repo', fetcher);
+			expect(authorization).toBe('Bearer test-private-token');
+		} finally {
+			if (previousToken === undefined) delete process.env.GITHUB_TOKEN;
+			else process.env.GITHUB_TOKEN = previousToken;
+		}
+	});
+
 	it('rejects branch, file, and non-GitHub URLs', () => {
 		expect(() => parseGithubRepositoryUrl('not a url')).toThrow(
 			'Enter a valid GitHub repository URL.'
