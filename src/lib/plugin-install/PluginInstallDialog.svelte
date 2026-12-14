@@ -21,6 +21,7 @@
 		inspectPackageConfig,
 		mergeHpmMetadataPreviewText
 	} from '$lib/houdini/package-ingester';
+	import { isHoudiniPredefinedVariable } from '$lib/houdini/predefined-variables';
 	import {
 		correctedConfigText,
 		createConfigFixState,
@@ -485,7 +486,12 @@
 				/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g
 			)) {
 				const name = match[1] ?? match[2];
-				if (name && !definedPathAliases.includes(name) && !unresolvedVariables.includes(name)) {
+				if (
+					name &&
+					!isHoudiniPredefinedVariable(name) &&
+					!definedPathAliases.includes(name) &&
+					!unresolvedVariables.includes(name)
+				) {
 					unresolvedVariables.push(name);
 				}
 			}

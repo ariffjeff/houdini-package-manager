@@ -49,6 +49,7 @@ function renderDialog(
 		versionDate?: string;
 		packageFiles?: string[];
 		packageFile?: string;
+		variables?: Record<string, string>;
 		editContext?: {
 			pluginId: string;
 			installId: string;
@@ -67,7 +68,7 @@ function renderDialog(
 			manifestPreflight: options.manifestPreflight
 		},
 		versions: [{ value: 'v1.0.0', kind: 'tag', date: options.versionDate }],
-		installs: [install],
+		installs: [{ ...install, variables: options.variables ?? {} }],
 		targets: options.targets ?? [],
 		remoteSourceOptions: [discoveredSource, hpmDestination],
 		hpmPluginDestination: hpmDestination,
@@ -795,6 +796,26 @@ describe('PluginInstallDialog.svelte', () => {
 			item.textContent?.match(/hpath is in an invalid JSON location/i)
 		);
 		expect(aliasIssue).not.toBeUndefined();
+	});
+
+	it('does not report HOUDINI_USER_PREF_DIR as unresolved', async () => {
+		renderDialog(vi.fn(), {
+			variables: {
+				HOUDINI_USER_PREF_DIR: 'C:/Users/test/Documents/houdini21.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"$HOUDINI_USER_PREF_DIR/packages/demo","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByText(/Generated config still contains unresolved variable value.*HOUDINI_USER_PREF_DIR/i))
+			.not.toBeInTheDocument();
 	});
 
 	it('does not warn or outline a valid generated load-path config', async () => {
