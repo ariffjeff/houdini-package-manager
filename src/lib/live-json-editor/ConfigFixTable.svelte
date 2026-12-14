@@ -47,6 +47,8 @@
 				return state.applyPathAliasFix;
 			case 'deprecated-path':
 				return state.migrateLegacyPath;
+			case 'unrecognized-config':
+				return state.applyAddPathFix;
 			default:
 				return false;
 		}
@@ -177,6 +179,11 @@
 									</div>
 								{/if}
 							</div>
+						{:else if issue.code === 'unrecognized-config'}
+							<label class="config-fix-toggle">
+								<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
+								<span>Enable Path key</span>
+							</label>
 						{:else if issue.code === 'deprecated-path' && state.config.path !== undefined}
 							<div class="config-table-fix config-deprecated-path-fix">
 								<label class="config-fix-toggle">

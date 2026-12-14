@@ -54,6 +54,8 @@
 				return state.migrateLegacyPath;
 			case 'invalid-json':
 				return state.applyJsonSyntaxFix;
+			case 'unrecognized-config':
+				return state.applyAddPathFix;
 			default:
 				return false;
 		}
@@ -135,6 +137,12 @@
 						</label>
 					{:else if manifestDraftError}
 						<p class="config-warning-error">{manifestDraftError}</p>
+					{/if}
+					{#if manifestIssues.some((issue) => issue.code === 'unrecognized-config')}
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
+							<span>Enable Path key</span>
+						</label>
 					{/if}
 					{#if manifestIssues.some((issue) => issue.code !== 'invalid-json')}
 						<ul>

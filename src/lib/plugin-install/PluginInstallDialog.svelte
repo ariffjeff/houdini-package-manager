@@ -172,6 +172,18 @@
 		plugin.manifestPreflight?.[draft.packageFile]
 	);
 	let effectiveManifestInspectionText = $derived.by(() => {
+		if (manifestFixState.applyAddPathFix) {
+			const sourceText =
+				manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText
+					? manifestFixState.jsonSyntaxFixText
+					: draft.manifestText;
+			return correctedConfigText(
+				manifestFixState,
+				requestedDestination,
+				sourceText,
+				true
+			);
+		}
 		if (manifestFixState.applyJsonSyntaxFix && manifestFixState.jsonSyntaxFixText) {
 			return manifestFixState.jsonSyntaxFixText;
 		}
@@ -616,6 +628,7 @@
 	function updateManifestConfig(nextConfig: Record<string, unknown>) {
 		if (!manifestConfig) return;
 		const nextText = updatePackageConfigText(draft.manifestText, manifestConfig, nextConfig);
+		manifestFixState.applyAddPathFix = false;
 		updateManifestText(nextText, true);
 	}
 
@@ -679,6 +692,11 @@
 			Object.prototype.hasOwnProperty.call(parsedConfig ?? {}, 'path');
 		manifestFixState.applyJsonSyntaxFix =
 			previousState.applyJsonSyntaxFix && Boolean(manifestFixState.jsonSyntaxFixText);
+		manifestFixState.applyAddPathFix =
+			previousState.applyAddPathFix &&
+			Boolean(manifestFixState.config.path === undefined &&
+				manifestFixState.config.hpath === undefined &&
+				manifestFixState.config.HOUDINI_PATH === undefined);
 		manifestFixState.legacyPathAlias = previousState.legacyPathAlias;
 		manifestFixState.pathAliasResolution = previousState.pathAliasResolution;
 	}

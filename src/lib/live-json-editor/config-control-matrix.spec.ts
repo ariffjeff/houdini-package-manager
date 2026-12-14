@@ -129,6 +129,24 @@ describe('config control matrix', () => {
 		expect(output).toMatchObject(expected);
 	});
 
+	it('adds hpath when an unrecognized config enables the Path fix', () => {
+		const config = {
+			AvDemeisen: { shortname: 'ADEM' },
+			JernauGurgeh: { shortname: 'JGUR' }
+		};
+		const state = createConfigFixState(config, { defaultHpath: 'C:/plugins/demo' });
+		state.applyAddPathFix = true;
+		const output = JSON.parse(correctedConfigText(state, 'C:/plugins/demo')) as Record<
+			string,
+			unknown
+		>;
+		expect(output).toMatchObject({
+			AvDemeisen: { shortname: 'ADEM' },
+			JernauGurgeh: { shortname: 'JGUR' },
+			hpath: 'C:/plugins/demo'
+		});
+	});
+
 	it('keeps unknown and custom package keys intact during path fixes', () => {
 		const config = {
 			AvDemeisen: { shortname: 'ADEM' },

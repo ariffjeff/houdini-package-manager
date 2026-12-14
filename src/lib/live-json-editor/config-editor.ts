@@ -44,6 +44,7 @@ export type ConfigFixState = {
 	applyJsonSyntaxFix: boolean;
 	jsonSyntaxFixText: string;
 	jsonSyntaxFixIssueText: string;
+	applyAddPathFix: boolean;
 };
 
 export type ConfigFixStateContext = {
@@ -332,7 +333,8 @@ export function createConfigFixState(
 		pathAliasResolution: recommendedPathResolution(pathAliasConflict),
 		applyJsonSyntaxFix: false,
 		jsonSyntaxFixText: context.jsonSyntaxFixText ?? '',
-		jsonSyntaxFixIssueText: context.jsonSyntaxFixIssueText ?? ''
+		jsonSyntaxFixIssueText: context.jsonSyntaxFixIssueText ?? '',
+		applyAddPathFix: false
 	};
 }
 
@@ -460,6 +462,7 @@ export function configFixPlan(
 		writeHpath:
 			preserveLegacyPath ||
 			(forceDestination && hpathOverride !== undefined) ||
+			state.applyAddPathFix ||
 			shouldWriteHpath(state, targetAlias)
 				? undefined
 				: false,
