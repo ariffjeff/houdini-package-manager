@@ -696,7 +696,7 @@
 						class:plugin-first-row={browseMode === 'plugins-first'}
 						class="plugin-row"
 					>
-						<label class="plugin-select">
+						<label class="plugin-select" class:plugin-first-select={browseMode === 'plugins-first'}>
 							{#if browseMode === 'plugins-first'}
 								<input
 									type="checkbox"
@@ -1366,6 +1366,70 @@
 	.plugin-first-row .plugin-select {
 		width: 100%;
 		min-height: 44px;
+	}
+
+	.plugin-first-select {
+		position: relative;
+		align-self: stretch;
+		box-sizing: border-box;
+		min-height: 44px;
+		padding-left: 34px;
+	}
+
+	.plugin-first-select input {
+		position: absolute;
+		inset: 0 auto 0 0;
+		z-index: 2;
+		width: 34px;
+		height: 100%;
+		margin: 0;
+		cursor: pointer;
+		opacity: 0;
+	}
+
+	.plugin-first-select::before {
+		position: absolute;
+		top: 8px;
+		bottom: 8px;
+		left: 4px;
+		width: 22px;
+		box-sizing: border-box;
+		border: 1px solid var(--line-strong);
+		border-radius: 4px;
+		background: rgba(8, 14, 16, 0.5);
+		content: '';
+		transition:
+			background 140ms ease,
+			border-color 140ms ease;
+	}
+
+	.plugin-first-select::after {
+		position: absolute;
+		top: 50%;
+		left: 15px;
+		width: 6px;
+		height: 11px;
+		border: solid #f2fff9;
+		border-width: 0 2px 2px 0;
+		content: '';
+		opacity: 0;
+		transform: translate(-50%, -58%) rotate(45deg);
+		transition: opacity 140ms ease;
+	}
+
+	.plugin-first-select:has(input:checked)::before {
+		border-color: #3d9b7c;
+		background: #2e8065;
+	}
+
+	.plugin-first-select:has(input:checked)::after {
+		opacity: 1;
+	}
+
+	.plugin-first-select:has(input:focus-visible) {
+		outline: 3px solid rgba(59, 155, 130, 0.26);
+		outline-offset: 1px;
+		border-radius: 4px;
 	}
 
 	.plugin-source-select {
