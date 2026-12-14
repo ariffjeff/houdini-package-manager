@@ -59,18 +59,18 @@
 	let previewError = $state('');
 	let previewController: AbortController | null = null;
 
-	$effect(() => {
+	function persistMigratePageState() {
 		migrateNavigationState.browseMode = browseMode;
 		migrateNavigationState.selectedPluginIds = [...selectedPluginIds];
 		migrateNavigationState.selectedSourceInstallIds = { ...selectedSourceInstallIds };
 		migrateNavigationState.selectedDestinationInstallIds = [...selectedDestinationInstallIds];
 		migrateNavigationState.activePluginId = activePluginId;
-		migrateNavigationState.pluginDestinationInstallIds = Object.fromEntries(
-			Object.entries(pluginDestinationInstallIds).map(([pluginId, destinationIds]) => [
-				pluginId,
-				[...destinationIds]
-			])
-		);
+		migrateNavigationState.pluginDestinationInstallIds = {};
+		for (const pluginId of Object.keys(pluginDestinationInstallIds)) {
+			migrateNavigationState.pluginDestinationInstallIds[pluginId] = [
+				...pluginDestinationInstallIds[pluginId]
+			];
+		}
 		migrateNavigationState.pluginModes = { ...pluginModes };
 		migrateNavigationState.sourceInstallFilterIds = sourceInstallFilterIds
 			? [...sourceInstallFilterIds]
@@ -78,9 +78,10 @@
 		migrateNavigationState.pluginQuery = pluginQuery;
 		migrateNavigationState.previewPluginId = previewPluginId;
 		migrateNavigationState.previewInstallId = previewInstallId;
-	});
+		persistMigrateNavigationState();
+	}
 
-	onDestroy(persistMigrateNavigationState);
+	onDestroy(persistMigratePageState);
 
 	onMount(() => {
 		if (previewPluginId && previewInstallId) {
@@ -163,9 +164,7 @@
 			: []
 	);
 	let pluginFirstPluginId = $derived(
-		browseMode === 'plugins-first'
-			? activePluginId || selectedPluginIds[0] || ''
-			: ''
+		browseMode === 'plugins-first' ? activePluginId || selectedPluginIds[0] || '' : ''
 	);
 	let pluginFirstSourceOptions = $derived(
 		pluginFirstPluginId ? configuredInstallsForPlugin(pluginFirstPluginId) : []
@@ -198,10 +197,7 @@
 				browseMode === 'plugins-first'
 					? (pluginDestinationInstallIds[plugin.id] ?? [])
 					: selectedDestinationInstallIds;
-			return (
-				count +
-				destinationIds.filter((destinationId) => destinationId === sourceId).length
-			);
+			return count + destinationIds.filter((destinationId) => destinationId === sourceId).length;
 		}, 0)
 	);
 	let canMigrate = $derived(
@@ -315,20 +311,18 @@
 			selectedSourceInstallIds = checked
 				? {
 						...selectedSourceInstallIds,
-						[pluginId]:
-							selectedSourceInstallIds[pluginId] ?? sourceInstall.id
+						[pluginId]: selectedSourceInstallIds[pluginId] ?? sourceInstall.id
 					}
 				: Object.fromEntries(
 						Object.entries(selectedSourceInstallIds).filter(([id]) => id !== pluginId)
 					);
 			pluginModes = checked
 				? { ...pluginModes, [pluginId]: pluginModes[pluginId] ?? 'copy' }
-				: Object.fromEntries(
-						Object.entries(pluginModes).filter(([id]) => id !== pluginId)
-					);
+				: Object.fromEntries(Object.entries(pluginModes).filter(([id]) => id !== pluginId));
 			if (checked && !pluginDestinationInstallIds[pluginId]) {
 				const defaultDestination = migrationInstalls.find(
-					(install: HoudiniInstall) => install.id !== (selectedSourceInstallIds[pluginId] ?? sourceInstall.id)
+					(install: HoudiniInstall) =>
+						install.id !== (selectedSourceInstallIds[pluginId] ?? sourceInstall.id)
 				);
 				pluginDestinationInstallIds = {
 					...pluginDestinationInstallIds,
@@ -381,7 +375,7 @@
 		pluginDestinationInstallIds = {
 			...pluginDestinationInstallIds,
 			[pluginId]: (pluginDestinationInstallIds[pluginId] ?? []).filter(
-			(destinationId) => destinationId !== sourceInstallId
+				(destinationId) => destinationId !== sourceInstallId
 			)
 		};
 		void loadConfigPreview(pluginId, sourceInstallId);
@@ -680,9 +674,7 @@
 					{@const available = sourceOptions.length > 0}
 					{@const setupSourceId = sourceInstallForPlugin(plugin.id)}
 					{@const setupDestinationIds =
-						browseMode === 'plugins-first'
-							? (pluginDestinationInstallIds[plugin.id] ?? [])
-							: []}
+						browseMode === 'plugins-first' ? (pluginDestinationInstallIds[plugin.id] ?? []) : []}
 					<div
 						class:plugin-unavailable={!available}
 						class:plugin-first-row={browseMode === 'plugins-first'}
@@ -719,8 +711,8 @@
 											? ` to ${setupDestinationIds
 													.map(
 														(destinationId) =>
-															migrationInstalls.find((install) => install.id === destinationId)?.label ??
-															destinationId
+															migrationInstalls.find((install) => install.id === destinationId)
+																?.label ?? destinationId
 													)
 													.join(', ')}`
 											: ' · no destinations'}

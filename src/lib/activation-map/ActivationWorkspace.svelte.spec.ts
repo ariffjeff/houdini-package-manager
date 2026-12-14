@@ -479,7 +479,10 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 	await expect.element(page.getByRole('heading', { name: 'Plugin Migrator' })).toBeInTheDocument();
 	await expect.element(page.getByText('Apex', { exact: true })).not.toBeInTheDocument();
 	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
-	await page.getByRole('region', { name: 'Plugins' }).getByRole('radio', { name: /MOPS/ }).click();
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('checkbox', { name: /MOPS/ })
+		.click();
 	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
 	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
 
