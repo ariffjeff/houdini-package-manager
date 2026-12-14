@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivityEvent } from '$lib/activity/types';
-import { parseActivityEvents } from '$lib/activity/activity-history';
+import type { ActivityEvent } from '#lib/activity/types.ts';
+import { parseActivityEvents } from '#lib/activity/activity-history.ts';
 import type { InstallJob } from './install-jobs.svelte';
 import { deriveInstallHistory, hasInstallRecipe } from './install-history';
 import type { InstallJobRecipe } from './types';

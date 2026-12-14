@@ -1,5 +1,5 @@
 import { fetchPluginCatalog, resolvePluginRepositories } from './client';
-import type { InstallDialogState } from '$lib/plugin-install/types';
+import type { InstallDialogState } from '#lib/plugin-install/types.ts';
 import type { PluginCatalogEntry, PluginDiscoveryCandidate, PluginDiscoveryResult } from './types';
 
 const installQueueStorageKey = 'houdini-package-manager.install-queue';

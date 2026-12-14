@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/types';
-import type { ActivityEvent } from '$lib/activity/types';
+import type { HoudiniDiscoveryResponse, HoudiniInstall } from '#lib/houdini/types.ts';
+import type { ActivityEvent } from '#lib/activity/types.ts';
 import { installJobsState, retryInstallJob, startInstallJob } from './install-jobs.svelte';
 import type { InstallDialogOptions, InstallDialogPlugin, InstallDialogSelection } from './types';
 import { runPluginInstall } from './install-workflow';
@@ -10,14 +10,14 @@ vi.mock('./install-workflow', () => ({
 }));
 
 const cacheMock = vi.hoisted(() => ({ setLibraryDiscoveryCache: vi.fn() }));
-vi.mock('$lib/library-state.svelte', () => cacheMock);
+vi.mock('#lib/library-state.svelte.ts', () => cacheMock);
 
 const activityMock = vi.hoisted(() => ({
 	events: [] as ActivityEvent[],
 	recordActivityEvent: vi.fn()
 }));
-vi.mock('$app/environment', () => ({ browser: true }));
-vi.mock('$lib/activity/activity-history.svelte', () => ({
+vi.mock('$app/env', () => ({ browser: true }));
+vi.mock('#lib/activity/activity-history.svelte.ts', () => ({
 	activityHistoryState: {
 		get events() {
 			return activityMock.events;
@@ -25,7 +25,7 @@ vi.mock('$lib/activity/activity-history.svelte', () => ({
 	},
 	recordActivityEvent: activityMock.recordActivityEvent
 }));
-vi.mock('$lib/settings/activity-settings.svelte', () => ({
+vi.mock('#lib/settings/activity-settings.svelte.ts', () => ({
 	getActivityHistoryRetention: vi.fn(),
 	initializeActivitySettings: vi.fn()
 }));

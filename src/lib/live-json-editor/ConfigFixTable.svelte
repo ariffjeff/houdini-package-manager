@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Check, TriangleAlert } from '@lucide/svelte';
-	import type { PackageConfigIssue } from '$lib/houdini/types';
+	import type { PackageConfigIssue } from '#lib/houdini/types.ts';
 	import { pathAliasConflictDescription, type ConfigFixState } from './config-editor';
 
 	type Props = {

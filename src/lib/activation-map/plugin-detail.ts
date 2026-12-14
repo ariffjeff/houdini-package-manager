@@ -1,4 +1,4 @@
-import type { PluginRecord } from '$lib/houdini/types';
+import type { PluginRecord } from '#lib/houdini/types.ts';
 import { targetFor } from './model';
 import type { ActivationTarget, HoudiniInstall } from './types';
 

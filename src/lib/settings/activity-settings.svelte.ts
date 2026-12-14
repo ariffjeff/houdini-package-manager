@@ -1,5 +1,5 @@
-import { browser } from '$app/environment';
-import { recordActivityEvent, trimActivityHistory } from '$lib/activity/activity-history.svelte';
+import { browser } from '$app/env';
+import { recordActivityEvent, trimActivityHistory } from '#lib/activity/activity-history.svelte.ts';
 
 export const DEFAULT_ACTIVITY_HISTORY_RETENTION = 100;
 export const MIN_ACTIVITY_HISTORY_RETENTION = 0;

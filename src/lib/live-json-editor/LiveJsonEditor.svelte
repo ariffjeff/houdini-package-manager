@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
-	import { runHoudiniPluginAction } from '$lib/houdini/client';
-	import { knownIssueKinds, packageConfigIssues } from '$lib/houdini/known-issues';
-	import { applyPackageConfigFixes } from '$lib/houdini/package-config-fixes';
-	import type { HoudiniDiscoveryResponse, HoudiniInstall, PluginRecord } from '$lib/houdini/types';
-	import type { ActivationTarget } from '$lib/activation-map/types';
+	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import { knownIssueKinds, packageConfigIssues } from '#lib/houdini/known-issues.ts';
+	import { applyPackageConfigFixes } from '#lib/houdini/package-config-fixes.ts';
+	import type { HoudiniDiscoveryResponse, HoudiniInstall, PluginRecord } from '#lib/houdini/types.ts';
+	import type { ActivationTarget } from '#lib/activation-map/types.ts';
 	import ConfigFixesPanel from './ConfigFixesPanel.svelte';
 	import PackageConfigControls from './PackageConfigControls.svelte';
 	import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';

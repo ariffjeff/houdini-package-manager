@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
 	import { Blocks, GitCommitHorizontal, Globe, TriangleAlert } from '@lucide/svelte';
-	import houdiniBadge from '$lib/assets/houdini_badge_flat.svg';
+	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
 	import type { ActivationNode } from './types';
 
 	let { data, selected }: NodeProps<ActivationNode> = $props();

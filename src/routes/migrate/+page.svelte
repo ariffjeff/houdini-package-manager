@@ -2,19 +2,19 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import AppHeader from '$lib/AppHeader.svelte';
-	import Tooltip from '$lib/Tooltip.svelte';
-	import PluginMigratorPage from '$lib/plugin-migrator/PluginMigratorPage.svelte';
-	import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
-	import { getActivityHistoryRetention } from '$lib/settings/activity-settings.svelte';
-	import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
-	import type { HoudiniDiscoveryResponse, HoudiniPluginMigrationRequest } from '$lib/houdini/types';
+	import AppHeader from '#lib/AppHeader.svelte';
+	import Tooltip from '#lib/Tooltip.svelte';
+	import PluginMigratorPage from '#lib/plugin-migrator/PluginMigratorPage.svelte';
+	import { recordActivityEvent } from '#lib/activity/activity-history.svelte.ts';
+	import { getActivityHistoryRetention } from '#lib/settings/activity-settings.svelte.ts';
+	import type { ActivityEvent, ActivityEventStatus } from '#lib/activity/types.ts';
+	import type { HoudiniDiscoveryResponse, HoudiniPluginMigrationRequest } from '#lib/houdini/types.ts';
 	import {
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
 		runHoudiniPluginAction
-	} from '$lib/houdini/client';
-	import { readLibraryDiscoveryCache, setLibraryDiscoveryCache } from '$lib/library-state.svelte';
+	} from '#lib/houdini/client.ts';
+	import { readLibraryDiscoveryCache, setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
 
 	type MigrationState = 'idle' | 'working' | 'success' | 'error';
 
@@ -80,7 +80,7 @@
 
 	function closeMigrator() {
 		if (migrationState === 'working') return;
-		void goto(resolve('/'), { replaceState: false });
+		void goto(resolve(''), { replace: false });
 	}
 </script>
 

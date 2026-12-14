@@ -3,12 +3,12 @@ import {
 	applyPackageConfigFixes,
 	findPathAliasConflict,
 	findPathAliasLocationIssue
-} from '$lib/houdini/package-config-fixes';
+} from '#lib/houdini/package-config-fixes.ts';
 import {
 	fixBasicJsonSyntax,
 	inspectPackageConfig
-} from '$lib/houdini/package-ingester';
-import { isHoudiniPredefinedVariable } from '$lib/houdini/predefined-variables';
+} from '#lib/houdini/package-ingester.ts';
+import { isHoudiniPredefinedVariable } from '#lib/houdini/predefined-variables.ts';
 import {
 	correctedConfigText,
 	createConfigFixState,

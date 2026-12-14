@@ -6,7 +6,7 @@ import {
 	type PackagePathAlias,
 	type PackagePathAliasConflict,
 	type PackagePathAliasLocationIssue
-} from '$lib/houdini/package-config-fixes';
+} from '#lib/houdini/package-config-fixes.ts';
 import {
 	applyEdits,
 	findNodeAtLocation,
@@ -19,7 +19,7 @@ import {
 	type ParseError
 } from 'jsonc-parser';
 import type { ConfigControllerId } from './highlight-controller';
-import { isHoudiniPredefinedVariable } from '$lib/houdini/predefined-variables';
+import { isHoudiniPredefinedVariable } from '#lib/houdini/predefined-variables.ts';
 
 export type PathAliasResolution =
 	'keep-hpath' | 'keep-HOUDINI_PATH' | 'replace-hpath' | 'replace-HOUDINI_PATH' | null;

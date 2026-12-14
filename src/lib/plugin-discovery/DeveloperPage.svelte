@@ -4,13 +4,13 @@
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
 		runHoudiniPluginAction
-	} from '$lib/houdini/client';
-	import { packageConfigIssues } from '$lib/houdini/known-issues';
-	import { applyPackageConfigFixes } from '$lib/houdini/package-config-fixes';
-	import type { HoudiniDiscoveryResponse } from '$lib/houdini/types';
-	import ConfigFixesPanel from '$lib/live-json-editor/ConfigFixesPanel.svelte';
-	import PackageConfigControls from '$lib/live-json-editor/PackageConfigControls.svelte';
-	import ConfigPreviewPanel from '$lib/live-json-editor/ConfigPreviewPanel.svelte';
+	} from '#lib/houdini/client.ts';
+	import { packageConfigIssues } from '#lib/houdini/known-issues.ts';
+	import { applyPackageConfigFixes } from '#lib/houdini/package-config-fixes.ts';
+	import type { HoudiniDiscoveryResponse } from '#lib/houdini/types.ts';
+	import ConfigFixesPanel from '#lib/live-json-editor/ConfigFixesPanel.svelte';
+	import PackageConfigControls from '#lib/live-json-editor/PackageConfigControls.svelte';
+	import ConfigPreviewPanel from '#lib/live-json-editor/ConfigPreviewPanel.svelte';
 	import {
 		configFixPlan,
 		configHpath,
@@ -18,8 +18,8 @@
 		createConfigFixState,
 		effectiveHpath,
 		type ConfigFixState
-	} from '$lib/live-json-editor/config-editor';
-	import type { ConfigControllerId } from '$lib/live-json-editor/highlight-controller';
+	} from '#lib/live-json-editor/config-editor.ts';
+	import type { ConfigControllerId } from '#lib/live-json-editor/highlight-controller.ts';
 
 	type EditorState = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 	type ConfigEditMode = 'controls' | 'manual';

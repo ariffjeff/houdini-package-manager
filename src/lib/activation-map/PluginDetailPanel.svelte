@@ -16,9 +16,9 @@
 		Terminal,
 		TriangleAlert
 	} from '@lucide/svelte';
-	import { hasTargetIssues } from '$lib/houdini/known-issues';
-	import type { InstallDialogState } from '$lib/plugin-install/types';
-	import type { PluginSource, PluginRecord } from '$lib/houdini/types';
+	import { hasTargetIssues } from '#lib/houdini/known-issues.ts';
+	import type { InstallDialogState } from '#lib/plugin-install/types.ts';
+	import type { PluginSource, PluginRecord } from '#lib/houdini/types.ts';
 	import type { ActivationTarget, HoudiniInstall } from './types';
 	import {
 		installedVersionLabel,
@@ -29,7 +29,7 @@
 		type PluginTargetGroup
 	} from './plugin-detail';
 	import { isOfficialPlugin, statusLabel } from './model';
-	import { runHoudiniPluginAction } from '$lib/houdini/client';
+	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
 	import HconfigDialog from './HconfigDialog.svelte';
 
 	let {

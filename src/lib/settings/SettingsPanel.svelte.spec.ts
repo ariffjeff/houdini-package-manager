@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { libraryNavigationState } from '$lib/library-state.svelte';
+import { libraryNavigationState } from '#lib/library-state.svelte.ts';
 import { HPM_STORAGE_KEYS } from './local-storage';
 import SettingsPanel from './SettingsPanel.svelte';
 

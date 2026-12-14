@@ -9,13 +9,13 @@
 		TriangleAlert,
 		Undo2
 	} from '@lucide/svelte';
-	import CheckboxToggle from '$lib/CheckboxToggle.svelte';
+	import CheckboxToggle from '#lib/CheckboxToggle.svelte';
 	import {
 		clonePackageConfig,
 		knownPackageConfigKeys,
 		updatePackageConfigValue,
 		type HoudiniPackageConfigKey
-	} from '$lib/houdini/package-config-schema';
+	} from '#lib/houdini/package-config-schema.ts';
 
 	type Props = {
 		config: Record<string, unknown>;

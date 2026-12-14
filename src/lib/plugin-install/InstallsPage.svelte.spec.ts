@@ -1,14 +1,14 @@
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import type { ActivityEvent } from '$lib/activity/types';
-import type { HoudiniDiscoveryResponse } from '$lib/houdini/types';
+import type { ActivityEvent } from '#lib/activity/types.ts';
+import type { HoudiniDiscoveryResponse } from '#lib/houdini/types.ts';
 import {
 	libraryNavigationState,
 	resetLibraryDiscoveryCache,
 	setLibraryDiscoveryCache
-} from '$lib/library-state.svelte';
-import { HPM_STORAGE_KEYS } from '$lib/settings/local-storage';
+} from '#lib/library-state.svelte.ts';
+import { HPM_STORAGE_KEYS } from '#lib/settings/local-storage.ts';
 import InstallsPage from './InstallsPage.svelte';
 import type { InstallJobRecipe } from './types';
 
@@ -68,7 +68,7 @@ vi.mock('./install-jobs.svelte', () => ({
 	retryInstallJob: jobsMock.retryInstallJob
 }));
 
-vi.mock('$lib/activity/activity-history.svelte', () => ({
+vi.mock('#lib/activity/activity-history.svelte.ts', () => ({
 	activityHistoryState: {
 		get events() {
 			return activityEventsMock.events;
@@ -76,7 +76,7 @@ vi.mock('$lib/activity/activity-history.svelte', () => ({
 	}
 }));
 
-vi.mock('$lib/houdini/client', () => ({
+vi.mock('#lib/houdini/client.ts', () => ({
 	runHoudiniPluginAction: actionMock.runHoudiniPluginAction
 }));
 

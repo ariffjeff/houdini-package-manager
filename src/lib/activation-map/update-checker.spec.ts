@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivationTarget, HoudiniInstall } from './types';
-import type { PluginRecord } from '$lib/houdini/types';
+import type { PluginRecord } from '#lib/houdini/types.ts';
 import {
 	createPluginUpdateItems,
 	pinPluginUpdate,

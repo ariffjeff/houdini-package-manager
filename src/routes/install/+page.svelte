@@ -4,6 +4,6 @@
 	import { resolve } from '$app/paths';
 
 	onMount(() => {
-		void goto(resolve('/configure'), { replaceState: true });
+		void goto(resolve('configure'), { replace: true });
 	});
 </script>

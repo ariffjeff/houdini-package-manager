@@ -3,17 +3,17 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { recordActivityEvent } from '$lib/activity/activity-history.svelte';
-	import type { ActivityEvent, ActivityEventStatus } from '$lib/activity/types';
-	import ActivationWorkspace from '$lib/activation-map/ActivationWorkspace.svelte';
-	import ActivationDialogs from '$lib/activation-map/ActivationDialogs.svelte';
-	import type { TargetIssueDetails } from '$lib/activation-map/target-issue-dialog';
-	import { getActivityHistoryRetention } from '$lib/settings/activity-settings.svelte';
+	import { recordActivityEvent } from '#lib/activity/activity-history.svelte.ts';
+	import type { ActivityEvent, ActivityEventStatus } from '#lib/activity/types.ts';
+	import ActivationWorkspace from '#lib/activation-map/ActivationWorkspace.svelte';
+	import ActivationDialogs from '#lib/activation-map/ActivationDialogs.svelte';
+	import type { TargetIssueDetails } from '#lib/activation-map/target-issue-dialog.ts';
+	import { getActivityHistoryRetention } from '#lib/settings/activity-settings.svelte.ts';
 	import {
 		createActivationGraph,
 		isOfficialPlugin,
 		OFFICIAL_NODE_ID
-	} from '$lib/activation-map/model';
+	} from '#lib/activation-map/model.ts';
 	import {
 		availablePluginUpdates,
 		compareVersionLabels,
@@ -22,7 +22,7 @@
 		isGitTagVersion,
 		type PluginDetailAction,
 		type PluginDetailActionState
-	} from '$lib/activation-map/plugin-detail';
+	} from '#lib/activation-map/plugin-detail.ts';
 	import {
 		createPluginUpdateItems,
 		pinPluginUpdate,
@@ -32,23 +32,23 @@
 		writePinnedPluginUpdates,
 		type PinnedPluginUpdates,
 		type PluginUpdateItem
-	} from '$lib/activation-map/update-checker';
+	} from '#lib/activation-map/update-checker.ts';
 	import {
 		createIssueConfigOptions,
 		createIssueItems,
 		issueFilterForTarget,
 		issueFilterId,
 		type IssueItem
-	} from '$lib/activation-map/issue-checker';
+	} from '#lib/activation-map/issue-checker.ts';
 	import type {
 		ActivationEdge,
 		ActivationNode,
 		ActivationTarget,
 		HoudiniInstall,
 		PluginRecord
-	} from '$lib/activation-map/types';
-	import { targetIssueMessages, targetIssueSummary } from '$lib/houdini/known-issues';
-	import type { HoudiniDiscoveryResponse } from '$lib/houdini/types';
+	} from '#lib/activation-map/types.ts';
+	import { targetIssueMessages, targetIssueSummary } from '#lib/houdini/known-issues.ts';
+	import type { HoudiniDiscoveryResponse } from '#lib/houdini/types.ts';
 	import {
 		responseStageTimestamp,
 		scanStages,
@@ -56,26 +56,26 @@
 		type ScanStage,
 		type ScanState,
 		type ScanStatus
-	} from '$lib/houdini/scan';
-	import { createScanOrchestrator } from '$lib/houdini/scan-orchestrator.svelte';
+	} from '#lib/houdini/scan.ts';
+	import { createScanOrchestrator } from '#lib/houdini/scan-orchestrator.svelte.ts';
 	import type {
 		InstallDialogOptions,
 		InstallDialogPlugin,
 		InstallDialogSelection,
 		InstallVersionOption
-	} from '$lib/plugin-install/types';
-	import AppHeader from '$lib/AppHeader.svelte';
+	} from '#lib/plugin-install/types.ts';
+	import AppHeader from '#lib/AppHeader.svelte';
 	import {
 		initializeLibraryViewPreference,
 		libraryNavigationState,
 		readLibraryDiscoveryCache,
 		setLibraryDiscoveryCache
-	} from '$lib/library-state.svelte';
-	import { fetchHoudiniDiscoverySnapshot, runHoudiniPluginAction } from '$lib/houdini/client';
-	import { runPluginInstall } from '$lib/plugin-install/install-workflow';
-	import { HPM_STORAGE_KEYS } from '$lib/settings/local-storage';
-	import Tooltip from '$lib/Tooltip.svelte';
-	import { curatedPluginCatalog } from '$lib/plugin-discovery/catalog';
+	} from '#lib/library-state.svelte.ts';
+	import { fetchHoudiniDiscoverySnapshot, runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import { runPluginInstall } from '#lib/plugin-install/install-workflow.ts';
+	import { HPM_STORAGE_KEYS } from '#lib/settings/local-storage.ts';
+	import Tooltip from '#lib/Tooltip.svelte';
+	import { curatedPluginCatalog } from '#lib/plugin-discovery/catalog.ts';
 
 	const selectedNodeStorageKey = HPM_STORAGE_KEYS.lastSelectedNode;
 	const pinnedPluginUpdatesStorageKey = HPM_STORAGE_KEYS.pinnedPluginUpdates;
@@ -424,7 +424,7 @@
 			installId: install.id,
 			packageFile: target.packageFile
 		});
-		void goto(resolve('/configure') + `?${params.toString()}`);
+		void goto(resolve('configure') + `?${params.toString()}`);
 	}
 
 	function recordScanActivity(

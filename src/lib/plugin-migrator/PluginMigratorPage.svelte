@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { ArrowLeft, ArrowRight, Check, Copy, MoveRight, Search, X } from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { ActivationTarget } from '$lib/activation-map/types';
+	import type { ActivationTarget } from '#lib/activation-map/types.ts';
 	import type {
 		HoudiniInstall,
 		HoudiniPluginMigrationRequest,
 		PluginRecord
-	} from '$lib/houdini/types';
-	import { runHoudiniPluginAction } from '$lib/houdini/client';
+	} from '#lib/houdini/types.ts';
+	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
 
 	type MigrationState = 'idle' | 'working' | 'success' | 'error';
 	type MigrationMode = 'copy' | 'move';

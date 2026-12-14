@@ -19,15 +19,15 @@
 		normalizeActivityHistoryRetention,
 		recordActivitySettingsSaved,
 		setActivityHistoryRetention
-	} from '$lib/settings/activity-settings.svelte';
+	} from '#lib/settings/activity-settings.svelte.ts';
 	import {
 		DEFAULT_LIBRARY_VIEW,
 		persistDefaultLibraryView,
 		readDefaultLibraryView,
 		type LibraryViewMode
-	} from '$lib/settings/library-view-settings';
-	import { persistAutoCheckHpmUpdates, readAutoCheckHpmUpdates } from '$lib/settings/hpm-updater';
-	import type { HpmLocalDataKind } from '$lib/settings/local-storage';
+	} from '#lib/settings/library-view-settings.ts';
+	import { persistAutoCheckHpmUpdates, readAutoCheckHpmUpdates } from '#lib/settings/hpm-updater.ts';
+	import type { HpmLocalDataKind } from '#lib/settings/local-storage.ts';
 
 	let {
 		onClose = null,
@@ -172,7 +172,7 @@
 				<span>Library</span>
 			</button>
 		{:else}
-			<a class="brand-link" href={resolve('/')} aria-label="Back to HPM home">
+			<a class="brand-link" href={resolve('')} aria-label="Back to HPM home">
 				<ArrowLeft size={17} strokeWidth={1.8} aria-hidden="true" />
 				<span>Library</span>
 			</a>

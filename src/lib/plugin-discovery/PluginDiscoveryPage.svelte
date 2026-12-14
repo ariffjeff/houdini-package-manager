@@ -4,26 +4,26 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { Download, Pencil, X } from '@lucide/svelte';
-	import type { ActivationTarget, PluginRecord } from '$lib/activation-map/types';
-	import type { HoudiniInstall } from '$lib/houdini/types';
-	import { setLibraryDiscoveryCache } from '$lib/library-state.svelte';
+	import type { ActivationTarget, PluginRecord } from '#lib/activation-map/types.ts';
+	import type { HoudiniInstall } from '#lib/houdini/types.ts';
+	import { setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
 	import {
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
 		runHoudiniPluginAction
-	} from '$lib/houdini/client';
-	import PluginInstallDialog from '$lib/plugin-install/PluginInstallDialog.svelte';
+	} from '#lib/houdini/client.ts';
+	import PluginInstallDialog from '#lib/plugin-install/PluginInstallDialog.svelte';
 	import type {
 		InstallDialogOptions,
 		InstallDialogPlugin,
 		InstallDialogSelection,
 		InstallVersionOption
-	} from '$lib/plugin-install/types';
+	} from '#lib/plugin-install/types.ts';
 	import {
 		runPluginInstall,
 		type InstallWorkflowCallbacks
-	} from '$lib/plugin-install/install-workflow';
-	import { startInstallJob } from '$lib/plugin-install/install-jobs.svelte';
+	} from '#lib/plugin-install/install-workflow.ts';
+	import { startInstallJob } from '#lib/plugin-install/install-jobs.svelte.ts';
 	import PluginDiscoverySection from './PluginDiscoverySection.svelte';
 	import {
 		cancelDiscoveryInstall,
@@ -248,7 +248,7 @@
 		pluginDiscoveryState.installState = 'idle';
 		pluginDiscoveryState.installMessage = '';
 		pluginDiscoveryState.installDialogOpen = true;
-		if (mode === 'discover' && wasAlreadyStaged) void goto(resolve('/configure'));
+		if (mode === 'discover' && wasAlreadyStaged) void goto(resolve('configure'));
 	}
 
 	function selectInstallCandidate(candidate: PluginDiscoveryCandidate) {
@@ -280,14 +280,14 @@
 						installId: nextCandidate.editContext.installId,
 						packageFile: nextCandidate.editContext.packageFile
 					});
-					void goto(resolve('/configure') + `?${params.toString()}`, { replaceState: true });
+					void goto(resolve('configure') + `?${params.toString()}`, { replace: true });
 				} else {
-					void goto(resolve('/configure'), { replaceState: true });
+					void goto(resolve('configure'), { replace: true });
 				}
 			}
 			return;
 		}
-		if (mode === 'configure') void goto(resolve('/configure'), { replaceState: true });
+		if (mode === 'configure') void goto(resolve('configure'), { replace: true });
 		closeInstallDialog();
 	}
 
@@ -298,7 +298,7 @@
 		pluginDiscoveryState.activeInstallKey = '';
 		pluginDiscoveryState.installCandidate = null;
 		persistInstallQueue();
-		if (mode === 'install') void goto(resolve('/discover'));
+		if (mode === 'install') void goto(resolve('discover'));
 	}
 
 	function handoffInstallCandidate(candidate: PluginDiscoveryCandidate) {
@@ -418,7 +418,7 @@
 				postInstallActions
 			});
 			handoffInstallCandidate(candidate);
-			void goto(resolve('/installs'));
+			void goto(resolve('installs'));
 			return;
 		}
 
@@ -450,7 +450,7 @@
 						pluginDiscoveryState.activeInstallKey = '';
 						pluginDiscoveryState.installCandidate = null;
 						persistInstallQueue();
-						void goto(resolve('/discover'));
+						void goto(resolve('discover'));
 					}
 				}
 			},
@@ -485,7 +485,7 @@
 			? 'Choose a plugin configuration from the Library to start editing.'
 			: 'Choose a plugin from '}
 		{#if mode !== 'configure'}
-			<a href={resolve('/discover')}>Discover Plugins</a> to start an installation.
+			<a href={resolve('discover')}>Discover Plugins</a> to start an installation.
 		{/if}
 	</p>
 {:else}

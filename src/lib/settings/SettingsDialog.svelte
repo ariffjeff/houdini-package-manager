@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { clearHoudiniDiscoveryCache } from '$lib/houdini/client';
-	import { clearHpmLocalData, type HpmLocalDataKind } from '$lib/settings/local-storage';
-	import SettingsPanel from '$lib/settings/SettingsPanel.svelte';
-	import { closeSettingsDialog, settingsDialogState } from '$lib/settings/settings-dialog.svelte';
+	import { clearHoudiniDiscoveryCache } from '#lib/houdini/client.ts';
+	import { clearHpmLocalData, type HpmLocalDataKind } from '#lib/settings/local-storage.ts';
+	import SettingsPanel from '#lib/settings/SettingsPanel.svelte';
+	import { closeSettingsDialog, settingsDialogState } from '#lib/settings/settings-dialog.svelte.ts';
 
 	async function clearLocalData(kind: HpmLocalDataKind | 'discovery-cache') {
 		if (kind === 'discovery-cache' || kind === 'all') await clearHoudiniDiscoveryCache();

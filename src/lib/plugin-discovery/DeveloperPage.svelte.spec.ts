@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/types';
+import type { HoudiniDiscoveryResponse, HoudiniInstall } from '#lib/houdini/types.ts';
 import DeveloperPage from './DeveloperPage.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 	runHoudiniPluginAction: vi.fn()
 }));
 
-vi.mock('$lib/houdini/client', () => ({
+vi.mock('#lib/houdini/client.ts', () => ({
 	fetchHoudiniDiscovery: mocks.fetchHoudiniDiscovery,
 	fetchHoudiniDiscoverySnapshot: mocks.fetchHoudiniDiscoverySnapshot,
 	runHoudiniPluginAction: mocks.runHoudiniPluginAction

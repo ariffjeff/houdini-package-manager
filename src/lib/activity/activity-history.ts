@@ -1,5 +1,5 @@
 import type { ActivityEvent } from './types';
-import { normalizeInstallJobRecipe } from '$lib/plugin-install/types';
+import { normalizeInstallJobRecipe } from '#lib/plugin-install/types.ts';
 
 export const ACTIVITY_HISTORY_STORAGE_KEY = 'hpm:activity-history';
 

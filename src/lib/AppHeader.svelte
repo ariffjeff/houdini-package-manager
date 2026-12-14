@@ -2,15 +2,15 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { BookOpen } from '@lucide/svelte';
-	import GithubLogo from '$lib/assets/GithubLogo.svelte';
-	import HpmLogo from '$lib/assets/HpmLogo.svelte';
-	import { openSettingsDialog, settingsDialogState } from '$lib/settings/settings-dialog.svelte';
+	import GithubLogo from '#lib/assets/GithubLogo.svelte';
+	import HpmLogo from '#lib/assets/HpmLogo.svelte';
+	import { openSettingsDialog, settingsDialogState } from '#lib/settings/settings-dialog.svelte.ts';
 	import {
 		CURRENT_HPM_VERSION,
 		fetchHpmReleases,
 		readAutoCheckHpmUpdates,
 		type HpmRelease
-	} from '$lib/settings/hpm-updater';
+	} from '#lib/settings/hpm-updater.ts';
 
 	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'migrate' | 'developer';
 
@@ -67,18 +67,18 @@
 </script>
 
 <header class="app-header mx-auto border-white/10 py-4.5 lg:py-5.5">
-	<a class="app-logo flex items-center" href={resolve('/')} aria-label="HPM home">
+	<a class="app-logo flex items-center" href={resolve('')} aria-label="HPM home">
 		<HpmLogo class="h-7.5 w-auto" color="var(--accent-orange)" aria-hidden="true" />
 	</a>
 	<nav class="app-nav flex items-center gap-6.5 overflow-x-auto" aria-label="Primary navigation">
-		<a class={{ active: activeSection === 'library' }} href={resolve('/')}>Library</a>
-		<a class={{ active: activeSection === 'discover' }} href={resolve('/discover')}>Discover</a>
-		<a class={{ active: activeSection === 'configure' }} href={resolve('/configure')}>Configure</a>
-		<a class={{ active: activeSection === 'installs' }} href={resolve('/installs')}>Installs</a>
-		<a class={{ active: activeSection === 'migrate' }} href={resolve('/migrate')}>Migrate</a>
-		<a class={{ active: activeSection === 'developer' }} href={resolve('/developer')}>Developer</a>
+		<a class={{ active: activeSection === 'library' }} href={resolve('')}>Library</a>
+		<a class={{ active: activeSection === 'discover' }} href={resolve('discover')}>Discover</a>
+		<a class={{ active: activeSection === 'configure' }} href={resolve('configure')}>Configure</a>
+		<a class={{ active: activeSection === 'installs' }} href={resolve('installs')}>Installs</a>
+		<a class={{ active: activeSection === 'migrate' }} href={resolve('migrate')}>Migrate</a>
+		<a class={{ active: activeSection === 'developer' }} href={resolve('developer')}>Developer</a>
 		<a
-			href={resolve('/settings')}
+			href={resolve('settings')}
 			aria-haspopup="dialog"
 			aria-expanded={settingsDialogState.open}
 			onclick={handleSettingsClick}>Settings</a

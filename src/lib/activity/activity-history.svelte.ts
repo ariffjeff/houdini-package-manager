@@ -1,4 +1,4 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { SvelteDate } from 'svelte/reactivity';
 import { limitActivityEvents, readActivityEvents, writeActivityEvents } from './activity-history';
 import type { ActivityEvent } from './types';

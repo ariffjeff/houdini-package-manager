@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import GithubLogo from '$lib/assets/GithubLogo.svelte';
-	import houdiniBadge from '$lib/assets/houdini_badge_flat.svg';
-	import { compareVersionLabels } from '$lib/activation-map/plugin-detail';
+	import GithubLogo from '#lib/assets/GithubLogo.svelte';
+	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
+	import { compareVersionLabels } from '#lib/activation-map/plugin-detail.ts';
 	import {
 		Check,
 		Download,
@@ -13,18 +13,18 @@
 		Tag,
 		TriangleAlert
 	} from '@lucide/svelte';
-	import type { ActivationTarget } from '$lib/activation-map/types';
-	import type { HoudiniInstall, PackageManifestPreflight } from '$lib/houdini/types';
-	import { runHoudiniPluginAction } from '$lib/houdini/client';
-	import ConfigFixesPanel from '$lib/live-json-editor/ConfigFixesPanel.svelte';
-	import PackageConfigControls from '$lib/live-json-editor/PackageConfigControls.svelte';
-	import ConfigPreviewPanel from '$lib/live-json-editor/ConfigPreviewPanel.svelte';
+	import type { ActivationTarget } from '#lib/activation-map/types.ts';
+	import type { HoudiniInstall, PackageManifestPreflight } from '#lib/houdini/types.ts';
+	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import ConfigFixesPanel from '#lib/live-json-editor/ConfigFixesPanel.svelte';
+	import PackageConfigControls from '#lib/live-json-editor/PackageConfigControls.svelte';
+	import ConfigPreviewPanel from '#lib/live-json-editor/ConfigPreviewPanel.svelte';
 	import {
 		fixBasicJsonSyntax,
 		inspectPackageConfig,
 		mergeHpmMetadataPreviewText
-	} from '$lib/houdini/package-ingester';
-	import { isHoudiniPredefinedVariable } from '$lib/houdini/predefined-variables';
+	} from '#lib/houdini/package-ingester.ts';
+	import { isHoudiniPredefinedVariable } from '#lib/houdini/predefined-variables.ts';
 	import {
 		correctedConfigText,
 		createConfigFixState,
@@ -32,8 +32,8 @@
 		findConfigControlRanges,
 		type ConfigFixState,
 		updatePackageConfigText
-	} from '$lib/live-json-editor/config-editor';
-	import type { ConfigControllerId } from '$lib/live-json-editor/highlight-controller';
+	} from '#lib/live-json-editor/config-editor.ts';
+	import type { ConfigControllerId } from '#lib/live-json-editor/highlight-controller.ts';
 	import { configuredPluginDestination } from './destination';
 	import type {
 		ConfigureDialogEditContext,

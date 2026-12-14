@@ -4,9 +4,9 @@ import type {
 	InstallProgress,
 	InstallPluginIdentity,
 	InstallPluginRequest
-} from '$lib/houdini/types';
-import { installHoudiniPlugin, runHoudiniPluginAction } from '$lib/houdini/client';
-import type { ActivityEventStatus } from '$lib/activity/types';
+} from '#lib/houdini/types.ts';
+import { installHoudiniPlugin, runHoudiniPluginAction } from '#lib/houdini/client.ts';
+import type { ActivityEventStatus } from '#lib/activity/types.ts';
 import type {
 	InstallDialogOptions,
 	InstallDialogPlugin,

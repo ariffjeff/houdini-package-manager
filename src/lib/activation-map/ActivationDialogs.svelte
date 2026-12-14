@@ -6,14 +6,14 @@
 	import type { IssueConfigOption, IssueItem } from './issue-checker';
 	import type { PluginUpdateItem } from './update-checker';
 	import type { ActivationTarget, HoudiniInstall, PluginRecord } from './types';
-	import PluginInstallDialog from '$lib/plugin-install/PluginInstallDialog.svelte';
+	import PluginInstallDialog from '#lib/plugin-install/PluginInstallDialog.svelte';
 	import type {
 		InstallDialogOptions,
 		InstallDialogState,
 		InstallDialogPlugin,
 		InstallDialogSelection,
 		InstallVersionOption
-	} from '$lib/plugin-install/types';
+	} from '#lib/plugin-install/types.ts';
 	let {
 		installDialogOpen,
 		installPlugin,

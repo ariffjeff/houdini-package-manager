@@ -1,7 +1,7 @@
 <script lang="ts">
-	import AppHeader from '$lib/AppHeader.svelte';
-	import InstallsPage from '$lib/plugin-install/InstallsPage.svelte';
-	import Tooltip from '$lib/Tooltip.svelte';
+	import AppHeader from '#lib/AppHeader.svelte';
+	import InstallsPage from '#lib/plugin-install/InstallsPage.svelte';
+	import Tooltip from '#lib/Tooltip.svelte';
 </script>
 
 <svelte:head>

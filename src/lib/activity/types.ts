@@ -1,4 +1,4 @@
-import type { InstallJobRecipe } from '$lib/plugin-install/types';
+import type { InstallJobRecipe } from '#lib/plugin-install/types.ts';
 
 export type ActivityEventKind =
 	'scan' | 'sync' | 'plugin' | 'hconfig' | 'install' | 'migration' | 'config';

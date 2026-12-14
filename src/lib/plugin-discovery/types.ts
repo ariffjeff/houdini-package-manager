@@ -1,4 +1,4 @@
-import type { PackageManifestPreflight } from '$lib/houdini/types';
+import type { PackageManifestPreflight } from '#lib/houdini/types.ts';
 
 export type PluginDiscoveryVersion = {
 	value: string;

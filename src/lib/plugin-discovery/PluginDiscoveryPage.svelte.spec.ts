@@ -1,11 +1,11 @@
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import type { HoudiniDiscoveryResponse, HoudiniInstall } from '$lib/houdini/types';
-import { cancelInstallJob, installJobsState } from '$lib/plugin-install/install-jobs.svelte';
+import type { HoudiniDiscoveryResponse, HoudiniInstall } from '#lib/houdini/types.ts';
+import { cancelInstallJob, installJobsState } from '#lib/plugin-install/install-jobs.svelte.ts';
 import type { PluginDiscoveryCandidate } from './types';
 import { persistInstallQueue, pluginDiscoveryState } from './discovery-state.svelte';
-import { readLibraryDiscoveryCache, resetLibraryDiscoveryCache } from '$lib/library-state.svelte';
+import { readLibraryDiscoveryCache, resetLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
 import PluginDiscoveryPage from './PluginDiscoveryPage.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 	goto: vi.fn()
 }));
 
-vi.mock('$lib/houdini/client', () => ({
+vi.mock('#lib/houdini/client.ts', () => ({
 	fetchHoudiniDiscovery: mocks.fetchHoudiniDiscovery,
 	fetchHoudiniDiscoverySnapshot: mocks.fetchHoudiniDiscoverySnapshot,
 	installHoudiniPlugin: mocks.installHoudiniPlugin,
@@ -207,7 +207,7 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 
 		expect(pluginDiscoveryState.installQueue).toEqual([]);
 		expect(localStorage.getItem('houdini-package-manager.install-queue')).toBeNull();
-		await expect.poll(() => mocks.goto).toHaveBeenCalledWith('/configure', { replaceState: true });
+		await expect.poll(() => mocks.goto).toHaveBeenCalledWith('/configure', { replace: true });
 	});
 
 	it('applies an edit queue candidate with update-config and a discovery rescan', async () => {

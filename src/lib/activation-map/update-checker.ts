@@ -1,7 +1,7 @@
 import { isOfficialPlugin } from './model';
 import { compareVersionLabels } from './plugin-detail';
 import type { ActivationTarget, HoudiniInstall } from './types';
-import type { PluginRecord } from '$lib/houdini/types';
+import type { PluginRecord } from '#lib/houdini/types.ts';
 
 export type PluginUpdateItem = {
 	id: string;

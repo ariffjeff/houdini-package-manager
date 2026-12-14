@@ -1,4 +1,4 @@
-import { configHpath, evaluateConfigVariables } from '$lib/live-json-editor/config-editor';
+import { configHpath, evaluateConfigVariables } from '#lib/live-json-editor/config-editor.ts';
 
 export function configuredPluginDestination(
 	manifestText: string,

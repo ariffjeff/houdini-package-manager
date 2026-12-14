@@ -6,7 +6,7 @@
 		type PluginRecord
 	} from './types';
 	import { isOfficialPlugin } from './model';
-	import houdiniBadge from '$lib/assets/houdini_badge_flat.svg';
+	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
 
 	type Props = {
 		plugins: PluginRecord[];

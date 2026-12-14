@@ -3,12 +3,12 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Package, X } from '@lucide/svelte';
-	import { activityHistoryState } from '$lib/activity/activity-history.svelte';
-	import type { ActivityEvent } from '$lib/activity/types';
-	import { runHoudiniPluginAction } from '$lib/houdini/client';
-	import { libraryNavigationState, readLibraryDiscoveryCache } from '$lib/library-state.svelte';
-	import { normalizeGithubRepositoryUrl } from '$lib/plugin-discovery/repository-url';
-	import { HPM_STORAGE_KEYS } from '$lib/settings/local-storage';
+	import { activityHistoryState } from '#lib/activity/activity-history.svelte.ts';
+	import type { ActivityEvent } from '#lib/activity/types.ts';
+	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import { libraryNavigationState, readLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
+	import { normalizeGithubRepositoryUrl } from '#lib/plugin-discovery/repository-url.ts';
+	import { HPM_STORAGE_KEYS } from '#lib/settings/local-storage.ts';
 	import {
 		cancelInstallJob,
 		installJobsState,
@@ -106,7 +106,7 @@
 		} catch {
 			// Keep the in-memory selection even when browser storage is unavailable.
 		}
-		void goto(resolve('/'));
+		void goto(resolve(''));
 	}
 
 	function normalizeActivityEvents(events: ActivityEvent[]): ActivityEvent[] {
@@ -386,7 +386,7 @@
 			<p class="empty-state active-empty-state" role="status">
 				{#if terminalJobs.length === 0}
 					No installation jobs yet
-					<a href={resolve('/configure')}>Configure an installation</a> to get started.
+					<a href={resolve('configure')}>Configure an installation</a> to get started.
 				{:else}
 					No installs in progress
 				{/if}

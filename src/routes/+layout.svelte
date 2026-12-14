@@ -2,18 +2,18 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import './layout.css';
-	import favicon from '$lib/assets/favicon.svg';
-	import ActivityConsole from '$lib/activity/ActivityConsole.svelte';
+	import favicon from '#lib/assets/favicon.svg';
+	import ActivityConsole from '#lib/activity/ActivityConsole.svelte';
 	import {
 		activityHistoryState,
 		initializeActivityHistory
-	} from '$lib/activity/activity-history.svelte';
+	} from '#lib/activity/activity-history.svelte.ts';
 	import {
 		getActivityHistoryRetention,
 		initializeActivitySettings
-	} from '$lib/settings/activity-settings.svelte';
-	import SettingsDialog from '$lib/settings/SettingsDialog.svelte';
-	import { shouldShowActivityFooter } from '$lib/activity/activity-footer';
+	} from '#lib/settings/activity-settings.svelte.ts';
+	import SettingsDialog from '#lib/settings/SettingsDialog.svelte';
+	import { shouldShowActivityFooter } from '#lib/activity/activity-footer.ts';
 
 	let { children } = $props();
 	let showActivityFooter = $derived(shouldShowActivityFooter(page.url.pathname));

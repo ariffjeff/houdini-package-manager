@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HoudiniDiscoveryResponse, InstallPluginResponse } from '$lib/houdini/types';
-import { installHoudiniPlugin } from '$lib/houdini/client';
+import type { HoudiniDiscoveryResponse, InstallPluginResponse } from '#lib/houdini/types.ts';
+import { installHoudiniPlugin } from '#lib/houdini/client.ts';
 import type { InstallDialogOptions, InstallDialogPlugin, InstallDialogSelection } from './types';
 import { runPluginInstall, type InstallWorkflowCallbacks } from './install-workflow';
 
-vi.mock('$lib/houdini/client', () => ({
+vi.mock('#lib/houdini/client.ts', () => ({
 	installHoudiniPlugin: vi.fn(),
 	runHoudiniPluginAction: vi.fn()
 }));

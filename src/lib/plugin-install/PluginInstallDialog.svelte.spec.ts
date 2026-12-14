@@ -1,15 +1,15 @@
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import type { ActivationTarget } from '$lib/activation-map/types';
-import type { HoudiniInstall, PackageManifestPreflight } from '$lib/houdini/types';
+import type { ActivationTarget } from '#lib/activation-map/types.ts';
+import type { HoudiniInstall, PackageManifestPreflight } from '#lib/houdini/types.ts';
 import PluginInstallDialog from './PluginInstallDialog.svelte';
 
 const clientMocks = vi.hoisted(() => ({
 	runHoudiniPluginAction: vi.fn()
 }));
 
-vi.mock('$lib/houdini/client', () => clientMocks);
+vi.mock('#lib/houdini/client.ts', () => clientMocks);
 
 afterEach(() => {
 	cleanup();

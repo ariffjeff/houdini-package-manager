@@ -3,9 +3,9 @@
 	import ActivationMap from './ActivationMap.svelte';
 	import ActivationTable from './ActivationTable.svelte';
 	import PluginDetailPanel from './PluginDetailPanel.svelte';
-	import type { ActivityEventStatus } from '$lib/activity/types';
-	import type { PluginSource } from '$lib/houdini/types';
-	import type { InstallDialogState } from '$lib/plugin-install/types';
+	import type { ActivityEventStatus } from '#lib/activity/types.ts';
+	import type { PluginSource } from '#lib/houdini/types.ts';
+	import type { InstallDialogState } from '#lib/plugin-install/types.ts';
 	import type {
 		ActivationEdge,
 		ActivationNode,

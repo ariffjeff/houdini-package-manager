@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '$lib/activity/types';
+import type { ActivityEvent } from '#lib/activity/types.ts';
 import type { InstallJob } from './install-jobs.svelte';
 import type { InstallJobRecipe } from './types';
 

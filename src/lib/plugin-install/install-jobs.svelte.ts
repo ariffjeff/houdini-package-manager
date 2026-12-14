@@ -1,13 +1,13 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { SvelteDate, SvelteMap } from 'svelte/reactivity';
-import type { HoudiniDiscoveryResponse, HoudiniInstall, InstallProgress } from '#lib/houdini/types';
-import type { ActivityEventStatus, InstallActivityMetadata } from '#lib/activity/types';
-import { activityHistoryState, recordActivityEvent } from '#lib/activity/activity-history.svelte';
+import type { HoudiniDiscoveryResponse, HoudiniInstall, InstallProgress } from '#lib/houdini/types.ts';
+import type { ActivityEventStatus, InstallActivityMetadata } from '#lib/activity/types.ts';
+import { activityHistoryState, recordActivityEvent } from '#lib/activity/activity-history.svelte.ts';
 import {
 	getActivityHistoryRetention,
 	initializeActivitySettings
-} from '#lib/settings/activity-settings.svelte';
-import { setLibraryDiscoveryCache } from '#lib/library-state.svelte';
+} from '#lib/settings/activity-settings.svelte.ts';
+import { setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
 import { runPluginInstall, type InstallWorkflowCallbacks } from './install-workflow';
 import { normalizeInstallJobRecipe } from './types';
 import type {

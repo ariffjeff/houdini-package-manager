@@ -1,10 +1,10 @@
-import type { InstallPluginIdentity, PackageManifestPreflight } from '$lib/houdini/types';
+import type { InstallPluginIdentity, PackageManifestPreflight } from '#lib/houdini/types.ts';
 import type {
 	PluginDiscoveryEditContext,
 	PluginDiscoverySource
-} from '$lib/plugin-discovery/types';
+} from '#lib/plugin-discovery/types.ts';
 
-export type { InstallPluginIdentity } from '$lib/houdini/types';
+export type { InstallPluginIdentity } from '#lib/houdini/types.ts';
 
 export type InstallDialogState = 'idle' | 'working' | 'success' | 'error';
 

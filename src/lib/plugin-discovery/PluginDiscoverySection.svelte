@@ -12,8 +12,8 @@
 		ShieldCheck,
 		X
 	} from '@lucide/svelte';
-	import GithubLogo from '$lib/assets/GithubLogo.svelte';
-	import type { HoudiniInstall } from '$lib/houdini/types';
+	import GithubLogo from '#lib/assets/GithubLogo.svelte';
+	import type { HoudiniInstall } from '#lib/houdini/types.ts';
 	import {
 		clearResolvedRepositories,
 		loadPluginCatalog,
