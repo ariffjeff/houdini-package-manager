@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		FolderOpen,
+		LoaderCircle,
 		Plus,
 		Redo2,
 		RotateCcw,
@@ -35,6 +36,7 @@
 		onOpenHpmPluginFolder?: () => void;
 		pathAlias?: 'hpath' | 'HOUDINI_PATH';
 		onPathAliasChange?: (alias: 'hpath' | 'HOUDINI_PATH') => void;
+		livePathValidationState?: 'idle' | 'validating' | 'ready';
 	};
 
 	type EditableKey = Exclude<HoudiniPackageConfigKey, 'path' | 'hpath'>;
@@ -159,7 +161,8 @@
 		onResetCustomDestination,
 		onOpenHpmPluginFolder,
 		pathAlias = 'hpath',
-		onPathAliasChange
+		onPathAliasChange,
+		livePathValidationState = 'idle'
 	}: Props = $props();
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
@@ -823,6 +826,22 @@
 							<option value="hpath">hpath</option>
 							<option value="HOUDINI_PATH">HOUDINI_PATH</option>
 						</select>
+						{#if livePathValidationState === 'validating'}
+							<span
+								class="package-config-path-validation"
+								role="status"
+								aria-label="Checking path"
+								aria-live="polite"
+								title="Checking path"
+							>
+								<LoaderCircle
+									class="package-config-path-validation-spinner"
+									size={14}
+									strokeWidth={2}
+									aria-hidden="true"
+								/>
+							</span>
+						{/if}
 						{#if pathAlias === 'HOUDINI_PATH' && !hasConfigValue('env')}
 							<button
 								type="button"
@@ -1631,6 +1650,25 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
+	}
+
+	.package-config-path-validation {
+		display: inline-flex;
+		width: 28px;
+		height: 28px;
+		align-items: center;
+		justify-content: center;
+		color: #55b79d;
+	}
+
+	:global(.package-config-path-validation-spinner) {
+		animation: package-config-path-validation-spin 0.8s linear infinite;
+	}
+
+	@keyframes package-config-path-validation-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.package-config-path-env-warning {

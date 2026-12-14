@@ -123,6 +123,7 @@
 	let hpmFolderActionState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let hpmFolderActionMessage = $state('');
 	let liveMissingPaths = $state<string[]>([]);
+	let livePathValidationState = $state<'idle' | 'validating' | 'ready'>('idle');
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let initialPackageFile = $state('');
@@ -553,6 +554,7 @@
 		const text = installPreviewText;
 		if (mode !== 'edit') {
 			liveMissingPaths = [];
+			livePathValidationState = 'idle';
 			return;
 		}
 		const installId =
@@ -561,8 +563,10 @@
 				: draft.selectedInstallIds[0];
 		if (!installId || !text.trim()) {
 			liveMissingPaths = [];
+			livePathValidationState = 'idle';
 			return;
 		}
+		livePathValidationState = 'validating';
 		const timeout = window.setTimeout(() => {
 			void Promise.resolve(runHoudiniPluginAction({
 				action: 'validate-config-paths',
@@ -572,9 +576,11 @@
 			}))
 				.then((result) => {
 					liveMissingPaths = result?.missingPaths ?? [];
+					livePathValidationState = 'ready';
 				})
 				.catch(() => {
 					liveMissingPaths = [];
+					livePathValidationState = 'ready';
 				});
 		}, 350);
 		return () => window.clearTimeout(timeout);
@@ -1374,6 +1380,7 @@
 							onResetCustomDestination={resetCustomDestination}
 							onOpenHpmPluginFolder={openHpmPluginFolder}
 							pathAlias={manifestFixState.legacyPathAlias}
+							livePathValidationState={livePathValidationState}
 							onPathAliasChange={(alias) => {
 								manifestFixState.legacyPathAlias = alias;
 								if (manifestConfig && manifestConfig.path === undefined) {

@@ -4,6 +4,16 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('shows a validation spinner beside the Path selector while checking', async () => {
+		render(PackageConfigControls, {
+			config: { hpath: 'C:/plugins/demo' },
+			pathAlias: 'hpath',
+			livePathValidationState: 'validating'
+		});
+
+		await expect.element(page.getByRole('status', { name: 'Checking path' })).toBeInTheDocument();
+	});
+
 	it('recognizes hpath in incoming configs and keeps it active while choosing HOUDINI_PATH', async () => {
 		let nextConfig: Record<string, unknown> | undefined;
 		render(PackageConfigControls, {
