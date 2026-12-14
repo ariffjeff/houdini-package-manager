@@ -12,6 +12,7 @@ export type ConfigControllerId =
 	| 'deprecated-path'
 	| 'undefined-variable'
 	| 'manifest-draft-error'
+	| 'config-issues'
 	| 'package-env'
 	| `package-control-${string}`;
 

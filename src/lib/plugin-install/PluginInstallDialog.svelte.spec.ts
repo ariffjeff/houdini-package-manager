@@ -360,6 +360,19 @@ describe('PluginInstallDialog.svelte', () => {
 		await vi.waitFor(() =>
 			expect(installsFieldset.classList.contains('hpm-controller-highlight')).toBe(false)
 		);
+
+		const primaryAction = page.getByTestId('install-primary-action').element();
+		primaryAction.dispatchEvent(new PointerEvent('pointerenter'));
+		const issuesSection = page.getByTestId('config-issues-section').element();
+		await vi.waitFor(() =>
+			expect(issuesSection.classList.contains('hpm-controller-highlight')).toBe(true)
+		);
+		expect(getComputedStyle(issuesSection).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+
+		primaryAction.dispatchEvent(new PointerEvent('pointerleave'));
+		await vi.waitFor(() =>
+			expect(issuesSection.classList.contains('hpm-controller-highlight')).toBe(false)
+		);
 	});
 
 	it('shows a no-issues state in the bottom-right Config issues section', async () => {

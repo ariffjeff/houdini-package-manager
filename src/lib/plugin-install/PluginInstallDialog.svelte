@@ -1282,7 +1282,18 @@
 							>Close</button
 						>
 					{/if}
-					<div class="install-dialog-primary-action">
+					<div
+						class="install-dialog-primary-action"
+						data-testid="install-primary-action"
+						role="group"
+						aria-label="Install action"
+						onpointerenter={() => {
+							if (!canInstall) hoveredConfigController = 'config-issues';
+						}}
+						onpointerleave={() => {
+							if (hoveredConfigController === 'config-issues') hoveredConfigController = null;
+						}}
+					>
 						{#if livePathValidationState === 'validating'}
 							<span
 								class="apply-config-button-spinner"
@@ -1856,6 +1867,7 @@
 								unresolvedConfigIssueCount > 0 ||
 								generatedConfigWarnings.length > 0 ||
 								manifestDraftError,
+							'hpm-controller-highlight': hoveredConfigController === 'config-issues',
 							'hpm-error-outline':
 								selectedInstallCount === 0 ||
 								unresolvedConfigIssueCount > 0 ||
@@ -2680,6 +2692,11 @@
 
 	.install-config-issues.is-config-issue-highlighted .install-config-issues-list {
 		color: #f08a24;
+	}
+
+	.install-config-issues.hpm-controller-highlight {
+		border-color: #f08a24;
+		background: rgba(240, 138, 36, 0.1);
 	}
 
 	.install-current-changes-list {
