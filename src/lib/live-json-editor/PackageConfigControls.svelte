@@ -169,7 +169,7 @@
 	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
 	let preservedPathValues = $state<Record<string, unknown>>({});
-	let pathGroupVisible = $state(hasPathConfigValue());
+	let pathGroupVisible = $derived(hasPathConfigValue());
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
 			([key]) =>
@@ -184,6 +184,14 @@
 		environmentHistoryPast = [];
 		environmentHistoryFuture = [];
 		environmentHistoryObservedSignature = signature;
+	});
+
+	$effect(() => {
+		for (const control of controls) {
+			if (hasConfigValue(control.key)) {
+				delete preservedControlValues[control.key];
+			}
+		}
 	});
 
 	$effect(() => {
@@ -202,7 +210,6 @@
 		const present = hasPathConfigValue();
 		const nextConfig = clonePackageConfig(config);
 		if (present) {
-			pathGroupVisible = false;
 			for (const key of ['path', 'hpath', 'HOUDINI_PATH']) {
 				if (Object.prototype.hasOwnProperty.call(nextConfig, key)) {
 					preservedPathValues[key] = cloneControlValue(nextConfig[key]);
@@ -210,7 +217,6 @@
 				}
 			}
 		} else {
-			pathGroupVisible = true;
 			const preservedAliasValue = hasPreservedPathValue(pathAlias)
 				? cloneControlValue(preservedPathValues[pathAlias])
 				: Object.prototype.hasOwnProperty.call(preservedPathValues, 'path')

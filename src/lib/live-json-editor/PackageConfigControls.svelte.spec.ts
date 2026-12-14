@@ -4,6 +4,30 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('syncs initial keyword toggles from an incoming config', async () => {
+		render(PackageConfigControls, {
+			config: {
+				enable: false,
+				load_package_once: true,
+				env: [{ TOOL_ROOT: 'C:/tool' }],
+				hpath: 'C:/plugins/demo'
+			}
+		});
+
+		await expect
+			.element(page.getByRole('button', { name: /^enable:/ }))
+			.toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.element(page.getByRole('button', { name: /^load_package_once:/ }))
+			.toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.element(page.getByRole('button', { name: /^env:/ }))
+			.toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
+			.toHaveAttribute('aria-pressed', 'true');
+	});
+
 	it('does not show the Path card when no path key exists', async () => {
 		render(PackageConfigControls, {
 			config: { enable: true },
