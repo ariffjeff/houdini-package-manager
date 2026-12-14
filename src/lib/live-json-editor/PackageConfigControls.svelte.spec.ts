@@ -4,6 +4,30 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('recognizes hpath in incoming configs and keeps it active while choosing HOUDINI_PATH', async () => {
+		let nextConfig: Record<string, unknown> | undefined;
+		render(PackageConfigControls, {
+			config: {
+				AvDemeisen: { shortname: 'ADEM' },
+				JernauGurgeh: { shortname: 'JGUR' },
+				hpath: 'C:/Users/ariff/Documents/HPM/plugins/qlib'
+			},
+			pathAlias: 'hpath',
+			onChange: (config) => (nextConfig = config)
+		});
+
+		await expect
+			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
+			.toHaveAttribute('aria-pressed', 'true');
+		const aliasSelect = page.getByRole('combobox', { name: 'Path package key' });
+		await aliasSelect.selectOptions('HOUDINI_PATH');
+		await expect.element(aliasSelect).toHaveValue('HOUDINI_PATH');
+		expect(nextConfig).toBeUndefined();
+		await expect
+			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
+			.toHaveAttribute('aria-pressed', 'true');
+	});
+
 	it('syncs initial keyword toggles from an incoming config', async () => {
 		render(PackageConfigControls, {
 			config: {

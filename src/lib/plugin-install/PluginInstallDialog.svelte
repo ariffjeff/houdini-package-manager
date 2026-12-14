@@ -1308,8 +1308,6 @@
 												? draft.customDestination
 												: requestedDestination;
 									} else if (alias === 'HOUDINI_PATH') {
-										delete nextConfig.hpath;
-										delete nextConfig.HOUDINI_PATH;
 										const destination =
 											draft.destinationChoice === 'custom'
 												? draft.customDestination
@@ -1319,6 +1317,16 @@
 											if (envEntry && typeof envEntry === 'object') {
 												(envEntry as Record<string, unknown>).HOUDINI_PATH = destination;
 											}
+											delete nextConfig.hpath;
+											delete nextConfig.HOUDINI_PATH;
+										} else if (
+											nextConfig.env &&
+											typeof nextConfig.env === 'object' &&
+											!Array.isArray(nextConfig.env)
+										) {
+											(nextConfig.env as Record<string, unknown>).HOUDINI_PATH = destination;
+											delete nextConfig.hpath;
+											delete nextConfig.HOUDINI_PATH;
 										}
 									}
 									updateManifestConfig(nextConfig);

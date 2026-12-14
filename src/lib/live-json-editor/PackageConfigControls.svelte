@@ -203,7 +203,23 @@
 	}
 
 	function hasPathConfigValue(): boolean {
-		return hasConfigValue('path') || hasConfigValue('hpath') || hasConfigValue('HOUDINI_PATH');
+		if (hasConfigValue('path') || hasConfigValue('hpath') || hasConfigValue('HOUDINI_PATH')) {
+			return true;
+		}
+		if (Array.isArray(config.env)) {
+			return config.env.some(
+				(entry) =>
+					entry &&
+					typeof entry === 'object' &&
+					Object.prototype.hasOwnProperty.call(entry, 'HOUDINI_PATH')
+			);
+		}
+		return Boolean(
+			config.env &&
+				typeof config.env === 'object' &&
+				!Array.isArray(config.env) &&
+				Object.prototype.hasOwnProperty.call(config.env, 'HOUDINI_PATH')
+		);
 	}
 
 	function togglePathControl(): void {
