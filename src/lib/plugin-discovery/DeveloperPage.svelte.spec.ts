@@ -108,4 +108,20 @@ describe('DeveloperPage.svelte', () => {
 			.element(page.getByText('"hpath": "C:/Plugins/ExistingPlugin"'))
 			.toBeInTheDocument();
 	});
+
+	it('opens the selected Houdini install user package folder', async () => {
+		mocks.runHoudiniPluginAction.mockResolvedValue({
+			message: 'Opened packages.'
+		});
+		render(DeveloperPage);
+
+		await page.getByRole('button', { name: 'Open package folder' }).click();
+
+		expect(mocks.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'open-path',
+			installId: 'install:21.0',
+			path: 'C:/Users/test/Documents/houdini21.0/packages'
+		});
+		await expect.element(page.getByText('Opened packages.')).toBeInTheDocument();
+	});
 });
