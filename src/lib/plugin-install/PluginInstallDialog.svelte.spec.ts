@@ -927,6 +927,9 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
 			.toBeVisible();
+		await expect
+			.element(page.getByRole('status', { name: 'Path value validation running', exact: true }))
+			.toBeVisible();
 		await expect.element(page.getByText('Checking package paths...')).toBeVisible();
 		await expect
 			.element(
@@ -951,6 +954,9 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Apply anyway', exact: true }))
 			.toHaveClass(/apply-config-preview-warning-button/);
+		await expect
+			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
+			.toHaveClass(/apply-config-warning-button/);
 	});
 
 	it('revalidates whenever the Custom folder text changes', async () => {

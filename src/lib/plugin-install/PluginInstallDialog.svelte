@@ -547,6 +547,14 @@
 			selectedInstallCount > 0 &&
 			Boolean(requestedDestination)
 	);
+	let configurePageHasIssues = $derived(
+		Boolean(manifestDraftError) ||
+			manifestHasFatalIssue ||
+			unresolvedConfigIssueCount > 0 ||
+			generatedConfigWarnings.length > 0 ||
+			liveMissingPaths.length > 0 ||
+			selectedInstallCount === 0
+	);
 
 	onMount(resetDraft);
 	onDestroy(() => {
@@ -1219,9 +1227,19 @@
 						>
 					{/if}
 					<div class="install-dialog-primary-action">
+						{#if livePathValidationState === 'validating'}
+							<span
+								class="apply-config-button-spinner"
+								role="status"
+								aria-label="Path value validation running"
+							></span>
+						{/if}
 						<button
 							type="button"
-							class="dialog-primary-button"
+							class={[
+								'dialog-primary-button',
+								{ 'apply-config-warning-button': configurePageHasIssues }
+							]}
 							disabled={!canInstall}
 							onclick={requestSubmitInstall}
 						>
@@ -3392,9 +3410,38 @@
 	}
 
 	.install-dialog-primary-action {
-		display: grid;
-		gap: 4px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		justify-items: end;
+	}
+
+	.apply-config-button-spinner {
+		width: 14px;
+		height: 14px;
+		flex: 0 0 14px;
+		border: 2px solid rgba(231, 214, 174, 0.25);
+		border-top-color: #e7d6ae;
+		border-radius: 50%;
+		animation: apply-config-button-spin 0.8s linear infinite;
+	}
+
+	.apply-config-warning-button {
+		border-color: #e0a458;
+		background: #b86f25;
+		color: #fff7ea;
+	}
+
+	.apply-config-warning-button:hover:not(:disabled),
+	.apply-config-warning-button:focus-visible:not(:disabled) {
+		border-color: #f0bd76;
+		background: #c98232;
+	}
+
+	@keyframes apply-config-button-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.dialog-secondary-button,
