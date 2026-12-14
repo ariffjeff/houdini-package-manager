@@ -69,7 +69,7 @@
 		{
 			key: 'enable',
 			label: 'Enable package',
-			description: 'Controls whether Houdini loads this package. Optional; packages are loaded by default.',
+			description: 'Optional. Controls whether Houdini loads this package; packages are loaded by default.',
 			kind: 'boolean',
 			defaultValue: true
 		},
@@ -255,6 +255,18 @@
 			: control.defaultValue;
 		commitConfigValue(control.key, value);
 	}
+
+	function toggleBooleanCard(
+		control: ControlDefinition,
+		currentValue: unknown,
+		event: MouseEvent
+	): void {
+		if ((event.target as HTMLElement).closest('input, button, select, textarea')) return;
+		if (typeof currentValue === 'boolean') {
+			commitConfigValue(control.key, !currentValue);
+		}
+	}
+
 
 	function isRecord(value: unknown): value is Record<string, unknown> {
 		return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -793,6 +805,10 @@
 						`package-control-${control.key}` ||
 						(control.kind === 'environment' && highlightedControllerId === 'package-env')}
 					aria-labelledby={`${control.key}-control-title`}
+					onpointerdown={(event) =>
+						control.kind === 'boolean'
+							? toggleBooleanCard(control, currentValue, event)
+							: undefined}
 				>
 					<div class="package-config-card-heading">
 						<div>
@@ -1403,6 +1419,7 @@
 	.package-config-card.is-boolean-card {
 		grid-template-columns: 30px minmax(0, 1fr);
 		column-gap: 12px;
+		cursor: pointer;
 	}
 
 	.package-config-card.is-boolean-card .package-config-card-heading,
@@ -1412,6 +1429,13 @@
 
 	.package-config-card.is-boolean-card .package-config-control-body {
 		display: contents;
+	}
+
+	.package-config-card.is-boolean-card:hover,
+	.package-config-card.is-boolean-card:focus-visible {
+		border-color: rgba(57, 155, 130, 0.55);
+		background: rgba(57, 155, 130, 0.07);
+		outline: none;
 	}
 
 	.package-config-card-heading {

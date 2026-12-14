@@ -4,6 +4,20 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('makes the whole boolean control card toggleable', async () => {
+		let nextConfig: Record<string, unknown> | undefined;
+		render(PackageConfigControls, {
+			config: { enable: true },
+			onChange: (config) => (nextConfig = config)
+		});
+
+		const heading = page.getByText('Enable package', { exact: true }).element();
+		const card = heading.closest('section');
+		expect(card).not.toBeNull();
+		card!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		expect(nextConfig).toEqual({ enable: false });
+	});
+
 	it('removes and restores the Path key when toggled', async () => {
 		let nextConfig: Record<string, unknown> | undefined;
 		render(PackageConfigControls, {
@@ -87,7 +101,7 @@ describe('PackageConfigControls.svelte', () => {
 		});
 
 		const keyword = page.getByRole('button', {
-			name: 'enable: Controls whether Houdini loads this package. Optional; packages are loaded by default.'
+			name: 'enable: Optional. Controls whether Houdini loads this package; packages are loaded by default.'
 		});
 		await keyword.click();
 
