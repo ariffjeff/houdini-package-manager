@@ -309,6 +309,13 @@
 				kind: 'changed'
 			});
 		}
+		if (manifestFixState.applyJsonSyntaxFix) {
+			changes.push({
+				label: 'Fix JSON syntax',
+				controllerId: 'manifest-draft-error',
+				kind: 'added'
+			});
+		}
 		if (manifestFixState.applySourcePathFix) {
 			changes.push({
 				label: 'Restore source path',
@@ -1243,6 +1250,7 @@
 								<span class="install-manifest-control-rail">
 									<input
 										type="checkbox"
+										aria-label="Apply HPM Metadata"
 										checked={includeHpmMetadata}
 										disabled={installState === 'working'}
 										onchange={(event) => {

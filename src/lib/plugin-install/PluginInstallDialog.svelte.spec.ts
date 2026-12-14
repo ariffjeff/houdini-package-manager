@@ -140,6 +140,22 @@ describe('PluginInstallDialog.svelte', () => {
 			)
 			.not.toBeInTheDocument();
 		expect(document.body.textContent).toContain('"1200": [120, 180],');
+
+		const hpmMetadataToggle = page.getByRole('checkbox', { name: /Apply HPM Metadata/ });
+		await hpmMetadataToggle.click();
+		await expect.element(hpmMetadataToggle).not.toBeChecked();
+		expect(document.body.textContent).not.toContain('"hpm"');
+
+		await hpmMetadataToggle.click();
+		await expect.element(hpmMetadataToggle).toBeChecked();
+		expect(document.body.textContent).toContain('"hpm"');
+
+		await page.getByRole('checkbox', { name: 'Insert missing comma separators' }).click();
+		await expect
+			.element(page.getByRole('checkbox', { name: 'Insert missing comma separators' }))
+			.not.toBeChecked();
+		expect(document.body.textContent).not.toContain('"1200": [120, 180],');
+		expect(document.body.textContent).toContain('"hpm"');
 	});
 
 	it('shows the selected tag date below the version', async () => {
