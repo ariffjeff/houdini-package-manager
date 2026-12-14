@@ -546,7 +546,6 @@
 	let canInstall = $derived(
 		installState !== 'working' &&
 			packageFiles.includes(draft.packageFile) &&
-			!manifestHasFatalIssue &&
 			Boolean(requestedVersion) &&
 			visibleVersions.some((version: InstallVersionOption) => version.value === requestedVersion) &&
 			selectedInstallCount > 0 &&

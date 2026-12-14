@@ -274,6 +274,47 @@ describe('PluginInstallDialog.svelte', () => {
 		expect(document.body.textContent).toContain('"hpm"');
 	});
 
+	it('keeps Apply config clickable when config issues exist', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{invalid',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/packages/houdini-tools.json',
+					sourcePaths: ['C:/plugins/demo'],
+					origin: 'user',
+					note: ''
+				}
+			]
+		});
+
+		await expect
+			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
+			.toBeEnabled();
+		await page.getByRole('button', { name: 'Apply config', exact: true }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
+			.toBeVisible();
+	});
+
 	it('shows the selected tag date below the version', async () => {
 		renderDialog(vi.fn(), { versionDate: '2026-10-12T00:00:00Z' });
 
