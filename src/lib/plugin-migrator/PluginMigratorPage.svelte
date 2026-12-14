@@ -1368,7 +1368,7 @@
 		width: 100%;
 		height: 28px;
 		align-items: center;
-		grid-template-columns: 42px 18px minmax(54px, 1fr);
+		grid-template-columns: 48px 18px minmax(54px, 1fr);
 		gap: 4px;
 		box-sizing: border-box;
 		padding: 2px 0;
@@ -1379,7 +1379,8 @@
 	.migration-target-chip,
 	.migration-target-empty {
 		display: grid;
-		min-width: 0;
+		box-sizing: border-box;
+		min-width: 46px;
 		height: 24px;
 		place-items: center;
 		border: 1px solid var(--line);
@@ -1411,7 +1412,7 @@
 
 	.migration-target-chip,
 	.migration-target-empty {
-		flex: 0 0 24px;
+		flex: 0 0 46px;
 	}
 
 	.plugin-setup-button {
