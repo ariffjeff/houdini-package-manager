@@ -812,20 +812,6 @@
 				<div class="package-config-path-alias">
 					<span>Package key</span>
 					<div class="package-config-path-alias-control">
-						<select
-							aria-label="Path package key"
-							value={pathAlias}
-							disabled={disabled}
-							onchange={(event) =>
-								onPathAliasChange?.(
-									(event.currentTarget as HTMLSelectElement).value as
-										| 'hpath'
-										| 'HOUDINI_PATH'
-								)}
-						>
-							<option value="hpath">hpath</option>
-							<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-						</select>
 						{#if livePathValidationState === 'validating'}
 							<span
 								class="package-config-path-validation"
@@ -842,6 +828,20 @@
 								/>
 							</span>
 						{/if}
+						<select
+							aria-label="Path package key"
+							value={pathAlias}
+							disabled={disabled}
+							onchange={(event) =>
+								onPathAliasChange?.(
+									(event.currentTarget as HTMLSelectElement).value as
+										| 'hpath'
+										| 'HOUDINI_PATH'
+								)}
+						>
+							<option value="hpath">hpath</option>
+							<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+						</select>
 						{#if pathAlias === 'HOUDINI_PATH' && !hasConfigValue('env')}
 							<button
 								type="button"
