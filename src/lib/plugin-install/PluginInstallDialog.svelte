@@ -2161,14 +2161,14 @@
 		justify-content: flex-end;
 	}
 
-	.apply-config-preview-warning-button {
+	.dialog-primary-button.apply-config-preview-warning-button {
 		border-color: #e0a458;
 		background: #b86f25;
 		color: #fff7ea;
 	}
 
-	.apply-config-preview-warning-button:hover:not(:disabled),
-	.apply-config-preview-warning-button:focus-visible:not(:disabled) {
+	.dialog-primary-button.apply-config-preview-warning-button:hover:not(:disabled),
+	.dialog-primary-button.apply-config-preview-warning-button:focus-visible:not(:disabled) {
 		border-color: #f0bd76;
 		background: #c98232;
 	}
@@ -3426,14 +3426,14 @@
 		animation: apply-config-button-spin 0.8s linear infinite;
 	}
 
-	.apply-config-warning-button {
+	.dialog-primary-button.apply-config-warning-button {
 		border-color: #e0a458;
 		background: #b86f25;
 		color: #fff7ea;
 	}
 
-	.apply-config-warning-button:hover:not(:disabled),
-	.apply-config-warning-button:focus-visible:not(:disabled) {
+	.dialog-primary-button.apply-config-warning-button:hover:not(:disabled),
+	.dialog-primary-button.apply-config-warning-button:focus-visible:not(:disabled) {
 		border-color: #f0bd76;
 		background: #c98232;
 	}

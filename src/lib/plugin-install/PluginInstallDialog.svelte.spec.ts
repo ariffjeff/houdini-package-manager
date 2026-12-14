@@ -957,6 +957,9 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
 			.toHaveClass(/apply-config-warning-button/);
+		await expect
+			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
+			.toHaveStyle({ backgroundColor: 'rgb(184, 111, 37)' });
 	});
 
 	it('revalidates whenever the Custom folder text changes', async () => {
