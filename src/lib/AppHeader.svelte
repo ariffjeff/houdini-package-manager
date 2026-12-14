@@ -12,7 +12,7 @@
 		type HpmRelease
 	} from '$lib/settings/hpm-updater';
 
-	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'developer';
+	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'migrate' | 'developer';
 
 	let { activeSection }: { activeSection: AppSection } = $props();
 	let updaterOpen = $state(false);
@@ -75,6 +75,7 @@
 		<a class={{ active: activeSection === 'discover' }} href={resolve('/discover')}>Discover</a>
 		<a class={{ active: activeSection === 'configure' }} href={resolve('/configure')}>Configure</a>
 		<a class={{ active: activeSection === 'installs' }} href={resolve('/installs')}>Installs</a>
+		<a class={{ active: activeSection === 'migrate' }} href={resolve('/migrate')}>Migrate</a>
 		<a class={{ active: activeSection === 'developer' }} href={resolve('/developer')}>Developer</a>
 		<a
 			href={resolve('/settings')}

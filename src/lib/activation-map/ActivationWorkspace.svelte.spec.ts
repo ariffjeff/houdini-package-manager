@@ -7,6 +7,7 @@ import { updatePreferenceKey } from './update-checker';
 import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
 import Page from '../../routes/+page.svelte';
 import DiscoverPage from '../../routes/discover/+page.svelte';
+import MigratePage from '../../routes/migrate/+page.svelte';
 
 const navigationMocks = vi.hoisted(() => ({
 	goto: vi.fn()
@@ -29,6 +30,7 @@ let pluginActionRequests: Array<{
 	installId?: string;
 	sourceInstallId?: string;
 	destinationInstallIds?: string[];
+	mode?: 'copy' | 'move';
 	pluginIds?: string[];
 	sourcePath?: string;
 	enabled?: boolean;
@@ -298,7 +300,12 @@ function stubDiscovery(
 					pluginId?: string;
 					installId?: string;
 					destinationInstallId?: string;
-					sources?: Array<{ pluginId: string; sourceInstallId: string }>;
+					sources?: Array<{
+						pluginId: string;
+						sourceInstallId: string;
+						mode?: 'copy' | 'move';
+						destinationInstallIds?: string[];
+					}>;
 					sourcePath?: string;
 					enabled?: boolean;
 					hpath?: string;
@@ -318,7 +325,7 @@ function stubDiscovery(
 					JSON.stringify({
 						message:
 							request.action === 'migrate-configs'
-								? 'Copied 2 plugin configs to Houdini 20.0.'
+								? `Copied ${(request.sources?.length ?? 0) === 1 ? '1 plugin config' : `${request.sources?.length ?? 0} plugin configs`} to Houdini 20.0.`
 								: request.action === 'set-enabled'
 									? `MOPS ${request.enabled ? 'enabled' : 'disabled'} for the selected Houdini install.`
 									: request.action === 'get-config'
@@ -425,7 +432,7 @@ it('navigates the Configure action to the Configure route', async () => {
 		);
 });
 
-it('opens the Plugin Migrator and copies all available plugins to selected installs', async () => {
+it('links to the full-page Plugin Migrator and copies all available plugins to selected installs', async () => {
 	const migrationResponse = {
 		...discoveryResponse,
 		installs: [
@@ -456,21 +463,20 @@ it('opens the Plugin Migrator and copies all available plugins to selected insta
 			}
 		]
 	} as typeof discoveryResponse;
-	stubDiscovery(migrationResponse);
+	stubDiscovery(migrationResponse, migrationResponse);
 	await render(Page);
 
 	await expect
-		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
+		.element(page.getByRole('link', { name: 'Migrate', exact: true }))
 		.toBeInTheDocument();
-	await page.getByRole('button', { name: 'Open Plugin Migrator' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Plugin Migrator' });
-	await expect.element(dialog).toBeInTheDocument();
-	await expect.element(dialog.getByText('Apex', { exact: true })).not.toBeInTheDocument();
-	await dialog
-		.getByRole('combobox', { name: 'Destination Houdini install' })
-		.selectOptions('install:houdini-20.0-500-test');
-	await dialog.getByRole('button', { name: 'Select all known', exact: true }).click();
-	await dialog.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
+	await cleanup();
+	await render(MigratePage);
+	await expect.element(page.getByRole('heading', { name: 'Plugin Migrator' })).toBeInTheDocument();
+	await expect.element(page.getByText('Apex', { exact: true })).not.toBeInTheDocument();
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+	await page.getByRole('region', { name: 'Plugins' }).getByRole('radio', { name: /MOPS/ }).click();
+	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
+	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
 
 	await expect
 		.poll(() => pluginActionRequests.at(-1))
@@ -478,12 +484,16 @@ it('opens the Plugin Migrator and copies all available plugins to selected insta
 			action: 'migrate-configs',
 			destinationInstallId: 'install:houdini-20.0-500-test',
 			sources: [
-				{ pluginId: 'package:mops', sourceInstallId: 'install:houdini-21.0-455-test' },
-				{ pluginId: 'package:qlib', sourceInstallId: 'install:houdini-21.0-455-test' }
+				{
+					pluginId: 'package:mops',
+					sourceInstallId: 'install:houdini-21.0-455-test',
+					mode: 'copy',
+					destinationInstallIds: ['install:houdini-20.0-500-test']
+				}
 			]
 		});
 	await expect
-		.element(dialog.getByText('Copied 2 plugin configs to Houdini 20.0.', { exact: true }))
+		.element(page.getByText('Copied 1 plugin config to Houdini 20.0.', { exact: true }))
 		.toBeInTheDocument();
 });
 

@@ -6,7 +6,6 @@
 	import type { IssueConfigOption, IssueItem } from './issue-checker';
 	import type { PluginUpdateItem } from './update-checker';
 	import type { ActivationTarget, HoudiniInstall, PluginRecord } from './types';
-	import type { HoudiniPluginMigrationRequest } from '$lib/houdini/types';
 	import PluginInstallDialog from '$lib/plugin-install/PluginInstallDialog.svelte';
 	import type {
 		InstallDialogOptions,
@@ -15,9 +14,6 @@
 		InstallDialogSelection,
 		InstallVersionOption
 	} from '$lib/plugin-install/types';
-	import PluginMigratorDialog from '$lib/plugin-migrator/PluginMigratorDialog.svelte';
-
-	type MigrationState = 'idle' | 'working' | 'success' | 'error';
 	let {
 		installDialogOpen,
 		installPlugin,
@@ -28,10 +24,6 @@
 		hpmPluginDestination,
 		installState,
 		installMessage,
-		pluginMigratorOpen,
-		activationPlugins,
-		migrationState,
-		migrationMessage,
 		issuesDialogOpen,
 		updatesDialogOpen,
 		issueItems,
@@ -46,8 +38,6 @@
 		onCloseInstall,
 		onCancelInstall,
 		onInstall,
-		onClosePluginMigrator,
-		onMigrate,
 		onCloseIssues,
 		onCloseUpdates,
 		onKeepCurrentUpdate,
@@ -69,10 +59,6 @@
 		hpmPluginDestination: string;
 		installState: InstallDialogState;
 		installMessage: string;
-		pluginMigratorOpen: boolean;
-		activationPlugins: PluginRecord[];
-		migrationState: MigrationState;
-		migrationMessage: string;
 		issuesDialogOpen: boolean;
 		updatesDialogOpen: boolean;
 		issueItems: IssueItem[];
@@ -90,8 +76,6 @@
 			selection: InstallDialogSelection,
 			options: InstallDialogOptions
 		) => void | Promise<void>;
-		onClosePluginMigrator: () => void;
-		onMigrate: (request: HoudiniPluginMigrationRequest) => void;
 		onCloseIssues: () => void;
 		onCloseUpdates: () => void;
 		onKeepCurrentUpdate: (update: PluginUpdateItem) => void;
@@ -119,17 +103,6 @@
 		onClose={onCloseInstall}
 		onCancel={onCancelInstall}
 		{onInstall}
-	/>
-{/if}
-{#if pluginMigratorOpen}
-	<PluginMigratorDialog
-		plugins={activationPlugins}
-		installs={activationInstalls}
-		targets={activationTargets}
-		{migrationState}
-		message={migrationMessage}
-		onClose={onClosePluginMigrator}
-		{onMigrate}
 	/>
 {/if}
 {#if issuesDialogOpen}

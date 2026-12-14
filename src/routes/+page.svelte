@@ -48,7 +48,7 @@
 		PluginRecord
 	} from '$lib/activation-map/types';
 	import { targetIssueMessages, targetIssueSummary } from '$lib/houdini/known-issues';
-	import type { HoudiniDiscoveryResponse, HoudiniPluginMigrationRequest } from '$lib/houdini/types';
+	import type { HoudiniDiscoveryResponse } from '$lib/houdini/types';
 	import {
 		responseStageTimestamp,
 		scanStages,
@@ -97,9 +97,6 @@
 	let installState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let installMessage = $state('');
 	let installController: AbortController | null = null;
-	let pluginMigratorOpen = $state(false);
-	let migrationState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
-	let migrationMessage = $state('');
 	let gitSyncState = $state<PluginDetailActionState>('idle');
 	let gitSyncMessage = $state('');
 	let pluginScanState = $state<PluginDetailActionState>('idle');
@@ -690,59 +687,12 @@
 		installDialogOpen = false;
 	}
 
-	function openPluginMigrator() {
-		if (isScanActive || !activationInstalls.length || !activationPlugins.length) return;
-		migrationState = 'idle';
-		migrationMessage = '';
-		pluginMigratorOpen = true;
-	}
-
-	function closePluginMigrator() {
-		if (migrationState === 'working') return;
-		pluginMigratorOpen = false;
-	}
-
 	function handleWindowKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Escape') return;
-		if (pluginMigratorOpen && migrationState !== 'working') {
-			closePluginMigrator();
-			return;
-		}
 		if (issuesDialogOpen) closeIssuesDialog();
 		if (updatesDialogOpen) closeUpdatesDialog();
 		if (targetIssueDetails) closeTargetIssueDetails();
 		if (installDialogOpen && installState !== 'working') closeInstallDialog();
-	}
-
-	async function migratePlugins(request: HoudiniPluginMigrationRequest) {
-		if (migrationState === 'working') return;
-
-		migrationState = 'working';
-		migrationMessage = '';
-		const destination = activationInstalls.find(
-			(install) => install.id === request.destinationInstallId
-		);
-		try {
-			const result = await runHoudiniPluginAction(request);
-			if (result.discovery) applyDiscovery(result.discovery, 'plugins');
-			migrationState = 'success';
-			migrationMessage = result.message;
-			recordActivity({
-				kind: 'migration',
-				status: 'success',
-				title: 'Plugin config migration complete',
-				detail: `${request.sources.length} plugin${request.sources.length === 1 ? '' : 's'} to ${destination?.label ?? 'selected install'}`
-			});
-		} catch (error) {
-			migrationState = 'error';
-			migrationMessage = getErrorMessage(error);
-			recordActivity({
-				kind: 'migration',
-				status: 'error',
-				title: 'Plugin config migration failed',
-				detail: migrationMessage
-			});
-		}
 	}
 
 	async function rescanSelectedPluginConfigs() {
@@ -954,7 +904,6 @@
 			{updateCount}
 			{issuesDialogOpen}
 			{updatesDialogOpen}
-			{pluginMigratorOpen}
 			{filterButtonIsActive}
 			{pluginScanState}
 			{pluginActionState}
@@ -966,7 +915,6 @@
 			onCancelScan={cancelScan}
 			onScanStage={(stage) => void runStage(stage)}
 			onInitialScan={() => void runInitialScan()}
-			onRunPluginMigrator={openPluginMigrator}
 			onOpenIssues={() => openIssuesDialog()}
 			onOpenUpdates={openUpdatesDialog}
 			onToggleConnectionFilter={toggleConnectionFilter}
@@ -1010,10 +958,6 @@
 		hpmPluginDestination={installHpmPluginDestination}
 		{installState}
 		{installMessage}
-		{pluginMigratorOpen}
-		{activationPlugins}
-		{migrationState}
-		{migrationMessage}
 		{issuesDialogOpen}
 		{updatesDialogOpen}
 		{issueItems}
@@ -1028,8 +972,6 @@
 		onCloseInstall={closeInstallDialog}
 		onCancelInstall={cancelInstall}
 		onInstall={(request, options) => void installSelectedPlugin(request, options)}
-		onClosePluginMigrator={closePluginMigrator}
-		onMigrate={(request) => void migratePlugins(request)}
 		onCloseIssues={closeIssuesDialog}
 		onCloseUpdates={closeUpdatesDialog}
 		onKeepCurrentUpdate={keepCurrentPluginVersion}

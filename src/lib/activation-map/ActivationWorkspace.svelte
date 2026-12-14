@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowRightLeft, CloudDownload, Filter, FunnelX, Play, Search, X } from '@lucide/svelte';
+	import { CloudDownload, Filter, FunnelX, Play, Search, X } from '@lucide/svelte';
 	import ActivationMap from './ActivationMap.svelte';
 	import ActivationTable from './ActivationTable.svelte';
 	import PluginDetailPanel from './PluginDetailPanel.svelte';
@@ -65,7 +65,6 @@
 		updateCount,
 		issuesDialogOpen,
 		updatesDialogOpen,
-		pluginMigratorOpen,
 		filterButtonIsActive,
 		pluginScanState,
 		pluginActionState,
@@ -77,7 +76,6 @@
 		onCancelScan,
 		onScanStage,
 		onInitialScan,
-		onRunPluginMigrator,
 		onOpenIssues,
 		onOpenUpdates,
 		onToggleConnectionFilter,
@@ -130,7 +128,6 @@
 		updateCount: number;
 		issuesDialogOpen: boolean;
 		updatesDialogOpen: boolean;
-		pluginMigratorOpen: boolean;
 		filterButtonIsActive: boolean;
 		pluginScanState: PluginDetailActionState;
 		pluginActionState: PluginDetailActionState;
@@ -142,7 +139,6 @@
 		onCancelScan: () => void;
 		onScanStage: (stage: ScanStage) => void | Promise<void>;
 		onInitialScan: () => void | Promise<void>;
-		onRunPluginMigrator: () => void;
 		onOpenIssues: () => void;
 		onOpenUpdates: () => void;
 		onToggleConnectionFilter: () => void;
@@ -292,28 +288,27 @@
 						onclick={() => onViewChange('table')}>Table</button
 					>
 				</div>
-				<label class="search-field min-w-37.5 flex-1 sm:w-47.5 sm:flex-none">
+				<div class="search-field min-w-37.5 flex-1 sm:w-47.5 sm:flex-none">
 					<span class="sr-only">Filter plugins or installs</span>
 					<span class="search-icon">/</span>
 					<input
 						value={searchQuery}
 						oninput={(event) => onSearchQueryChange(event.currentTarget.value)}
 						type="search"
+						aria-label="Filter plugins or installs"
 						placeholder="Filter library"
 					/>
-				</label>
-				<button
-					type="button"
-					class="rescan-button p-2"
-					aria-label="Open Plugin Migrator"
-					aria-haspopup="dialog"
-					aria-expanded={pluginMigratorOpen}
-					disabled={isScanActive || !activationInstalls.length || !activationPlugins.length}
-					onclick={onRunPluginMigrator}
-					data-tooltip="Plugin Migrator"
-				>
-					<ArrowRightLeft />
-				</button>
+					{#if searchQuery}
+						<button
+							type="button"
+							class="clear-search-button"
+							aria-label="Clear filter text"
+							onclick={onClearSearch}
+						>
+							<X size={14} strokeWidth={2} aria-hidden="true" />
+						</button>
+					{/if}
+				</div>
 			</div>
 		</div>
 	</div>
@@ -455,7 +450,7 @@
 	}
 	.library-toolbar {
 		display: flex;
-		align-items: center;
+		align-items: stretch;
 		justify-content: space-between;
 		gap: 16px;
 		margin-bottom: 14px;
@@ -601,7 +596,8 @@
 	}
 	.workspace-header {
 		display: flex;
-		align-items: center;
+		align-self: stretch;
+		align-items: stretch;
 		justify-content: flex-end;
 		gap: 12px;
 		min-width: max-content;
@@ -609,6 +605,7 @@
 	}
 	.workspace-actions {
 		display: flex;
+		height: 100%;
 		align-items: stretch;
 		gap: 6px;
 	}
@@ -672,6 +669,8 @@
 	}
 	.view-switch {
 		display: flex;
+		height: 100%;
+		align-items: stretch;
 		padding: 2px;
 		border: 1px solid var(--line);
 		border-radius: 6px;
@@ -679,6 +678,8 @@
 	}
 	.view-switch button {
 		min-width: 48px;
+		height: 100%;
+		flex: 1;
 		padding: 5px 8px;
 		border: 0;
 		border-radius: 4px;
@@ -695,6 +696,8 @@
 	}
 	.search-field {
 		display: flex;
+		box-sizing: border-box;
+		height: 100%;
 		align-items: center;
 		gap: 9px;
 		width: 150px;
@@ -720,6 +723,25 @@
 	}
 	.search-field input::placeholder {
 		color: #71827c;
+	}
+	.clear-search-button {
+		display: grid;
+		width: 24px;
+		height: 24px;
+		flex: 0 0 24px;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+	.clear-search-button:hover,
+	.clear-search-button:focus-visible {
+		background: rgba(255, 255, 255, 0.08);
+		color: var(--text);
+		outline: none;
 	}
 	.rescan-button {
 		border: 1px solid var(--line-strong);

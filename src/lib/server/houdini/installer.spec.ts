@@ -54,7 +54,9 @@ function mockGitCheckout(
 			if (args[0] === 'clone') {
 				const destination = args.at(-1);
 				clonedRepositoryUrl =
-					args.find((argument) => typeof argument === 'string' && argument.includes('github.com')) ?? '';
+					args.find(
+						(argument) => typeof argument === 'string' && argument.includes('github.com')
+					) ?? '';
 				if (destination) {
 					mkdirSync(destination, { recursive: true });
 					writeFileSync(
@@ -1164,12 +1166,16 @@ describe('Houdini plugin actions', () => {
 			{ commit: differentCommit, manifestBlobSha: differentManifest }
 		);
 
-		await expect(installHoudiniPlugin({
-			pluginId: 'package:mops',
-			version: 'v1.0.0',
-			installIds: ['install:21.0'],
-			destinationPath
-		})).rejects.toThrow(`Checked out commit ${differentCommit} does not match curated commit ${pinnedCommit}`);
+		await expect(
+			installHoudiniPlugin({
+				pluginId: 'package:mops',
+				version: 'v1.0.0',
+				installIds: ['install:21.0'],
+				destinationPath
+			})
+		).rejects.toThrow(
+			`Checked out commit ${differentCommit} does not match curated commit ${pinnedCommit}`
+		);
 	});
 
 	it('rejects plugin-id installs for unavailable curated versions', async () => {
@@ -1340,6 +1346,66 @@ describe('Houdini plugin actions', () => {
 			stage: 'plugins',
 			pluginIds: [pluginId]
 		});
+	});
+
+	it('moves one package config to multiple destinations and removes the source only after copies succeed', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-plugin-move-'));
+		temporaryDirectories.push(root);
+		const packageDirectories = ['20.0', '21.0', '21.5'].map((version) =>
+			path.join(root, 'Documents', `houdini${version}`, 'packages')
+		);
+		await Promise.all(packageDirectories.map((directory) => mkdir(directory, { recursive: true })));
+		const sourcePackage = path.join(packageDirectories[0], 'MOPS.json');
+		await writeFile(sourcePackage, '{"hpath":"C:/plugins/MOPS","enable":true}\n', 'utf8');
+
+		const sourceInstallId = 'install:20.0';
+		const destinationInstallIds = ['install:21.0', 'install:21.5'];
+		const pluginId = 'package:mops';
+		const installs = ['20.0', '21.0', '21.5'].map((version, index) => ({
+			id: `install:${version}`,
+			label: `Houdini ${version}`,
+			version,
+			packageDirectory: packageDirectories[index],
+			packageRoots: [{ path: packageDirectories[index], origin: 'user' as const }]
+		}));
+		const discovery = {
+			installs,
+			plugins: [{ id: pluginId, name: 'MOPS', packageFile: 'MOPS.json' }],
+			targets: [
+				{
+					pluginId,
+					installId: sourceInstallId,
+					packagePath: sourcePackage,
+					packageFile: 'MOPS.json'
+				}
+			]
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.scanHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+
+		const result = await runHoudiniPluginAction({
+			action: 'migrate-configs',
+			sources: [
+				{
+					pluginId,
+					sourceInstallId,
+					mode: 'move',
+					destinationInstallIds
+				}
+			]
+		});
+
+		expect(result.message).toBe('Moved 1 plugin config to the selected Houdini installs.');
+		await expect(stat(sourcePackage)).rejects.toThrow();
+		for (const destinationDirectory of packageDirectories.slice(1)) {
+			expect(
+				JSON.parse(await readFile(path.join(destinationDirectory, 'MOPS.json'), 'utf8'))
+			).toEqual({
+				hpath: 'C:/plugins/MOPS',
+				enable: true
+			});
+		}
 	});
 
 	it('updates an existing HOUDINI_PATH alias instead of adding hpath', async () => {

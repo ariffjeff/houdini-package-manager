@@ -1,0 +1,1423 @@
+<script lang="ts">
+	import { ArrowLeft, ArrowRight, Check, Copy, MoveRight, Search, X } from '@lucide/svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import type { ActivationTarget } from '$lib/activation-map/types';
+	import type {
+		HoudiniInstall,
+		HoudiniPluginMigrationRequest,
+		PluginRecord
+	} from '$lib/houdini/types';
+	import { runHoudiniPluginAction } from '$lib/houdini/client';
+
+	type MigrationState = 'idle' | 'working' | 'success' | 'error';
+	type MigrationMode = 'copy' | 'move';
+
+	let {
+		plugins,
+		installs,
+		targets,
+		migrationState,
+		message,
+		onClose,
+		onMigrate
+	}: {
+		plugins: PluginRecord[];
+		installs: HoudiniInstall[];
+		targets: ActivationTarget[];
+		migrationState: MigrationState;
+		message: string;
+		onClose: () => void;
+		onMigrate: (request: HoudiniPluginMigrationRequest) => void;
+	} = $props();
+
+	let selectedPluginIds = $state<string[]>([]);
+	let selectedSourceInstallIds = $state<Record<string, string>>({});
+	let selectedDestinationInstallIds = $state<string[]>([]);
+	let pluginModes = $state<Record<string, MigrationMode>>({});
+	let sourceInstallFilterIds = $state<string[] | null>(null);
+	let pluginQuery = $state('');
+	let browseMode = $state<'sources-first' | 'plugins-first'>('sources-first');
+	let previewPluginId = $state('');
+	let previewInstallId = $state('');
+	let previewConfig = $state<Record<string, unknown> | null>(null);
+	let previewLoading = $state(false);
+	let previewError = $state('');
+	let previewController: AbortController | null = null;
+
+	let migrationInstalls = $derived.by(() => {
+		const grouped: HoudiniInstall[] = [];
+		for (const install of installs) {
+			const existing = grouped.find((candidate) => candidate.version === install.version);
+			if (!existing) {
+				grouped.push(install);
+			} else if (Number(install.build) > Number(existing.build)) {
+				grouped[grouped.indexOf(existing)] = install;
+			}
+		}
+		return grouped;
+	});
+	let sourceInstallChoices = $derived(migrationInstalls);
+	let selectableSourceInstallIds = $derived(sourceInstallChoices.map((install) => install.id));
+	let activeSourceInstallFilterIds = $derived(sourceInstallFilterIds ?? selectableSourceInstallIds);
+	let migratablePlugins = $derived(
+		plugins.filter(
+			(plugin: PluginRecord) => plugin.origin !== 'install' && plugin.origin !== 'site'
+		)
+	);
+	let sourcePlugins = $derived(
+		migratablePlugins.filter(
+			(plugin: PluginRecord) => sourceInstallsForPlugin(plugin.id).length > 0
+		)
+	);
+	let visiblePlugins = $derived.by(() => {
+		const query = pluginQuery.trim().toLowerCase();
+		return query
+			? migratablePlugins.filter((plugin: PluginRecord) =>
+					[plugin.name, plugin.id, plugin.packageFile].some((value) =>
+						value.toLowerCase().includes(query)
+					)
+				)
+			: migratablePlugins;
+	});
+	let allSourceInstallsSelected = $derived(
+		selectableSourceInstallIds.length > 0 &&
+			selectableSourceInstallIds.every((installId) =>
+				activeSourceInstallFilterIds.includes(installId)
+			)
+	);
+	let visibleAvailablePlugins = $derived(
+		visiblePlugins.filter((plugin: PluginRecord) => sourceInstallsForPlugin(plugin.id).length > 0)
+	);
+	let allAvailableSelected = $derived(
+		visibleAvailablePlugins.length > 0 &&
+			visibleAvailablePlugins.every((plugin: PluginRecord) => selectedPluginIds.includes(plugin.id))
+	);
+	let selectedAvailablePluginIds = $derived(
+		selectedPluginIds.filter((pluginId) => Boolean(sourceInstallForPlugin(pluginId)))
+	);
+	let selectedPlugins = $derived(
+		selectedAvailablePluginIds
+			.map((pluginId) => migratablePlugins.find((plugin) => plugin.id === pluginId))
+			.filter((plugin): plugin is PluginRecord => Boolean(plugin))
+	);
+	let previewPlugin = $derived(
+		migratablePlugins.find((plugin: PluginRecord) => plugin.id === previewPluginId) ?? null
+	);
+	let previewInstall = $derived(
+		migrationInstalls.find((install: HoudiniInstall) => install.id === previewInstallId) ?? null
+	);
+	let previewSourceOptions = $derived(
+		previewPluginId
+			? browseMode === 'plugins-first'
+				? configuredInstallsForPlugin(previewPluginId)
+				: sourceInstallsForPlugin(previewPluginId)
+			: []
+	);
+	let pluginFirstPluginId = $derived(
+		browseMode === 'plugins-first' ? (selectedPluginIds[0] ?? '') : ''
+	);
+	let pluginFirstSourceOptions = $derived(
+		pluginFirstPluginId ? configuredInstallsForPlugin(pluginFirstPluginId) : []
+	);
+	let destinationConflicts = $derived.by(() =>
+		selectedPlugins.reduce((count, plugin) => {
+			const sourceId = sourceInstallForPlugin(plugin.id);
+			if (!sourceId) return count;
+			return (
+				count +
+				selectedDestinationInstallIds.filter((destinationId) => destinationId === sourceId).length
+			);
+		}, 0)
+	);
+	let canMigrate = $derived(
+		migrationState !== 'working' &&
+			selectedAvailablePluginIds.length > 0 &&
+			selectedDestinationInstallIds.length > 0 &&
+			destinationConflicts === 0
+	);
+
+	function configuredInstallsForPlugin(pluginId: string) {
+		return migrationInstalls.filter((install: HoudiniInstall) =>
+			targets.some(
+				(target: ActivationTarget) =>
+					target.pluginId === pluginId &&
+					target.installId === install.id &&
+					Boolean(target.packagePath)
+			)
+		);
+	}
+
+	function sourceInstallsForPlugin(pluginId: string) {
+		return configuredInstallsForPlugin(pluginId).filter((install: HoudiniInstall) =>
+			activeSourceInstallFilterIds.includes(install.id)
+		);
+	}
+
+	function sourceInstallForPlugin(pluginId: string) {
+		const sourceOptions = sourceInstallsForPlugin(pluginId);
+		return (
+			sourceOptions.find((install) => install.id === selectedSourceInstallIds[pluginId])?.id ??
+			sourceOptions[0]?.id
+		);
+	}
+
+	function refreshPreviewFromSelection() {
+		const pluginId = selectedAvailablePluginIds[0];
+		if (!pluginId) {
+			clearPreview();
+			return;
+		}
+		const installId = sourceInstallForPlugin(pluginId);
+		if (!installId) {
+			clearPreview();
+			return;
+		}
+		void loadConfigPreview(pluginId, installId);
+	}
+
+	function clearPreview() {
+		previewController?.abort();
+		previewController = null;
+		previewPluginId = '';
+		previewInstallId = '';
+		previewConfig = null;
+		previewLoading = false;
+		previewError = '';
+	}
+
+	async function loadConfigPreview(pluginId: string, installId: string) {
+		previewController?.abort();
+		const controller = new AbortController();
+		previewController = controller;
+		previewPluginId = pluginId;
+		previewInstallId = installId;
+		previewConfig = null;
+		previewLoading = true;
+		previewError = '';
+		try {
+			const result = await runHoudiniPluginAction(
+				{ action: 'get-config', pluginId, installId },
+				controller.signal
+			);
+			if (controller.signal.aborted) return;
+			previewConfig = result.config ?? null;
+		} catch (error) {
+			if (controller.signal.aborted) return;
+			previewError = error instanceof Error ? error.message : 'Unable to load this package config.';
+		} finally {
+			if (!controller.signal.aborted) previewLoading = false;
+		}
+	}
+
+	function toggleSourceInstall(installId: string, checked: boolean) {
+		const next = new SvelteSet(activeSourceInstallFilterIds);
+		if (checked) next.add(installId);
+		else next.delete(installId);
+		sourceInstallFilterIds = [...next];
+		refreshPreviewFromSelection();
+	}
+
+	function setAllSourceInstalls(selected: boolean) {
+		sourceInstallFilterIds = selected ? [...selectableSourceInstallIds] : [];
+		refreshPreviewFromSelection();
+	}
+
+	function togglePlugin(pluginId: string, checked: boolean) {
+		const sourceInstall =
+			browseMode === 'plugins-first'
+				? configuredInstallsForPlugin(pluginId)[0]
+				: sourceInstallsForPlugin(pluginId)[0];
+		if (!sourceInstall) return;
+		if (browseMode === 'plugins-first') {
+			selectedPluginIds = checked ? [pluginId] : [];
+			selectedSourceInstallIds = checked ? { [pluginId]: sourceInstall.id } : {};
+			pluginModes = checked ? { [pluginId]: pluginModes[pluginId] ?? 'copy' } : {};
+		} else {
+			selectedPluginIds = checked
+				? [...new Set([...selectedPluginIds, pluginId])]
+				: selectedPluginIds.filter((id) => id !== pluginId);
+			selectedSourceInstallIds = checked
+				? { ...selectedSourceInstallIds, [pluginId]: sourceInstall.id }
+				: Object.fromEntries(
+						Object.entries(selectedSourceInstallIds).filter(([id]) => id !== pluginId)
+					);
+			pluginModes = checked
+				? { ...pluginModes, [pluginId]: pluginModes[pluginId] ?? 'copy' }
+				: Object.fromEntries(Object.entries(pluginModes).filter(([id]) => id !== pluginId));
+		}
+		if (checked) {
+			void loadConfigPreview(pluginId, sourceInstall.id);
+			if (!selectedDestinationInstallIds.length) {
+				const defaultDestination = migrationInstalls.find(
+					(install: HoudiniInstall) => install.id !== sourceInstall.id
+				);
+				if (defaultDestination) selectedDestinationInstallIds = [defaultDestination.id];
+			}
+		} else {
+			refreshPreviewFromSelection();
+		}
+	}
+
+	function selectPluginSource(pluginId: string, sourceInstallId: string) {
+		selectedSourceInstallIds = { ...selectedSourceInstallIds, [pluginId]: sourceInstallId };
+		previewPluginId = pluginId;
+		void loadConfigPreview(pluginId, sourceInstallId);
+	}
+
+	function selectPluginFirstSource(pluginId: string, sourceInstallId: string) {
+		selectedSourceInstallIds = { [pluginId]: sourceInstallId };
+		void loadConfigPreview(pluginId, sourceInstallId);
+	}
+
+	function setPluginMode(pluginId: string, mode: MigrationMode) {
+		pluginModes = { ...pluginModes, [pluginId]: mode };
+	}
+
+	function setAllAvailablePlugins(selected: boolean) {
+		const visibleIds = new Set(visibleAvailablePlugins.map((plugin) => plugin.id));
+		if (selected) {
+			selectedPluginIds = [...new Set([...selectedPluginIds, ...visibleIds])];
+			selectedSourceInstallIds = {
+				...selectedSourceInstallIds,
+				...Object.fromEntries(
+					visibleAvailablePlugins.map((plugin: PluginRecord) => [
+						plugin.id,
+						sourceInstallsForPlugin(plugin.id)[0].id
+					])
+				)
+			};
+			pluginModes = {
+				...pluginModes,
+				...Object.fromEntries(
+					visibleAvailablePlugins.map((plugin: PluginRecord) => [
+						plugin.id,
+						pluginModes[plugin.id] ?? 'copy'
+					])
+				)
+			};
+			if (!selectedDestinationInstallIds.length) {
+				const firstSource = visibleAvailablePlugins
+					.map((plugin: PluginRecord) => sourceInstallsForPlugin(plugin.id)[0])
+					.find((install) => Boolean(install));
+				const defaultDestination = migrationInstalls.find(
+					(install: HoudiniInstall) => install.id !== firstSource?.id
+				);
+				if (defaultDestination) selectedDestinationInstallIds = [defaultDestination.id];
+			}
+		} else {
+			selectedPluginIds = selectedPluginIds.filter((pluginId) => !visibleIds.has(pluginId));
+			selectedSourceInstallIds = Object.fromEntries(
+				Object.entries(selectedSourceInstallIds).filter(([pluginId]) => !visibleIds.has(pluginId))
+			);
+			pluginModes = Object.fromEntries(
+				Object.entries(pluginModes).filter(([pluginId]) => !visibleIds.has(pluginId))
+			);
+		}
+		refreshPreviewFromSelection();
+	}
+
+	function toggleDestination(installId: string, checked: boolean) {
+		selectedDestinationInstallIds = checked
+			? [...new Set([...selectedDestinationInstallIds, installId])]
+			: selectedDestinationInstallIds.filter((id) => id !== installId);
+	}
+
+	function setAllDestinations(selected: boolean) {
+		selectedDestinationInstallIds = selected ? migrationInstalls.map((install) => install.id) : [];
+	}
+
+	function submitMigration() {
+		if (!canMigrate) return;
+		onMigrate({
+			action: 'migrate-configs',
+			destinationInstallId: selectedDestinationInstallIds[0],
+			sources: selectedAvailablePluginIds.map((pluginId) => ({
+				pluginId,
+				sourceInstallId: sourceInstallForPlugin(pluginId) as string,
+				mode: pluginModes[pluginId] ?? 'copy',
+				destinationInstallIds: [...selectedDestinationInstallIds]
+			}))
+		});
+	}
+</script>
+
+<section
+	class="migrator-page"
+	aria-labelledby="plugin-migrator-title"
+	aria-busy={migrationState === 'working'}
+>
+	<header class="migrator-header">
+		<div class="header-copy">
+			<button
+				type="button"
+				class="back-button"
+				disabled={migrationState === 'working'}
+				onclick={onClose}
+			>
+				<ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+				Library
+			</button>
+			<div>
+				<p class="migrator-eyebrow">Plugin maintenance</p>
+				<h1 id="plugin-migrator-title">Plugin Migrator</h1>
+				<p id="plugin-migrator-description">
+					Move or copy package configs between Houdini installs.
+				</p>
+			</div>
+			<div class="browse-mode" role="radiogroup" aria-label="Migration search order">
+				<span>Start from</span>
+				<div class="browse-options">
+					<button
+						type="button"
+						class:active={browseMode === 'sources-first'}
+						role="radio"
+						aria-checked={browseMode === 'sources-first'}
+						onclick={() => (browseMode = 'sources-first')}
+					>
+						Houdini installs
+					</button>
+					<button
+						type="button"
+						class:active={browseMode === 'plugins-first'}
+						role="radio"
+						aria-checked={browseMode === 'plugins-first'}
+						onclick={() => (browseMode = 'plugins-first')}
+					>
+						Plugins
+					</button>
+				</div>
+			</div>
+		</div>
+		<div class="selection-summary" aria-live="polite">
+			{selectedAvailablePluginIds.length} plugin{selectedAvailablePluginIds.length === 1 ? '' : 's'}
+			<span aria-hidden="true">·</span>
+			{selectedDestinationInstallIds.length} destination{selectedDestinationInstallIds.length === 1
+				? ''
+				: 's'}
+		</div>
+	</header>
+
+	<div class={['migrator-flow', browseMode === 'plugins-first' ? 'plugin-first' : 'source-first']}>
+		<section class="flow-column source-column" aria-labelledby="source-installs-heading">
+			<header class="column-header">
+				<div>
+					<span class="step-number">{browseMode === 'plugins-first' ? '2' : '1'}</span>
+					<h2 id="source-installs-heading">Possible source installs</h2>
+				</div>
+				{#if browseMode === 'sources-first'}
+					<button
+						type="button"
+						class="selection-link"
+						disabled={migrationState === 'working' || !selectableSourceInstallIds.length}
+						onclick={() => setAllSourceInstalls(!allSourceInstallsSelected)}
+					>
+						{allSourceInstallsSelected ? 'Clear' : 'All'}
+					</button>
+				{/if}
+			</header>
+			<div class="install-options">
+				{#if browseMode === 'plugins-first'}
+					{#if pluginFirstPluginId}
+						{#each pluginFirstSourceOptions as install (install.id)}
+							<label class="check-row">
+								<input
+									type="radio"
+									name="plugin-first-source"
+									checked={sourceInstallForPlugin(pluginFirstPluginId) === install.id}
+									disabled={migrationState === 'working'}
+									onchange={() => selectPluginFirstSource(pluginFirstPluginId, install.id)}
+								/>
+								<span>
+									<strong>{install.label}</strong>
+									<small>{install.version} · {install.platform}</small>
+								</span>
+							</label>
+						{:else}
+							<p class="empty-copy">This plugin has no source config in the scanned installs.</p>
+						{/each}
+					{:else}
+						<p class="empty-copy">Select a plugin first to see possible source installs.</p>
+					{/if}
+				{:else}
+					{#each sourceInstallChoices as install (install.id)}
+						<label class="check-row">
+							<input
+								type="checkbox"
+								checked={activeSourceInstallFilterIds.includes(install.id)}
+								disabled={migrationState === 'working'}
+								onchange={(event) =>
+									toggleSourceInstall(
+										install.id,
+										(event.currentTarget as HTMLInputElement).checked
+									)}
+							/>
+							<span>
+								<strong>{install.label}</strong>
+								<small>{install.version} · {install.platform}</small>
+							</span>
+						</label>
+					{:else}
+						<p class="empty-copy">No source installs available.</p>
+					{/each}
+				{/if}
+			</div>
+		</section>
+
+		<section class="flow-column plugin-column" aria-labelledby="plugins-heading">
+			<header class="column-header">
+				<div>
+					<span class="step-number">{browseMode === 'plugins-first' ? '1' : '2'}</span>
+					<h2 id="plugins-heading">Plugins</h2>
+				</div>
+				{#if browseMode === 'sources-first'}
+					<button
+						type="button"
+						class="selection-link"
+						disabled={migrationState === 'working' || !visibleAvailablePlugins.length}
+						onclick={() => setAllAvailablePlugins(!allAvailableSelected)}
+					>
+						{allAvailableSelected ? 'Clear' : 'Select all'}
+					</button>
+				{/if}
+			</header>
+			<div class="plugin-search">
+				<span class="sr-only">Filter plugins</span>
+				<Search size={15} strokeWidth={1.8} aria-hidden="true" />
+				<input
+					bind:value={pluginQuery}
+					type="search"
+					aria-label="Filter plugins"
+					placeholder="Filter plugins"
+				/>
+				{#if pluginQuery}
+					<button
+						type="button"
+						class="clear-plugin-search"
+						aria-label="Clear plugin filter"
+						onclick={() => (pluginQuery = '')}
+					>
+						<X size={14} strokeWidth={2} aria-hidden="true" />
+					</button>
+				{/if}
+			</div>
+			<div class="plugin-list">
+				{#each visiblePlugins as plugin (plugin.id)}
+					{@const sourceOptions =
+						browseMode === 'plugins-first'
+							? configuredInstallsForPlugin(plugin.id)
+							: sourceInstallsForPlugin(plugin.id)}
+					{@const available = sourceOptions.length > 0}
+					<div class:plugin-unavailable={!available} class="plugin-row">
+						<label class="plugin-select">
+							{#if browseMode === 'plugins-first'}
+								<input
+									type="radio"
+									name="plugin-first-plugin"
+									checked={selectedPluginIds.includes(plugin.id)}
+									disabled={migrationState === 'working' || !available}
+									onchange={(event) =>
+										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
+								/>
+							{:else}
+								<input
+									type="checkbox"
+									checked={selectedPluginIds.includes(plugin.id)}
+									disabled={migrationState === 'working' || !available}
+									onchange={(event) =>
+										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
+								/>
+							{/if}
+							<span class="plugin-row-copy">
+								<strong>{plugin.name}</strong>
+								<small>{plugin.packageFile}</small>
+							</span>
+						</label>
+						{#if available}
+							{#if browseMode === 'sources-first'}
+								<select
+									class="plugin-source-select"
+									aria-label={`Source install for ${plugin.name}`}
+									value={sourceInstallForPlugin(plugin.id)}
+									disabled={migrationState === 'working' || !selectedPluginIds.includes(plugin.id)}
+									onchange={(event) =>
+										selectPluginSource(plugin.id, (event.currentTarget as HTMLSelectElement).value)}
+								>
+									{#each sourceOptions as install (install.id)}
+										<option value={install.id}>{install.label}</option>
+									{/each}
+								</select>
+							{/if}
+							<Check class="availability-icon" size={15} strokeWidth={2} aria-label="Available" />
+						{:else}
+							<small class="unavailable-label">Unavailable</small>
+						{/if}
+					</div>
+				{:else}
+					<p class="empty-copy">No plugins match this filter.</p>
+				{/each}
+			</div>
+		</section>
+
+		<section class="flow-column action-column" aria-labelledby="migration-action-heading">
+			<header class="column-header">
+				<div>
+					<span class="step-number">3</span>
+					<h2 id="migration-action-heading">Action</h2>
+				</div>
+			</header>
+			<div class="action-list">
+				{#each selectedPlugins as plugin (plugin.id)}
+					<div class="action-row">
+						<strong>{plugin.name}</strong>
+						<div
+							class="mode-options"
+							role="radiogroup"
+							aria-label={`Migration action for ${plugin.name}`}
+						>
+							<button
+								type="button"
+								class:active={(pluginModes[plugin.id] ?? 'copy') === 'copy'}
+								role="radio"
+								aria-checked={(pluginModes[plugin.id] ?? 'copy') === 'copy'}
+								disabled={migrationState === 'working'}
+								onclick={() => setPluginMode(plugin.id, 'copy')}
+							>
+								<Copy size={14} strokeWidth={1.8} aria-hidden="true" />
+								Copy
+							</button>
+							<button
+								type="button"
+								class:active={(pluginModes[plugin.id] ?? 'copy') === 'move'}
+								role="radio"
+								aria-checked={(pluginModes[plugin.id] ?? 'copy') === 'move'}
+								disabled={migrationState === 'working'}
+								onclick={() => setPluginMode(plugin.id, 'move')}
+							>
+								<MoveRight size={14} strokeWidth={1.8} aria-hidden="true" />
+								Move
+							</button>
+						</div>
+					</div>
+				{:else}
+					<p class="empty-copy">Select plugins to choose copy or move.</p>
+				{/each}
+			</div>
+		</section>
+
+		<section class="flow-column destination-column" aria-labelledby="destination-installs-heading">
+			<header class="column-header">
+				<div>
+					<span class="step-number">4</span>
+					<h2 id="destination-installs-heading">Destination targets</h2>
+				</div>
+				<button
+					type="button"
+					class="selection-link"
+					disabled={migrationState === 'working' || !migrationInstalls.length}
+					onclick={() =>
+						setAllDestinations(selectedDestinationInstallIds.length !== migrationInstalls.length)}
+				>
+					{selectedDestinationInstallIds.length === migrationInstalls.length ? 'Clear' : 'All'}
+				</button>
+			</header>
+			<div class="install-options">
+				{#each migrationInstalls as install (install.id)}
+					<label class="check-row destination-row">
+						<input
+							type="checkbox"
+							checked={selectedDestinationInstallIds.includes(install.id)}
+							disabled={migrationState === 'working'}
+							onchange={(event) =>
+								toggleDestination(install.id, (event.currentTarget as HTMLInputElement).checked)}
+						/>
+						<span>
+							<strong>{install.label}</strong>
+							<small>{install.version} · {install.platform}</small>
+						</span>
+					</label>
+				{:else}
+					<p class="empty-copy">No destination installs available.</p>
+				{/each}
+			</div>
+		</section>
+	</div>
+
+	<section class="config-preview" aria-labelledby="config-preview-heading">
+		<header class="preview-header">
+			<div>
+				<p class="preview-eyebrow">Source config preview</p>
+				<h2 id="config-preview-heading">
+					{previewPlugin?.name ?? 'No plugin selected'}
+				</h2>
+			</div>
+			{#if previewPlugin}
+				<label class="preview-source">
+					<span class="sr-only">Preview source install</span>
+					<select
+						value={previewInstallId}
+						disabled={previewLoading || !previewSourceOptions.length}
+						onchange={(event) =>
+							loadConfigPreview(previewPluginId, (event.currentTarget as HTMLSelectElement).value)}
+					>
+						{#each previewSourceOptions as install (install.id)}
+							<option value={install.id}>{install.label}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
+		</header>
+		<div class="preview-body" aria-live="polite">
+			{#if previewLoading}
+				<p class="preview-placeholder">Loading package config...</p>
+			{:else if previewError}
+				<p class="preview-error" role="alert">{previewError}</p>
+			{:else if previewConfig}
+				<div class="preview-meta">
+					<span>{previewInstall?.label ?? 'Selected source'}</span>
+					<span>{previewPlugin?.packageFile ?? ''}</span>
+				</div>
+				<pre>{JSON.stringify(previewConfig, null, 2)}</pre>
+			{:else}
+				<p class="preview-placeholder">
+					Select a plugin and source install to inspect the config before migrating.
+				</p>
+			{/if}
+		</div>
+	</section>
+
+	<div class="migrator-warning">
+		<strong>Destination configs may be overwritten.</strong>
+		<span>Moving removes the source package config only after every destination copy succeeds.</span
+		>
+	</div>
+
+	{#if destinationConflicts > 0}
+		<p class="migrator-message error-message" role="alert">
+			A destination cannot match the source for a plugin. Remove the conflicting destination and try
+			again.
+		</p>
+	{:else if message}
+		<p
+			class:error-message={migrationState === 'error'}
+			class:success-message={migrationState === 'success'}
+			class="migrator-message"
+			role="status"
+			aria-live="polite"
+		>
+			{message}
+		</p>
+	{/if}
+
+	<footer class="migrator-footer">
+		<button
+			type="button"
+			class="secondary-action"
+			disabled={migrationState === 'working'}
+			onclick={onClose}
+		>
+			Cancel
+		</button>
+		<button type="button" class="primary-action" disabled={!canMigrate} onclick={submitMigration}>
+			{#if selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')}
+				<MoveRight size={16} strokeWidth={1.8} aria-hidden="true" />
+			{:else}
+				<Copy size={16} strokeWidth={1.8} aria-hidden="true" />
+			{/if}
+			{migrationState === 'working'
+				? 'Applying...'
+				: selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')
+					? 'Move or copy plugin configs'
+					: 'Copy plugin configs'}
+			<ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
+		</button>
+	</footer>
+</section>
+
+<style>
+	.migrator-page {
+		display: flex;
+		min-height: 0;
+		height: 100%;
+		flex-direction: column;
+		color: var(--text);
+	}
+
+	.migrator-header,
+	.migrator-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.migrator-header {
+		box-sizing: border-box;
+		flex: 0 0 auto;
+		min-height: 86px;
+		padding: 8px 0;
+		border-bottom: 1px solid var(--line);
+		position: relative;
+		z-index: 2;
+	}
+
+	.header-copy {
+		display: flex;
+		align-items: center;
+		gap: 24px;
+	}
+
+	.back-button,
+	.secondary-action,
+	.primary-action,
+	.selection-link,
+	.mode-options button {
+		font: inherit;
+	}
+
+	.back-button {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 7px 9px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.035);
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.back-button:hover:not(:disabled),
+	.back-button:focus-visible {
+		border-color: #7dc6ae;
+		color: var(--text);
+		outline: none;
+	}
+
+	.migrator-eyebrow {
+		margin: 0 0 3px;
+		color: #7dc6ae;
+		font-size: 10px;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.migrator-header h1,
+	.column-header h2 {
+		margin: 0;
+	}
+
+	.migrator-header h1 {
+		font-size: 20px;
+		font-weight: 650;
+	}
+
+	.header-copy > div > p:last-child {
+		margin: 4px 0 0;
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+
+	.selection-summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--text-muted);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 11px;
+	}
+
+	.browse-mode {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.browse-mode > span {
+		align-self: flex-start;
+		color: var(--text-dim);
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+	}
+
+	.browse-options {
+		display: flex;
+	}
+
+	.browse-mode button {
+		min-height: 36px;
+		padding: 7px 10px;
+		border: 1px solid var(--line-strong);
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text-muted);
+		cursor: pointer;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 700;
+	}
+
+	.browse-mode button:first-of-type {
+		border-radius: 5px 0 0 5px;
+	}
+
+	.browse-mode button:last-of-type {
+		border-radius: 0 5px 5px 0;
+	}
+
+	.browse-mode button.active {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
+	}
+
+	.migrator-flow {
+		display: grid;
+		min-height: 280px;
+		flex: 1 1 auto;
+		grid-template-columns:
+			minmax(180px, 0.9fr)
+			minmax(260px, 1.35fr)
+			minmax(170px, 0.75fr)
+			minmax(180px, 0.9fr);
+		grid-template-rows: minmax(0, 1fr);
+		gap: 12px;
+		padding: 14px 0;
+		overflow: hidden;
+	}
+
+	.migrator-flow.plugin-first .plugin-column {
+		grid-column: 1;
+	}
+
+	.migrator-flow.plugin-first .source-column {
+		grid-column: 2;
+	}
+
+	.migrator-flow.source-first .source-column {
+		grid-column: 1;
+	}
+
+	.migrator-flow.source-first .plugin-column {
+		grid-column: 2;
+	}
+
+	.migrator-flow.plugin-first .action-column,
+	.migrator-flow.source-first .action-column {
+		grid-column: 3;
+	}
+
+	.migrator-flow.plugin-first .destination-column,
+	.migrator-flow.source-first .destination-column {
+		grid-column: 4;
+	}
+
+	.flow-column {
+		display: flex;
+		min-width: 0;
+		min-height: 0;
+		flex-direction: column;
+		padding: 12px;
+		border: 1px solid var(--line);
+		border-radius: 7px;
+		background: rgba(12, 19, 20, 0.42);
+	}
+
+	.column-header {
+		display: flex;
+		min-height: 32px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 10px;
+	}
+
+	.column-header > div {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.step-number {
+		display: grid;
+		width: 22px;
+		height: 22px;
+		place-items: center;
+		border: 1px solid rgba(125, 198, 174, 0.38);
+		border-radius: 50%;
+		background: rgba(57, 155, 130, 0.08);
+		color: #9edac5;
+		font-size: 11px;
+		font-weight: 700;
+	}
+
+	.column-header h2 {
+		font-size: 13px;
+		font-weight: 650;
+	}
+
+	.selection-link {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: #7dc6ae;
+		cursor: pointer;
+		font-size: 11px;
+		font-weight: 700;
+	}
+
+	.selection-link:hover:not(:disabled),
+	.selection-link:focus-visible {
+		color: #b1ebd6;
+		outline: none;
+		text-decoration: underline;
+	}
+
+	.selection-link:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
+
+	.install-options,
+	.plugin-list,
+	.action-list {
+		display: flex;
+		min-height: 0;
+		flex-direction: column;
+		gap: 6px;
+		overflow: auto;
+		padding-right: 2px;
+	}
+
+	.check-row {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		min-height: 44px;
+		padding: 7px 8px;
+		border: 1px solid rgba(211, 232, 225, 0.08);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.025);
+		cursor: pointer;
+	}
+
+	.check-row:hover {
+		border-color: rgba(57, 155, 130, 0.45);
+		background: rgba(57, 155, 130, 0.08);
+	}
+
+	.check-row input,
+	.plugin-select input {
+		position: relative;
+		z-index: 2;
+		accent-color: #399b82;
+		flex: 0 0 auto;
+	}
+
+	.check-row span,
+	.plugin-row-copy {
+		position: relative;
+		z-index: 3;
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.check-row strong,
+	.plugin-row strong,
+	.action-row strong {
+		position: relative;
+		z-index: 3;
+		font-size: 12px;
+		font-weight: 650;
+	}
+
+	.check-row small,
+	.plugin-row small {
+		color: var(--text-muted);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+	}
+
+	.plugin-search {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 34px;
+		margin-bottom: 8px;
+		padding: 7px 9px;
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text-muted);
+	}
+
+	.plugin-search:focus-within {
+		border-color: #399b82;
+		outline: 2px solid rgba(57, 155, 130, 0.2);
+		outline-offset: 1px;
+	}
+
+	.plugin-search input {
+		width: 100%;
+		border: 0;
+		outline: 0;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: 12px;
+	}
+
+	.plugin-search input::placeholder {
+		color: #71827c;
+	}
+
+	.clear-plugin-search {
+		display: grid;
+		width: 24px;
+		height: 24px;
+		flex: 0 0 24px;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.clear-plugin-search:hover,
+	.clear-plugin-search:focus-visible {
+		background: rgba(255, 255, 255, 0.08);
+		color: var(--text);
+		outline: none;
+	}
+
+	.plugin-row {
+		display: grid;
+		align-items: center;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: 8px;
+		min-height: 44px;
+		padding: 7px 8px;
+		border: 1px solid rgba(211, 232, 225, 0.08);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.025);
+	}
+
+	.plugin-row:hover:not(.plugin-unavailable) {
+		border-color: rgba(57, 155, 130, 0.45);
+		background: rgba(57, 155, 130, 0.08);
+	}
+
+	.plugin-select {
+		display: flex;
+		min-width: 0;
+		align-items: center;
+		gap: 8px;
+		cursor: pointer;
+	}
+
+	.plugin-source-select {
+		max-width: 112px;
+		padding: 5px 6px;
+		border: 1px solid var(--line-strong);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text-muted);
+		font: inherit;
+		font-size: 10px;
+	}
+
+	.plugin-source-select:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
+	.plugin-unavailable {
+		opacity: 0.5;
+	}
+
+	.unavailable-label {
+		grid-column: 2 / 4;
+		text-align: right;
+	}
+
+	.action-row {
+		display: flex;
+		min-height: 50px;
+		flex-direction: column;
+		justify-content: center;
+		gap: 7px;
+		padding: 7px 8px;
+		border: 1px solid rgba(211, 232, 225, 0.08);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.025);
+	}
+
+	.mode-options {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 5px;
+	}
+
+	.mode-options button {
+		display: inline-flex;
+		min-height: 28px;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		padding: 5px 7px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+		font-size: 11px;
+		font-weight: 650;
+	}
+
+	.mode-options button.active {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
+	}
+
+	.mode-options button:focus-visible {
+		outline: 2px solid rgba(57, 155, 130, 0.25);
+		outline-offset: 1px;
+	}
+
+	.empty-copy,
+	.migrator-message {
+		margin: 8px 0;
+		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+
+	.config-preview {
+		min-height: 150px;
+		max-height: 190px;
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+		border: 1px solid var(--line);
+		border-radius: 7px;
+		background: rgba(10, 16, 17, 0.52);
+		overflow: hidden;
+	}
+
+	.preview-header {
+		display: flex;
+		min-height: 48px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 10px;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.preview-eyebrow {
+		margin: 0 0 2px;
+		color: #7dc6ae;
+		font-size: 9px;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+
+	.preview-header h2 {
+		margin: 0;
+		font-size: 12px;
+		font-weight: 650;
+	}
+
+	.preview-source select {
+		min-width: 150px;
+		padding: 5px 7px;
+		border: 1px solid var(--line-strong);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text);
+		font: inherit;
+		font-size: 11px;
+	}
+
+	.preview-body {
+		display: flex;
+		min-height: 0;
+		flex: 1 1 auto;
+		flex-direction: column;
+		overflow: auto;
+	}
+
+	.preview-meta {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 6px 10px 0;
+		color: var(--text-muted);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+	}
+
+	.preview-body pre {
+		margin: 6px 10px 10px;
+		color: #bcd8cf;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+		line-height: 1.45;
+		white-space: pre-wrap;
+	}
+
+	.preview-placeholder,
+	.preview-error {
+		margin: auto;
+		padding: 12px;
+		text-align: center;
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+
+	.preview-error {
+		color: #ff9c88;
+	}
+
+	.migrator-warning {
+		display: flex;
+		gap: 8px;
+		padding: 9px 12px;
+		border-left: 2px solid #d39b38;
+		background: rgba(211, 155, 56, 0.1);
+		color: #d9b86e;
+		font-size: 11px;
+		line-height: 1.4;
+	}
+
+	.migrator-warning strong {
+		color: #f0cf84;
+		font-weight: 650;
+	}
+
+	.migrator-message {
+		margin: 8px 0 0;
+	}
+
+	.success-message {
+		color: #7dc6ae;
+	}
+
+	.error-message {
+		color: #ff9c88;
+	}
+
+	.migrator-footer {
+		min-height: 64px;
+		margin-top: 8px;
+		justify-content: flex-end;
+	}
+
+	.secondary-action,
+	.primary-action {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		min-height: 34px;
+		padding: 7px 11px;
+		border-radius: 5px;
+		cursor: pointer;
+		font-size: 12px;
+		font-weight: 650;
+	}
+
+	.secondary-action {
+		border: 1px solid var(--line-strong);
+		background: transparent;
+		color: var(--text-muted);
+	}
+
+	.primary-action {
+		border: 1px solid #399b82;
+		background: #2e806c;
+		color: #f1fff9;
+	}
+
+	.secondary-action:hover:not(:disabled),
+	.secondary-action:focus-visible {
+		border-color: #7dc6ae;
+		color: var(--text);
+		outline: none;
+	}
+
+	.primary-action:hover:not(:disabled),
+	.primary-action:focus-visible {
+		background: #399b82;
+		outline: none;
+	}
+
+	.secondary-action:disabled,
+	.primary-action:disabled {
+		cursor: default;
+		opacity: 0.55;
+	}
+
+	@media (max-width: 1100px) {
+		.migrator-flow.source-first {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-rows: repeat(2, minmax(0, 1fr));
+			overflow: auto;
+		}
+		.migrator-flow.source-first .flow-column {
+			grid-column: auto;
+		}
+		.migrator-flow.plugin-first {
+			grid-template-columns:
+				minmax(260px, 1.35fr)
+				minmax(180px, 0.9fr)
+				minmax(170px, 0.75fr)
+				minmax(180px, 0.9fr);
+			grid-template-rows: minmax(0, 1fr);
+			overflow-x: auto;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.migrator-header {
+			align-items: flex-start;
+			flex-direction: column;
+			padding: 10px 0;
+		}
+
+		.header-copy {
+			align-items: flex-start;
+			flex-wrap: wrap;
+		}
+
+		.selection-summary {
+			padding-left: 69px;
+		}
+
+		.migrator-flow {
+			grid-template-columns: 1fr;
+			grid-template-rows: none;
+		}
+
+		.migrator-flow.plugin-first .flow-column {
+			grid-column: auto;
+		}
+
+		.flow-column {
+			max-height: 280px;
+		}
+
+		.migrator-footer {
+			flex-wrap: wrap;
+		}
+	}
+</style>
