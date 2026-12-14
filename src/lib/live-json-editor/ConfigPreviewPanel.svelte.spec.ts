@@ -4,6 +4,24 @@ import { render } from 'vitest-browser-svelte';
 import ConfigPreviewPanel from './ConfigPreviewPanel.svelte';
 
 describe('ConfigPreviewPanel.svelte', () => {
+	it('copies the preview config from the top-right copy button', async () => {
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: { writeText }
+		});
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "$QLIB"\n}',
+			evaluatedVariables: {},
+			editable: false
+		});
+
+		await page.getByRole('button', { name: 'Copy config' }).click();
+		expect(writeText).toHaveBeenCalledWith('{\n  "hpath": "$QLIB"\n}');
+		await expect.element(page.getByRole('button', { name: 'Config copied' })).toBeInTheDocument();
+	});
+
 	it('underlines errors initially and only fills the hovered matched range', async () => {
 		render(ConfigPreviewPanel, {
 			originalText: '',

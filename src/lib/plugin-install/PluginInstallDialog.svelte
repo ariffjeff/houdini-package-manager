@@ -106,7 +106,6 @@
 	});
 	let manifestConfig = $state<Record<string, unknown> | null>(null);
 	let manifestEditMode = $state<ManifestEditMode>('controls');
-	let manifestModeError = $state('');
 	let manifestDestination = $state('');
 	let manifestFixState = $state<ConfigFixState>(createConfigFixState({}, { defaultHpath: '' }));
 	let hoveredConfigController = $state<ConfigControllerId | null>(null);
@@ -594,7 +593,6 @@
 
 	function updateManifestText(manifestText: string, preserveFixChoices = false) {
 		draft.manifestText = manifestText;
-		manifestModeError = '';
 		resetManifestCorrection(manifestText, requestedDestination, preserveFixChoices);
 	}
 
@@ -607,18 +605,15 @@
 	function setManifestEditMode(nextMode: ManifestEditMode) {
 		if (nextMode === 'manual') {
 			manifestEditMode = 'manual';
-			manifestModeError = '';
 			return;
 		}
 
 		if (!parseManifestObject(draft.manifestText)) {
 			manifestEditMode = 'controls';
-			manifestModeError = 'Control mode requires a valid JSON object manifest.';
 			return;
 		}
 
 		manifestEditMode = 'controls';
-		manifestModeError = '';
 	}
 
 	function resetManifestChanges() {
@@ -669,11 +664,9 @@
 	function resetManifestEditMode(manifestText: string) {
 		if (manifestText.trim() && !parseManifestObject(manifestText)) {
 			manifestEditMode = 'controls';
-			manifestModeError = 'Control mode requires a valid JSON object manifest.';
 			return;
 		}
 		manifestEditMode = 'controls';
-		manifestModeError = '';
 	}
 
 	function parseManifestObject(manifestText: string): Record<string, unknown> | null {
@@ -1177,9 +1170,6 @@
 										</label>
 									</div>
 								</div>
-								{#if manifestModeError}
-									<p class="install-manifest-mode-error" role="alert">{manifestModeError}</p>
-								{/if}
 							</section>
 							<label class="install-manifest-select">
 								<select

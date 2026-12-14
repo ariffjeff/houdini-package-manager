@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { RotateCcw } from '@lucide/svelte';
+	import { Check, Copy, RotateCcw } from '@lucide/svelte';
 	import {
 		diffPreviewLines,
 		evaluateConfigVariables,
@@ -59,6 +59,7 @@
 	let previewHeight = $state(260);
 	let codePreviewElement = $state<HTMLElement | null>(null);
 	let editorErrorTooltip = $state<{ text: string; left: number; top: number } | null>(null);
+	let copyStatus = $state<'idle' | 'copied' | 'error'>('idle');
 	let controlsDisabled = $derived(disabled || loading);
 	let editorDisabled = $derived(controlsDisabled || locked);
 	let resetDisabled = $derived(
@@ -282,6 +283,25 @@
 		onReset?.();
 	}
 
+	async function copyConfig(): Promise<void> {
+		if (controlsDisabled || !previewText) return;
+		try {
+			await navigator.clipboard.writeText(previewText);
+			copyStatus = 'copied';
+		} catch {
+			const textarea = document.createElement('textarea');
+			textarea.value = previewText;
+			textarea.style.position = 'fixed';
+			textarea.style.opacity = '0';
+			document.body.appendChild(textarea);
+			textarea.select();
+			const copied = document.execCommand('copy');
+			textarea.remove();
+			copyStatus = copied ? 'copied' : 'error';
+		}
+		window.setTimeout(() => (copyStatus = 'idle'), 1600);
+	}
+
 	function syncCodeScroll(event: Event): void {
 		const textarea = event.currentTarget as HTMLTextAreaElement;
 		if (!codePreviewElement) return;
@@ -395,6 +415,28 @@
 				</div>
 			{/if}
 		</div>
+		<button
+			type="button"
+			class="config-preview-copy"
+			disabled={controlsDisabled || !previewText}
+			title={copyStatus === 'copied'
+				? 'Copied'
+				: copyStatus === 'error'
+					? 'Copy failed'
+					: 'Copy config'}
+			aria-label={copyStatus === 'copied'
+				? 'Config copied'
+				: copyStatus === 'error'
+					? 'Copy config failed'
+					: 'Copy config'}
+			onclick={() => void copyConfig()}
+		>
+			{#if copyStatus === 'copied'}
+				<Check size={13} strokeWidth={2} aria-hidden="true" />
+			{:else}
+				<Copy size={13} strokeWidth={1.9} aria-hidden="true" />
+			{/if}
+		</button>
 	</div>
 	{#if loading}
 		<pre {@attach (node) => syncPreviewHeight(node, previewHeight)}>Loading config...</pre>
@@ -597,6 +639,7 @@
 	.config-preview-heading {
 		display: flex;
 		align-items: flex-start;
+		justify-content: space-between;
 		gap: 12px;
 		padding: 9px 11px;
 		border-bottom: 1px solid var(--line);
@@ -674,6 +717,29 @@
 
 	.config-preview-reset:hover:not(:disabled),
 	.config-preview-reset:focus-visible:not(:disabled) {
+		border-color: var(--line);
+		background: rgba(57, 155, 130, 0.08);
+		color: var(--text);
+		outline: none;
+	}
+
+	.config-preview-copy {
+		display: inline-flex;
+		width: 26px;
+		height: 26px;
+		flex: 0 0 26px;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.config-preview-copy:hover:not(:disabled),
+	.config-preview-copy:focus-visible {
 		border-color: var(--line);
 		background: rgba(57, 155, 130, 0.08);
 		color: var(--text);

@@ -106,7 +106,11 @@ describe('PluginInstallDialog.svelte', () => {
 		await page.getByRole('combobox', { name: 'Houdini package manifest' }).selectOptions('invalid.json');
 
 		await expect
-			.element(page.getByText('Control mode requires a valid JSON object manifest.', { exact: true }))
+			.element(
+				page
+					.getByTestId('config-issues-list')
+					.getByText('The corrected manifest is not valid JSON.', { exact: true })
+			)
 			.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
