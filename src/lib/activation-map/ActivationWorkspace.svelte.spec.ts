@@ -483,6 +483,10 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 		.getByRole('region', { name: 'Plugins' })
 		.getByRole('checkbox', { name: /MOPS/ })
 		.click();
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Load migration setup for MOPS' })
+		.click();
 	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
 	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
 

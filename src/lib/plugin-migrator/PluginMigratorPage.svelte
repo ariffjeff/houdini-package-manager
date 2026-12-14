@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { ArrowLeft, ArrowRight, Check, Copy, MoveRight, Search, X } from '@lucide/svelte';
+	import { ArrowLeft, ArrowRight, Check, Cog, Copy, MoveRight, Search, X } from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ActivationTarget } from '#lib/activation-map/types.ts';
 	import type {
@@ -101,6 +101,21 @@
 		}
 		return grouped;
 	});
+
+	function loadPluginMigration(pluginId: string) {
+		if (browseMode !== 'plugins-first') return;
+		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
+		if (!sourceInstall) return;
+
+		if (!selectedPluginIds.includes(pluginId)) {
+			togglePlugin(pluginId, true);
+		}
+		activePluginId = pluginId;
+		const sourceInstallId = selectedSourceInstallIds[pluginId] ?? sourceInstall.id;
+		selectedSourceInstallIds = { ...selectedSourceInstallIds, [pluginId]: sourceInstallId };
+		void loadConfigPreview(pluginId, sourceInstallId);
+	}
+
 	let sourceInstallChoices = $derived(migrationInstalls);
 	let selectableSourceInstallIds = $derived(sourceInstallChoices.map((install) => install.id));
 	let activeSourceInstallFilterIds = $derived(sourceInstallFilterIds ?? selectableSourceInstallIds);
@@ -304,7 +319,6 @@
 				: sourceInstallsForPlugin(pluginId)[0];
 		if (!sourceInstall) return;
 		if (browseMode === 'plugins-first') {
-			activePluginId = checked ? pluginId : activePluginId === pluginId ? '' : activePluginId;
 			selectedPluginIds = checked
 				? [...new Set([...selectedPluginIds, pluginId])]
 				: selectedPluginIds.filter((id) => id !== pluginId);
@@ -351,12 +365,14 @@
 				: Object.fromEntries(Object.entries(pluginModes).filter(([id]) => id !== pluginId));
 		}
 		if (checked) {
-			void loadConfigPreview(pluginId, sourceInstall.id);
-			if (!selectedDestinationInstallIds.length) {
-				const defaultDestination = migrationInstalls.find(
-					(install: HoudiniInstall) => install.id !== sourceInstall.id
-				);
-				if (defaultDestination) selectedDestinationInstallIds = [defaultDestination.id];
+			if (browseMode === 'sources-first') {
+				void loadConfigPreview(pluginId, sourceInstall.id);
+				if (!selectedDestinationInstallIds.length) {
+					const defaultDestination = migrationInstalls.find(
+						(install: HoudiniInstall) => install.id !== sourceInstall.id
+					);
+					if (defaultDestination) selectedDestinationInstallIds = [defaultDestination.id];
+				}
 			}
 		} else {
 			refreshPreviewFromSelection();
@@ -734,8 +750,21 @@
 										<option value={install.id}>{install.label}</option>
 									{/each}
 								</select>
+							{:else}
+								<button
+									type="button"
+									class="plugin-setup-button"
+									class:active={activePluginId === plugin.id}
+									aria-label={`Load migration setup for ${plugin.name}`}
+									disabled={migrationState === 'working'}
+									onclick={() => loadPluginMigration(plugin.id)}
+								>
+									<Cog size={16} strokeWidth={1.8} aria-hidden="true" />
+								</button>
 							{/if}
-							<Check class="availability-icon" size={15} strokeWidth={2} aria-label="Available" />
+							{#if browseMode === 'sources-first'}
+								<Check class="availability-icon" size={15} strokeWidth={2} aria-label="Available" />
+							{/if}
 						{:else}
 							<small class="unavailable-label">Unavailable</small>
 						{/if}
@@ -1302,6 +1331,28 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.plugin-setup-button {
+		display: grid;
+		width: 34px;
+		height: 34px;
+		place-items: center;
+		padding: 0;
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.plugin-setup-button:hover,
+	.plugin-setup-button:focus-visible,
+	.plugin-setup-button.active {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
+		outline: none;
 	}
 
 	.plugin-select {
