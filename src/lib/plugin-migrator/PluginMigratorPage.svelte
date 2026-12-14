@@ -1352,6 +1352,11 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
+		grid-template-rows: 56px 0;
+		min-height: 56px;
+	}
+
+	.plugin-first-selected-row {
 		grid-template-rows: 56px 28px;
 		min-height: 84px;
 	}
