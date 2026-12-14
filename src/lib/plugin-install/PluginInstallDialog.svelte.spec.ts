@@ -383,6 +383,9 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('option', { name: 'v1.0.0', exact: true }))
 			.toHaveAttribute('aria-selected', 'true');
+		await expect
+			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
+			.not.toBeInTheDocument();
 	});
 
 	it('shows specific unresolved manifest issues instead of an aggregate count', async () => {

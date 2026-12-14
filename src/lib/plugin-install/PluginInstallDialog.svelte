@@ -1224,19 +1224,21 @@
 									</div>
 								</div>
 							</section>
-							<label class="install-manifest-select">
-								<select
-									aria-label="Houdini package manifest"
-									value={draft.packageFile}
-									disabled={installState === 'working' || mode === 'edit'}
-									onchange={(event) =>
-										selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
-								>
-									{#each packageFiles as packageFile (packageFile)}
-										<option value={packageFile}>{packageFile}</option>
-									{/each}
-								</select>
-							</label>
+							{#if mode === 'install'}
+								<label class="install-manifest-select">
+									<select
+										aria-label="Houdini package manifest"
+										value={draft.packageFile}
+										disabled={installState === 'working'}
+										onchange={(event) =>
+											selectPackageFile((event.currentTarget as HTMLSelectElement).value)}
+									>
+										{#each packageFiles as packageFile (packageFile)}
+											<option value={packageFile}>{packageFile}</option>
+										{/each}
+									</select>
+								</label>
+							{/if}
 						</div>
 					</section>
 				{/if}
