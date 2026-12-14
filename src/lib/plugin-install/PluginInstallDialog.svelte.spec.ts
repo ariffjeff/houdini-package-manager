@@ -83,6 +83,16 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('makes the entire HPM metadata card toggleable', async () => {
+		renderDialog();
+
+		const hpmToggle = page.getByRole('checkbox', { name: 'Apply HPM Metadata' });
+		await expect.element(hpmToggle).toBeChecked();
+		const cardTitle = page.getByText('Apply HPM Metadata', { exact: true }).element();
+		cardTitle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		await expect.element(hpmToggle).not.toBeChecked();
+	});
+
 	it('shows Path first and groups HPM and custom destination options', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
@@ -398,7 +408,7 @@ describe('PluginInstallDialog.svelte', () => {
 			hpmItem?.querySelector('.install-current-change-mark')?.classList.contains('is-added')
 		).toBe(true);
 		hpmItem!.dispatchEvent(new PointerEvent('pointerenter'));
-		const hpmToggle = document.querySelector<HTMLElement>('.install-hpm-metadata-toggle');
+		const hpmToggle = document.querySelector<HTMLElement>('.install-hpm-metadata-section');
 		await vi.waitFor(() =>
 			expect(hpmToggle?.classList.contains('hpm-controller-highlight')).toBe(true)
 		);

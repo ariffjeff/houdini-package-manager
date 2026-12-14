@@ -1232,40 +1232,33 @@
 					</p>
 				{:else}
 					{#if manifestEditMode === 'controls' && mode === 'install'}
-						<section
+						<label
 							class={[
 								'install-hpm-metadata-section',
 								{ 'hpm-controller-highlight': hoveredConfigController === 'hpm-metadata' }
 							]}
 							aria-labelledby="install-hpm-metadata-title"
 						>
-							<label
-								class={[
-									'install-hpm-metadata-toggle',
-									{ 'hpm-controller-highlight': hoveredConfigController === 'hpm-metadata' }
-								]}
-							>
-								<span class="install-manifest-control-rail">
-									<input
-										type="checkbox"
-										aria-label="Apply HPM Metadata"
-										checked={includeHpmMetadata}
-										disabled={installState === 'working'}
-										onchange={(event) => {
-											includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
-											hpmMetadataChanged = includeHpmMetadata !== true;
-										}}
-									/>
-									<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-								</span>
-							</label>
+							<span class="install-manifest-control-rail">
+								<input
+									type="checkbox"
+									aria-label="Apply HPM Metadata"
+									checked={includeHpmMetadata}
+									disabled={installState === 'working'}
+									onchange={(event) => {
+										includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
+										hpmMetadataChanged = includeHpmMetadata !== true;
+									}}
+								/>
+								<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
+							</span>
 							<div>
 								<strong id="install-hpm-metadata-title">Apply HPM Metadata</strong>
 								<p>
 									Adds repository and version details so HPM can identify and track this plugin.
 								</p>
 							</div>
-						</section>
+						</label>
 					{/if}
 					{#if manifestEditMode === 'controls'}
 						<PackageConfigControls
@@ -2439,6 +2432,7 @@
 		gap: 12px;
 		margin-top: 8px;
 		padding: 10px;
+		cursor: pointer;
 	}
 
 	.install-hpm-metadata-section > div {
@@ -2449,20 +2443,6 @@
 
 	.install-hpm-metadata-section p {
 		margin: 0;
-	}
-
-	.install-hpm-metadata-toggle {
-		display: inline-flex;
-		align-items: center;
-		flex: 0 0 auto;
-		gap: 6px;
-		min-height: 32px;
-		padding: 4px 6px;
-		border: 1px solid transparent;
-		border-radius: 4px;
-		color: var(--text-muted);
-		font-size: 12px;
-		cursor: pointer;
 	}
 
 	.install-manifest-select {
