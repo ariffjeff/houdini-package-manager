@@ -101,7 +101,7 @@ describe('PackageConfigControls.svelte', () => {
 		});
 
 		const keyword = page.getByRole('button', {
-			name: 'enable: Controls whether Houdini loads this package. Optional; packages are loaded by default.'
+			name: 'enable: Optional. Controls whether Houdini loads this package; packages are loaded by default.'
 		});
 		await keyword.click();
 
