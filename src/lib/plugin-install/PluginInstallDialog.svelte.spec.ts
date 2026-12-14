@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import type { ActivationTarget } from '#lib/activation-map/types.ts';
 import type { HoudiniInstall, PackageManifestPreflight } from '#lib/houdini/types.ts';
+import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.ts';
 import PluginInstallDialog from './PluginInstallDialog.svelte';
 
 const clientMocks = vi.hoisted(() => ({
@@ -50,6 +51,8 @@ function renderDialog(
 		packageFiles?: string[];
 		packageFile?: string;
 		variables?: Record<string, string>;
+		initialConfigureState?: ConfigureDialogPersistedState;
+		onConfigureStateChange?: (state: ConfigureDialogPersistedState) => void;
 		editContext?: {
 			pluginId: string;
 			installId: string;
@@ -77,9 +80,11 @@ function renderDialog(
 		presentation: 'page',
 		mode: options.mode ?? 'install',
 		editContext: options.editContext,
+		initialConfigureState: options.initialConfigureState,
 		onClose: vi.fn(),
 		onCancel: vi.fn(),
-		onInstall
+		onInstall,
+		onConfigureStateChange: options.onConfigureStateChange
 	});
 }
 
@@ -960,6 +965,61 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
 			.toHaveStyle({ backgroundColor: 'rgb(184, 111, 37)' });
+	});
+
+	it('restores configure-page state after remounting', async () => {
+		const onConfigureStateChange = vi.fn();
+		const restoredManifest = '{"hpath":"C:/persisted/plugin","enable":true}';
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			initialConfigureState: {
+				draft: {
+					packageFile: 'houdini-tools.json',
+					version: 'v1.0.0',
+					selectedInstallIds: [install.id],
+					destinationChoice: 'custom',
+					customDestination: 'C:/persisted/plugin',
+					manifestText: restoredManifest,
+					manifestTextInitial: '{"hpath":"C:/plugins/demo","enable":true}',
+					openInstalledFolder: false,
+					openInstalledConfig: false
+				},
+				manifestEditMode: 'manual',
+				includeHpmMetadata: false,
+				hpmMetadataChanged: true,
+				manifestDestination: 'C:/persisted/plugin',
+				manifestFixState: {
+					applyJsonSyntaxFix: false,
+					jsonSyntaxFixText: '',
+					applyAddPathFix: false,
+					applySourcePathFix: false,
+					sourcePathFixPath: '',
+					applyPathAliasFix: false,
+					applyPathAliasLocationFix: false,
+					migrateLegacyPath: false,
+					legacyPathAlias: 'hpath'
+				}
+			},
+			onConfigureStateChange
+		});
+
+		await expect
+			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
+			.toHaveValue(restoredManifest);
+		await vi.waitFor(() =>
+			expect(onConfigureStateChange).toHaveBeenCalledWith(
+				expect.objectContaining({
+					draft: expect.objectContaining({ manifestText: restoredManifest }),
+					manifestEditMode: 'manual'
+				})
+			)
+		);
 	});
 
 	it('revalidates whenever the Custom folder text changes', async () => {

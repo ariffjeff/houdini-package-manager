@@ -20,11 +20,41 @@ export type PluginDiscoveryEditContext = {
 	currentVersion: string;
 };
 
+export type ConfigureDialogPersistedState = {
+	draft: {
+		packageFile: string;
+		version: string;
+		selectedInstallIds: string[];
+		destinationChoice: string;
+		customDestination: string;
+		manifestText: string;
+		manifestTextInitial: string;
+		openInstalledFolder: boolean;
+		openInstalledConfig: boolean;
+	};
+	manifestEditMode: 'controls' | 'manual';
+	includeHpmMetadata: boolean;
+	hpmMetadataChanged: boolean;
+	manifestDestination: string;
+	manifestFixState: {
+		applyJsonSyntaxFix: boolean;
+		jsonSyntaxFixText: string;
+		applyAddPathFix: boolean;
+		applySourcePathFix: boolean;
+		sourcePathFixPath: string;
+		applyPathAliasFix: boolean;
+		applyPathAliasLocationFix: boolean;
+		migrateLegacyPath: boolean;
+		legacyPathAlias: 'hpath' | 'HOUDINI_PATH';
+	};
+};
+
 export type PluginDiscoveryCandidate = {
 	id: string;
 	source: PluginDiscoverySource;
 	mode: 'install' | 'edit';
 	editContext?: PluginDiscoveryEditContext;
+	configureState?: ConfigureDialogPersistedState;
 	catalogId?: string;
 	pinnedCommit?: string;
 	manifestBlobSha?: string;

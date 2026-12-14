@@ -31,7 +31,7 @@
 		persistInstallQueue,
 		setDiscoveryInstallController
 	} from './discovery-state.svelte';
-	import type { PluginDiscoveryCandidate } from './types';
+	import type { ConfigureDialogPersistedState, PluginDiscoveryCandidate } from './types';
 
 	let { mode = 'discover' }: { mode?: 'discover' | 'install' | 'configure' } = $props();
 
@@ -257,6 +257,18 @@
 		pluginDiscoveryState.installCandidate = candidate;
 		pluginDiscoveryState.installState = 'idle';
 		pluginDiscoveryState.installMessage = '';
+		persistInstallQueue();
+	}
+
+	function persistConfigureState(state: ConfigureDialogPersistedState) {
+		const candidate = pluginDiscoveryState.installCandidate;
+		if (!candidate) return;
+		const key = installKey(candidate);
+		const updatedCandidate = { ...candidate, configureState: state };
+		pluginDiscoveryState.installCandidate = updatedCandidate;
+		pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map((queuedCandidate) =>
+			installKey(queuedCandidate) === key ? updatedCandidate : queuedCandidate
+		);
 		persistInstallQueue();
 	}
 
@@ -553,9 +565,11 @@
 			presentation="page"
 			mode={pluginDiscoveryState.installCandidate?.mode ?? 'install'}
 			editContext={pluginDiscoveryState.installCandidate?.editContext}
+			initialConfigureState={pluginDiscoveryState.installCandidate?.configureState}
 			onClose={closeInstallDialog}
 			onCancel={cancelInstall}
 			onInstall={installCandidate}
+			onConfigureStateChange={persistConfigureState}
 		/>
 	{/key}
 {/if}

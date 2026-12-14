@@ -34,6 +34,7 @@
 		updatePackageConfigText
 	} from '#lib/live-json-editor/config-editor.ts';
 	import type { ConfigControllerId } from '#lib/live-json-editor/highlight-controller.ts';
+	import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.ts';
 	import { configuredPluginDestination } from './destination';
 	import type {
 		ConfigureDialogEditContext,
@@ -76,9 +77,11 @@
 		presentation = 'dialog',
 		mode = 'install',
 		editContext,
+		initialConfigureState,
 		onClose,
 		onCancel,
-		onInstall
+		onInstall,
+		onConfigureStateChange
 	}: {
 		plugin: InstallDialogPlugin;
 		versions: InstallVersionOption[];
@@ -91,12 +94,14 @@
 		presentation?: 'dialog' | 'page';
 		mode?: ConfigureDialogMode;
 		editContext?: ConfigureDialogEditContext;
+		initialConfigureState?: ConfigureDialogPersistedState;
 		onClose: () => void;
 		onCancel: () => void;
 		onInstall: (
 			selection: InstallDialogSelection,
 			options: InstallDialogOptions
 		) => void | Promise<void>;
+		onConfigureStateChange?: (state: ConfigureDialogPersistedState) => void;
 	} = $props();
 
 	let draft = $state<InstallDraft>({
@@ -557,6 +562,37 @@
 	);
 
 	onMount(resetDraft);
+	$effect(() => {
+		if (mode !== 'edit' || !draft.packageFile) return;
+		onConfigureStateChange?.({
+			draft: {
+				packageFile: draft.packageFile,
+				version: draft.version,
+				selectedInstallIds: [...draft.selectedInstallIds],
+				destinationChoice: draft.destinationChoice,
+				customDestination: draft.customDestination,
+				manifestText: draft.manifestText,
+				manifestTextInitial: draft.manifestTextInitial,
+				openInstalledFolder: draft.openInstalledFolder,
+				openInstalledConfig: draft.openInstalledConfig
+			},
+			manifestEditMode,
+			includeHpmMetadata,
+			hpmMetadataChanged,
+			manifestDestination,
+			manifestFixState: {
+				applyJsonSyntaxFix: manifestFixState.applyJsonSyntaxFix,
+				jsonSyntaxFixText: manifestFixState.jsonSyntaxFixText,
+				applyAddPathFix: manifestFixState.applyAddPathFix,
+				applySourcePathFix: manifestFixState.applySourcePathFix,
+				sourcePathFixPath: manifestFixState.sourcePathFixPath,
+				applyPathAliasFix: manifestFixState.applyPathAliasFix,
+				applyPathAliasLocationFix: manifestFixState.applyPathAliasLocationFix,
+				migrateLegacyPath: manifestFixState.migrateLegacyPath,
+				legacyPathAlias: manifestFixState.legacyPathAlias
+			}
+		});
+	});
 	onDestroy(() => {
 		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
 	});
@@ -685,13 +721,33 @@
 			openInstalledFolder: false,
 			openInstalledConfig: false
 		};
+		if (initialConfigureState?.draft) {
+			draft = { ...initialConfigureState.draft };
+		}
 		if (mode === 'edit') {
 			includeHpmMetadata = false;
 			hpmMetadataChanged = false;
 		}
-		manifestDestination = configuredDestination;
-		resetManifestCorrection(manifestText, configuredDestination);
-		resetManifestEditMode(manifestText);
+		manifestDestination = initialConfigureState?.manifestDestination ?? configuredDestination;
+		resetManifestCorrection(draft.manifestText, manifestDestination);
+		resetManifestEditMode(draft.manifestText);
+		if (initialConfigureState) {
+			includeHpmMetadata = initialConfigureState.includeHpmMetadata;
+			hpmMetadataChanged = initialConfigureState.hpmMetadataChanged;
+			manifestEditMode = initialConfigureState.manifestEditMode;
+			manifestFixState.applyJsonSyntaxFix =
+				initialConfigureState.manifestFixState.applyJsonSyntaxFix &&
+				Boolean(manifestFixState.jsonSyntaxFixText);
+			manifestFixState.applyAddPathFix = initialConfigureState.manifestFixState.applyAddPathFix;
+			manifestFixState.applySourcePathFix =
+				initialConfigureState.manifestFixState.applySourcePathFix;
+			manifestFixState.sourcePathFixPath = initialConfigureState.manifestFixState.sourcePathFixPath;
+			manifestFixState.applyPathAliasFix = initialConfigureState.manifestFixState.applyPathAliasFix;
+			manifestFixState.applyPathAliasLocationFix =
+				initialConfigureState.manifestFixState.applyPathAliasLocationFix;
+			manifestFixState.migrateLegacyPath = initialConfigureState.manifestFixState.migrateLegacyPath;
+			manifestFixState.legacyPathAlias = initialConfigureState.manifestFixState.legacyPathAlias;
+		}
 		initialPackageFile = packageFile;
 		initialDraftVersion = draft.version;
 		initialSelectedInstallIds = [...draft.selectedInstallIds];
