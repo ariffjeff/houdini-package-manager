@@ -5,9 +5,7 @@
 	import { compareVersionLabels } from '$lib/activation-map/plugin-detail';
 	import {
 		FileCheck2,
-		FolderOpen,
 		GitCommitHorizontal,
-		RotateCcw,
 		ShieldCheck,
 		Tag,
 		TriangleAlert
@@ -1270,115 +1268,23 @@
 						</section>
 					{/if}
 					{#if manifestEditMode === 'controls'}
-						<section
-							class={[
-								'install-manifest-destination-section',
-								{ 'hpm-controller-highlight': hoveredConfigController === 'plugin-destination' }
-							]}
-							aria-labelledby="install-manifest-destination-title"
-						>
-							<div class="install-manifest-subsection-heading">
-								<strong id="install-manifest-destination-title">Plugin destination</strong>
-								<p>Git will clone or update the remote source at this exact folder.</p>
-							</div>
-							{#each remoteSourceOptions as sourcePath (sourcePath)}
-								<div class="install-destination-row">
-									<label class="install-destination-card">
-										<span class="install-manifest-control-rail install-manifest-control-rail-radio">
-											<input
-												class="install-destination-radio"
-												type="radio"
-												name="install-destination"
-												checked={draft.destinationChoice === sourcePath}
-												disabled={installState === 'working'}
-												onchange={() => (draft.destinationChoice = sourcePath)}
-											/>
-											<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-										</span>
-										<span class="install-destination-content">
-											<strong
-												>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
-											>
-											<small>{sourcePath}</small>
-										</span>
-									</label>
-									{#if sourcePath === hpmPluginDestination}
-										<button
-											type="button"
-											class="install-destination-open-hpm"
-											title="Open HPM plugin folder"
-											aria-label="Open HPM plugin folder"
-											disabled={installState === 'working' ||
-												hpmFolderActionState === 'working' ||
-												!installs[0]}
-											onclick={openHpmPluginFolder}
-										>
-											<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
-										</button>
-									{/if}
-								</div>
-								{#if sourcePath === hpmPluginDestination && hpmFolderActionMessage}
-									<p
-										class={[
-											'install-hpm-folder-message',
-											{ 'is-error': hpmFolderActionState === 'error' }
-										]}
-										role={hpmFolderActionState === 'error' ? 'alert' : 'status'}
-										aria-live={hpmFolderActionState === 'error' ? 'assertive' : 'polite'}
-									>
-										{hpmFolderActionMessage}
-									</p>
-								{/if}
-							{/each}
-							<label class="install-destination-card">
-								<span class="install-manifest-control-rail install-manifest-control-rail-radio">
-									<input
-										class="install-destination-radio"
-										type="radio"
-										name="install-destination"
-										checked={draft.destinationChoice === 'custom'}
-										disabled={installState === 'working'}
-										onchange={() => (draft.destinationChoice = 'custom')}
-									/>
-									<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
-								</span>
-								<span class="install-destination-content">
-									<strong>Custom folder</strong>
-									<div class="install-destination-custom-control">
-										<input
-											class="install-destination-input"
-											type="text"
-											aria-label="Custom plugin destination"
-											value={draft.customDestination}
-											placeholder={`C:\\Plugins\\${plugin.name}`}
-											readonly={draft.destinationChoice !== 'custom'}
-											disabled={installState === 'working'}
-											onclick={activateCustomDestination}
-											onfocus={activateCustomDestination}
-											oninput={(event) =>
-												(draft.customDestination = (event.currentTarget as HTMLInputElement).value)}
-										/>
-										<button
-											type="button"
-											class="install-destination-reset"
-											title="Reset custom destination"
-											aria-label="Reset custom destination"
-											disabled={!customDestinationChanged}
-											onclick={resetCustomDestination}
-										>
-											<RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
-										</button>
-									</div>
-								</span>
-							</label>
-						</section>
-					{/if}
-					{#if manifestEditMode === 'controls' && manifestConfig}
 						<PackageConfigControls
-							config={manifestConfig}
+							config={manifestConfig ?? {}}
 							disabled={installState === 'working'}
 							onChange={updateManifestConfig}
 							highlightedControllerId={hoveredConfigController}
+							destinationChoice={draft.destinationChoice}
+							customDestination={draft.customDestination}
+							{remoteSourceOptions}
+							{hpmPluginDestination}
+							{hpmFolderActionState}
+							{hpmFolderActionMessage}
+							{customDestinationChanged}
+							onDestinationChange={(choice) => (draft.destinationChoice = choice)}
+							onCustomDestinationChange={(value) => (draft.customDestination = value)}
+							onActivateCustomDestination={activateCustomDestination}
+							onResetCustomDestination={resetCustomDestination}
+							onOpenHpmPluginFolder={openHpmPluginFolder}
 						/>
 					{/if}
 				{/if}
@@ -2014,8 +1920,7 @@
 		outline-offset: -1px;
 	}
 
-	.install-manifest-column > .install-hpm-metadata-section,
-	.install-manifest-column > .install-manifest-destination-section {
+	.install-manifest-column > .install-hpm-metadata-section {
 		margin-top: 0;
 	}
 
@@ -2295,9 +2200,7 @@
 		min-width: 0;
 	}
 
-	.install-manifest-subsection-heading strong,
-	.install-hpm-metadata-section strong,
-	.install-destination-content strong {
+	.install-hpm-metadata-section strong {
 		font-size: 12px;
 		font-weight: 600;
 	}
@@ -2479,9 +2382,7 @@
 
 	.install-manifest-column
 		:is(
-			.install-hpm-metadata-section p,
-			.install-manifest-subsection-heading p,
-			.install-destination-card small
+			.install-hpm-metadata-section p
 		) {
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
@@ -2519,22 +2420,6 @@
 		color: var(--text-muted);
 		font-size: 12px;
 		cursor: pointer;
-	}
-
-	.install-manifest-destination-section {
-		margin-top: 14px;
-		padding-top: 12px;
-		border-top: 1px solid var(--line);
-	}
-
-	.install-manifest-subsection-heading {
-		display: grid;
-		gap: 3px;
-		margin-bottom: 8px;
-	}
-
-	.install-manifest-subsection-heading p {
-		margin: 0;
 	}
 
 	.install-manifest-select {
@@ -2733,10 +2618,6 @@
 		line-height: 1.2;
 	}
 
-	.install-destination-card small {
-		overflow-wrap: anywhere;
-	}
-
 	.install-version-change {
 		display: flex !important;
 		align-items: center;
@@ -2783,20 +2664,6 @@
 		margin-top: 6px;
 		padding: 8px;
 		cursor: pointer;
-	}
-
-	.install-destination-row {
-		display: flex;
-		min-width: 0;
-		align-items: center;
-		gap: 6px;
-		margin-top: 6px;
-	}
-
-	.install-destination-row > .install-destination-card {
-		min-width: 0;
-		flex: 1 1 0;
-		margin-top: 0;
 	}
 
 	.install-destination-card:hover {

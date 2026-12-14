@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Plus, Redo2, Trash2, Undo2 } from '@lucide/svelte';
+	import { FolderOpen, Plus, Redo2, RotateCcw, Trash2, Undo2 } from '@lucide/svelte';
 	import CheckboxToggle from '$lib/CheckboxToggle.svelte';
 	import {
 		clonePackageConfig,
@@ -13,6 +13,18 @@
 		disabled?: boolean;
 		onChange?: (config: Record<string, unknown>) => void;
 		highlightedControllerId?: string | null;
+		destinationChoice?: string;
+		customDestination?: string;
+		remoteSourceOptions?: readonly string[];
+		hpmPluginDestination?: string;
+		hpmFolderActionState?: 'idle' | 'working' | 'success' | 'error';
+		hpmFolderActionMessage?: string;
+		customDestinationChanged?: boolean;
+		onDestinationChange?: (choice: string) => void;
+		onCustomDestinationChange?: (value: string) => void;
+		onActivateCustomDestination?: () => void;
+		onResetCustomDestination?: () => void;
+		onOpenHpmPluginFolder?: () => void;
 	};
 
 	type EditableKey = Exclude<HoudiniPackageConfigKey, 'path' | 'hpath'>;
@@ -123,7 +135,19 @@
 		config = $bindable(),
 		disabled = false,
 		onChange,
-		highlightedControllerId = null
+		highlightedControllerId = null,
+		destinationChoice = 'custom',
+		customDestination = '',
+		remoteSourceOptions = [],
+		hpmPluginDestination = '',
+		hpmFolderActionState = 'idle',
+		hpmFolderActionMessage = '',
+		customDestinationChanged = false,
+		onDestinationChange,
+		onCustomDestinationChange,
+		onActivateCustomDestination,
+		onResetCustomDestination,
+		onOpenHpmPluginFolder
 	}: Props = $props();
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
@@ -132,6 +156,7 @@
 	let environmentHistoryFuture = $state<unknown[]>([]);
 	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
+	let pathGroupVisible = $state(true);
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
 			([key]) =>
@@ -540,6 +565,18 @@
 		<section class="package-config-keyword-bank" aria-labelledby="package-keyword-bank-title">
 			<strong id="package-keyword-bank-title">Package keys</strong>
 			<div class="package-config-keyword-grid">
+				<button
+					type="button"
+					class="package-config-keyword"
+					class:is-active={pathGroupVisible}
+					title="Choose where the plugin source is installed."
+					aria-label="Path: Choose plugin destination"
+					aria-pressed={pathGroupVisible}
+					{disabled}
+					onclick={() => (pathGroupVisible = !pathGroupVisible)}
+				>
+					Path
+				</button>
 				{#each controls as control (control.key)}
 					{@const present = hasConfigValue(control.key)}
 					<button
@@ -560,6 +597,105 @@
 	{/if}
 
 	<div class="package-config-card-list">
+		{#if pathGroupVisible}
+			<section
+				class="package-config-card package-config-path-card"
+				class:hpm-controller-highlight={highlightedControllerId === 'plugin-destination'}
+				aria-labelledby="package-path-control-title"
+			>
+				<div class="package-config-card-heading">
+					<div>
+						<h3 id="package-path-control-title">
+							<code>Path</code>
+							<span>Plugin destination</span>
+						</h3>
+						<p>Git will clone or update the remote source at this exact folder.</p>
+					</div>
+					<span class="package-config-status">Configured</span>
+				</div>
+				<div class="package-config-path-options">
+					{#each remoteSourceOptions as sourcePath (sourcePath)}
+						<div class="package-config-path-option-row">
+							<label class="package-config-path-option">
+								<input
+									type="radio"
+									name="package-config-destination"
+									checked={destinationChoice === sourcePath}
+									disabled={disabled}
+									onchange={() => onDestinationChange?.(sourcePath)}
+								/>
+								<span>
+									<strong
+										>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
+									>
+									<small>{sourcePath}</small>
+								</span>
+							</label>
+							{#if sourcePath === hpmPluginDestination && onOpenHpmPluginFolder}
+								<button
+									type="button"
+									class="package-config-icon-button"
+									title="Open HPM plugin folder"
+									aria-label="Open HPM plugin folder"
+									disabled={disabled || hpmFolderActionState === 'working'}
+									onclick={onOpenHpmPluginFolder}
+								>
+									<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
+								</button>
+							{/if}
+						</div>
+						{#if sourcePath === hpmPluginDestination && hpmFolderActionMessage}
+							<p
+								class={[
+									'package-config-path-message',
+									{ 'is-error': hpmFolderActionState === 'error' }
+								]}
+								role={hpmFolderActionState === 'error' ? 'alert' : 'status'}
+							>
+								{hpmFolderActionMessage}
+							</p>
+						{/if}
+					{/each}
+					<label class="package-config-path-option package-config-custom-option">
+						<input
+							type="radio"
+							name="package-config-destination"
+							checked={destinationChoice === 'custom'}
+							disabled={disabled}
+							onchange={() => onDestinationChange?.('custom')}
+						/>
+						<span>
+							<strong>Custom folder</strong>
+							<div class="package-config-path-custom-control">
+								<input
+									type="text"
+									aria-label="Custom plugin destination"
+									value={customDestination}
+									readonly={destinationChoice !== 'custom'}
+									disabled={disabled}
+									onclick={() => onActivateCustomDestination?.()}
+									onfocus={() => onActivateCustomDestination?.()}
+									oninput={(event) =>
+										onCustomDestinationChange?.(
+											(event.currentTarget as HTMLInputElement).value
+										)}
+								/>
+								<button
+									type="button"
+									class="package-config-icon-button"
+									title="Reset custom destination"
+									aria-label="Reset custom destination"
+									disabled={disabled || !customDestinationChanged}
+									onclick={onResetCustomDestination}
+								>
+									<RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
+								</button>
+							</div>
+						</span>
+					</label>
+				</div>
+			</section>
+		{/if}
 		{#each controls as control (control.key)}
 			{@const currentValue = config[control.key]}
 			{@const present = hasConfigValue(control.key)}
@@ -1220,6 +1356,102 @@
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.45;
+	}
+
+	.package-config-path-card {
+		border-color: rgba(57, 155, 130, 0.48);
+		background:
+			linear-gradient(135deg, rgba(57, 155, 130, 0.08), transparent 55%),
+			rgba(0, 0, 0, 0.16);
+		box-shadow: inset 3px 0 rgba(57, 155, 130, 0.35);
+	}
+
+	.package-config-path-options {
+		display: grid;
+		gap: 6px;
+		padding: 8px;
+		border: 1px solid rgba(57, 155, 130, 0.22);
+		border-radius: 5px;
+		background: rgba(0, 0, 0, 0.12);
+	}
+
+	.package-config-path-option-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 28px;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.package-config-path-option {
+		display: grid;
+		grid-template-columns: 18px minmax(0, 1fr);
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		padding: 7px 8px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.02);
+		cursor: pointer;
+	}
+
+	.package-config-path-option:has(input:checked) {
+		border-color: rgba(57, 155, 130, 0.55);
+		background: rgba(57, 155, 130, 0.12);
+	}
+
+	.package-config-path-option input {
+		accent-color: #399b82;
+	}
+
+	.package-config-path-option > span {
+		display: grid;
+		min-width: 0;
+		gap: 2px;
+	}
+
+	.package-config-path-option small {
+		min-width: 0;
+		color: var(--text-muted);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+		overflow-wrap: anywhere;
+	}
+
+	.package-config-custom-option {
+		align-items: start;
+	}
+
+	.package-config-path-custom-control {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 28px;
+		gap: 6px;
+		align-items: center;
+		margin-top: 4px;
+	}
+
+	.package-config-path-custom-control > input {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: 30px;
+		padding: 5px 7px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: var(--surface-raised);
+		color: var(--text);
+		font: inherit;
+		font-size: 11px;
+	}
+
+	.package-config-path-message {
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 11px;
+	}
+
+	.package-config-path-message.is-error {
+		color: #ff9e8d;
 	}
 
 	.package-config-status,

@@ -83,6 +83,25 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('shows Path first and groups HPM and custom destination options', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/plugins/houdini-tools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		const packageKeys = document.querySelector('.package-config-keyword-grid');
+		const firstKeyword = packageKeys?.querySelector('.package-config-keyword');
+		expect(firstKeyword?.textContent?.trim()).toBe('Path');
+		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('Custom folder', { exact: true })).toBeInTheDocument();
+	});
+
 	it('keeps control options and the manifest selector after selecting invalid JSON', async () => {
 		renderDialog(vi.fn(), {
 			packageFiles: ['valid.json', 'invalid.json'],
