@@ -108,6 +108,11 @@
 		return install.version.split('.').slice(0, 2).join('.');
 	}
 
+	function houdiniVersionChip(installId: string) {
+		const version = shortHoudiniVersion(installId);
+		return version ? `H${version}` : '';
+	}
+
 	function loadPluginMigration(pluginId: string) {
 		if (browseMode !== 'plugins-first') return;
 		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
@@ -723,19 +728,37 @@
 							<span class="plugin-row-copy">
 								<strong>{plugin.name}</strong>
 								<small>{plugin.packageFile}</small>
-								{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
-									<small class="plugin-setup-summary">
-										{setupSourceId ? shortHoudiniVersion(setupSourceId) : 'No source'}
-										{setupDestinationIds.length
-											? ` → ${setupDestinationIds
-													.map((destinationId) => shortHoudiniVersion(destinationId))
-													.filter(Boolean)
-													.join(', ')}`
-											: ' · no destinations'}
-									</small>
-								{/if}
 							</span>
 						</label>
+						{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
+							<div class="plugin-migration-route" aria-label="Plugin migration route">
+								<span class="migration-source-chip">
+									{houdiniVersionChip(setupSourceId) || '—'}
+								</span>
+								<span
+									class="migration-action-icon"
+									aria-label={(pluginModes[plugin.id] ?? 'copy') === 'move'
+										? 'Move config'
+										: 'Copy config'}
+									data-tooltip={(pluginModes[plugin.id] ?? 'copy') === 'move' ? 'Move' : 'Copy'}
+								>
+									{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
+										<MoveRight size={14} strokeWidth={2} aria-hidden="true" />
+									{:else}
+										<Copy size={14} strokeWidth={2} aria-hidden="true" />
+									{/if}
+								</span>
+								<div class="migration-target-grid">
+									{#each setupDestinationIds as destinationId (destinationId)}
+										<span class="migration-target-chip">
+											{houdiniVersionChip(destinationId)}
+										</span>
+									{:else}
+										<span class="migration-target-empty">—</span>
+									{/each}
+								</div>
+							</div>
+						{/if}
 						{#if available}
 							{#if browseMode === 'sources-first'}
 								<select
@@ -751,23 +774,6 @@
 									{/each}
 								</select>
 							{:else}
-								{#if selectedPluginIds.includes(plugin.id)}
-									<span
-										class="plugin-card-action"
-										data-tooltip={(pluginModes[plugin.id] ?? 'copy') === 'move'
-											? 'Move config'
-											: 'Copy config'}
-										aria-label={(pluginModes[plugin.id] ?? 'copy') === 'move'
-											? 'Move config'
-											: 'Copy config'}
-									>
-										{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
-											<MoveRight size={16} strokeWidth={2} aria-hidden="true" />
-										{:else}
-											<Copy size={16} strokeWidth={2} aria-hidden="true" />
-										{/if}
-									</span>
-								{/if}
 								<button
 									type="button"
 									class="plugin-setup-button"
@@ -1269,11 +1275,6 @@
 		font-size: 10px;
 	}
 
-	.plugin-setup-summary {
-		color: #9edac5 !important;
-		white-space: normal;
-	}
-
 	.plugin-search {
 		display: flex;
 		align-items: center;
@@ -1348,17 +1349,49 @@
 	}
 
 	.plugin-first-row {
-		grid-template-columns: minmax(0, 1fr) 28px 34px;
+		grid-template-columns: minmax(0, 1fr) 132px 34px;
 	}
 
-	.plugin-card-action {
+	.plugin-migration-route {
 		grid-column: 2;
 		display: grid;
-		width: 28px;
-		height: 34px;
+		align-self: stretch;
+		align-items: center;
+		grid-template-columns: 42px 18px minmax(54px, 1fr);
+		gap: 5px;
+		padding: 4px 6px;
+		border-left: 1px solid rgba(211, 232, 225, 0.1);
+	}
+
+	.migration-source-chip,
+	.migration-target-chip,
+	.migration-target-empty {
+		display: grid;
+		min-width: 0;
+		height: 24px;
 		place-items: center;
-		border-left: 1px solid rgba(211, 232, 225, 0.08);
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.035);
+		color: var(--text);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
+		font-weight: 700;
+	}
+
+	.migration-action-icon {
+		display: grid;
+		width: 18px;
+		height: 24px;
+		place-items: center;
 		color: #9edac5;
+	}
+
+	.migration-target-grid {
+		display: grid;
+		min-width: 54px;
+		grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
+		gap: 3px;
 	}
 
 	.plugin-setup-button {
