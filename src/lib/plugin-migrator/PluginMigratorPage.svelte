@@ -187,7 +187,7 @@
 	let allDestinationsSelected = $derived(
 		availableDestinationInstalls.length > 0 &&
 			availableDestinationInstalls.every((install: HoudiniInstall) =>
-				selectedDestinationInstallIds.includes(install.id)
+				activeDestinationIds.includes(install.id)
 			)
 	);
 	let destinationConflicts = $derived.by(() =>
@@ -762,7 +762,7 @@
 				</div>
 			</header>
 			<div class="action-list">
-				{#each selectedPlugins as plugin (plugin.id)}
+				{#each actionPlugins as plugin (plugin.id)}
 					<div class="action-row">
 						<strong>{plugin.name}</strong>
 						<div
@@ -824,7 +824,7 @@
 					>
 						<input
 							type="checkbox"
-							checked={selectedDestinationInstallIds.includes(install.id)}
+							checked={activeDestinationIds.includes(install.id)}
 							disabled={migrationState === 'working' ||
 								(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
 							onchange={(event) =>
@@ -1229,6 +1229,11 @@
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 10px;
+	}
+
+	.plugin-setup-summary {
+		color: #9edac5 !important;
+		white-space: normal;
 	}
 
 	.plugin-search {
