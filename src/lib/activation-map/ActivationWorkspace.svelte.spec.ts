@@ -409,14 +409,14 @@ function stubDiscovery(
 	);
 }
 
-it('navigates the Live JSON editor action to the Configure route', async () => {
+it('navigates the Configure action to the Configure route', async () => {
 	stubDiscovery();
 	await render(Page);
 
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 		.toBeInTheDocument();
-	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+	await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
 
 	await expect
 		.poll(() => navigationMocks.goto)
@@ -498,7 +498,7 @@ it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => 
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 		.toBeInTheDocument();
-	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+	await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
@@ -517,7 +517,7 @@ it('edits and switches a HOUDINI_PATH source alias with reference rewriting', as
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 		.toBeInTheDocument();
-	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+	await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
@@ -536,7 +536,7 @@ it('uses the existing nested HOUDINI_PATH value when selecting that alias', asyn
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 		.toBeInTheDocument();
-	await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+	await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
@@ -581,7 +581,7 @@ it('hides target-specific actions for a missing plugin target', async () => {
 		.element(page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }))
 		.toBeInTheDocument();
 	await expect
-		.element(page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }))
+		.element(page.getByRole('button', { name: 'Configure Houdini 21.0' }))
 		.toHaveClass(/issue-config-button/);
 	await expect
 		.element(page.getByRole('button', { name: 'Rescan config for Houdini 21.0' }))
@@ -660,7 +660,7 @@ it('shows invalid package JSON details for a plugin target', async () => {
 	await expect.element(page.getByText(invalidJsonNote, { exact: true })).toBeInTheDocument();
 	await page
 		.getByRole('dialog', { name: 'Invalid package JSON' })
-		.getByRole('button', { name: 'Live JSON Editor', exact: true })
+		.getByRole('button', { name: 'Configure', exact: true })
 		.click();
 	await expect
 		.poll(() => navigationMocks.goto)
@@ -1444,7 +1444,7 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await page
 			.getByRole('dialog', { name: 'Undefined variable reference' })
-			.getByRole('button', { name: 'Live JSON Editor', exact: true })
+			.getByRole('button', { name: 'Configure', exact: true })
 			.click();
 		await expect
 			.poll(() => navigationMocks.goto)
@@ -1471,7 +1471,7 @@ describe('activation workspace', () => {
 			.element(page.getByText('Plugin configs rescanned', { exact: true }))
 			.not.toBeInTheDocument();
 
-		await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+		await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
@@ -1657,7 +1657,7 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
-		await page.getByRole('button', { name: 'Live JSON Editor', exact: true }).click();
+		await page.getByRole('button', { name: 'Configure', exact: true }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
@@ -1730,7 +1730,7 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Edit Live JSON Editor for Houdini 21.0' }).click();
+		await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(

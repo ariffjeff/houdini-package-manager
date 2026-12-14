@@ -72,10 +72,10 @@
 			<button
 				type="button"
 				class="dialog-primary-button"
-				aria-label="Live JSON Editor"
+				aria-label="Configure"
 				disabled={actionsDisabled}
 				onclick={openEditor}
-				data-tooltip="Open live JSON editor"
+				data-tooltip="Open Configure"
 			>
 				<Cog size={18} strokeWidth={1.8} aria-hidden="true" />
 			</button>

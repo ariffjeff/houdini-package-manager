@@ -319,20 +319,20 @@
 	<button
 		type="button"
 		class="issues-dialog-dismiss"
-		aria-label="Close Live JSON Editor dialog"
+		aria-label="Close Configure dialog"
 		disabled={editor.state === 'saving'}
 		onclick={closeEditor}
 	></button>
 	<dialog open class="issues-dialog target-config-dialog" aria-labelledby="target-config-title">
 		<div class="issues-dialog-header">
 			<div>
-				<h2 id="target-config-title">Live JSON Editor</h2>
+				<h2 id="target-config-title">Configure</h2>
 				<p>{plugin.name} / {install.label}</p>
 			</div>
 			<button
 				type="button"
 				class="dialog-close-button"
-				aria-label="Close Live JSON Editor dialog"
+				aria-label="Close Configure dialog"
 				disabled={editor.state === 'saving'}
 				onclick={closeEditor}
 			>

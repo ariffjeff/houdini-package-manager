@@ -536,8 +536,8 @@
 										type="button"
 										class="node-action-button icon-action-button"
 										class:issue-config-button={hasTargetIssues(target)}
-										aria-label={`Edit Live JSON Editor for ${currentInstall.label}`}
-										data-tooltip="Live JSON editor"
+										aria-label={`Configure ${currentInstall.label}`}
+										data-tooltip="Configure"
 										disabled={isScanActive || pluginActionState === 'working'}
 										onclick={(event) => {
 											stopActionPropagation(event);
