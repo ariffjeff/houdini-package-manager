@@ -38,8 +38,18 @@ const install: HoudiniInstall = {
 	scannedAt: '2026-10-04T00:00:00.000Z'
 };
 
+const install22: HoudiniInstall = {
+	...install,
+	id: 'install:22.0',
+	label: 'Houdini 22.0',
+	version: '22.0',
+	build: '100',
+	userPreferences: 'C:/Users/test/Documents/houdini22.0',
+	packageDirectory: 'C:/Users/test/Documents/houdini22.0/packages'
+};
+
 const discovery = {
-	installs: [install],
+	installs: [install, install22],
 	plugins: [],
 	targets: [],
 	scannedAt: '2026-10-04T00:00:00.000Z',
@@ -139,5 +149,20 @@ describe('DeveloperPage.svelte', () => {
 			.element(page.getByText('Updated the package enable expression.', { exact: true }))
 			.toBeInTheDocument();
 		expect(document.body.textContent).toContain("houdini_version >= '21.0'");
+	});
+
+	it('targets multiple Houdini install versions and restores default loading for all builds', async () => {
+		render(DeveloperPage);
+
+		await page.getByRole('button', { name: 'Create draft' }).click();
+		await page.getByRole('radio', { name: 'Multiple installs' }).click();
+		await page.getByRole('checkbox', { name: /Houdini 22.0/ }).click();
+		await page.getByRole('button', { name: 'Apply selected versions' }).click();
+
+		expect(document.body.textContent).toContain("houdini_version == '21.0'");
+		expect(document.body.textContent).toContain("houdini_version == '22.0'");
+
+		await page.getByRole('radio', { name: 'All builds' }).click();
+		expect(document.body.textContent).not.toContain('"enable"');
 	});
 });

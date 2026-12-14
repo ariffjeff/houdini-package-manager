@@ -120,10 +120,7 @@
 		return `${compatibilityKeyword} ${compatibilityOperator} '${value.replace(/'/g, "''")}'`;
 	});
 	let compatibilityInstallOptions = $derived.by(() => {
-		const options = new Map<
-			string,
-			{ version: string; label: string }
-		>();
+		const options = new Map<string, { version: string; label: string }>();
 		for (const install of discovery?.installs ?? []) {
 			if (!options.has(install.version)) {
 				options.set(install.version, { version: install.version, label: install.label });
@@ -132,9 +129,7 @@
 		return [...options.values()].sort((left, right) => left.version.localeCompare(right.version));
 	});
 	let compatibilitySelectedExpression = $derived.by(() =>
-		compatibilitySelectedVersions
-			.map((version) => `houdini_version == '${version}'`)
-			.join(' or ')
+		compatibilitySelectedVersions.map((version) => `houdini_version == '${version}'`).join(' or ')
 	);
 
 	onMount(() => {
@@ -672,6 +667,74 @@
 								</label>
 							</div>
 
+							<div
+								class="developer-compatibility-scope"
+								role="radiogroup"
+								aria-label="Compatibility scope"
+							>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={compatibilityScope === 'all'}
+									class={compatibilityScope === 'all' ? 'is-selected' : ''}
+									onclick={() => setCompatibilityScope('all')}
+									disabled={editor.state === 'saving'}
+								>
+									All builds
+								</button>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={compatibilityScope === 'selected'}
+									class={compatibilityScope === 'selected' ? 'is-selected' : ''}
+									onclick={() => setCompatibilityScope('selected')}
+									disabled={editor.state === 'saving'}
+								>
+									Multiple installs
+								</button>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={compatibilityScope === 'custom'}
+									class={compatibilityScope === 'custom' ? 'is-selected' : ''}
+									onclick={() => setCompatibilityScope('custom')}
+									disabled={editor.state === 'saving'}
+								>
+									Custom
+								</button>
+							</div>
+
+							{#if compatibilityScope === 'selected'}
+								<div class="developer-version-options" aria-label="Houdini versions">
+									{#each compatibilityInstallOptions as option (option.version)}
+										<label>
+											<input
+												type="checkbox"
+												checked={compatibilitySelectedVersions.includes(option.version)}
+												onchange={(event) =>
+													toggleCompatibilityVersion(
+														option.version,
+														(event.currentTarget as HTMLInputElement).checked
+													)}
+												disabled={editor.state === 'saving'}
+											/>
+											<span>
+												<strong>{option.label}</strong>
+												<code>{option.version}</code>
+											</span>
+										</label>
+									{/each}
+									<button
+										type="button"
+										class="developer-secondary-button"
+										disabled={!compatibilitySelectedExpression || editor.state === 'saving'}
+										onclick={applySelectedCompatibilityVersions}
+									>
+										Apply selected versions
+									</button>
+								</div>
+							{/if}
+
 							<div class="developer-compatibility-presets" aria-label="Compatibility presets">
 								<button
 									type="button"
@@ -1197,6 +1260,82 @@
 		font-size: 10px;
 	}
 
+	.developer-compatibility-scope {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 5px;
+		padding: 4px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		background: rgba(0, 0, 0, 0.1);
+	}
+
+	.developer-compatibility-scope button {
+		min-height: 32px;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-dim);
+		font-size: 10px;
+		cursor: pointer;
+	}
+
+	.developer-compatibility-scope button.is-selected {
+		border-color: rgba(57, 155, 130, 0.42);
+		background: rgba(57, 155, 130, 0.12);
+		color: var(--text);
+	}
+
+	.developer-version-options {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 5px;
+	}
+
+	.developer-version-options label {
+		display: grid;
+		grid-template-columns: 16px minmax(0, 1fr);
+		align-items: center;
+		gap: 7px;
+		min-height: 38px;
+		padding: 6px 8px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.018);
+		cursor: pointer;
+	}
+
+	.developer-version-options label:has(input:checked) {
+		border-color: rgba(57, 155, 130, 0.48);
+		background: rgba(57, 155, 130, 0.08);
+	}
+
+	.developer-version-options label input {
+		margin: 0;
+		accent-color: #399b82;
+	}
+
+	.developer-version-options label span {
+		display: grid;
+		min-width: 0;
+		gap: 2px;
+	}
+
+	.developer-version-options label strong {
+		font-size: 10px;
+	}
+
+	.developer-version-options label code {
+		color: var(--text-dim);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 9px;
+	}
+
+	.developer-version-options .developer-secondary-button {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+
 	.developer-compatibility-heading select,
 	.developer-expression-builder select,
 	.developer-expression-builder input {
@@ -1408,6 +1547,15 @@
 
 		.developer-compatibility-presets {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.developer-compatibility-scope,
+		.developer-version-options {
+			grid-template-columns: 1fr;
+		}
+
+		.developer-version-options .developer-secondary-button {
+			grid-column: auto;
 		}
 	}
 </style>
