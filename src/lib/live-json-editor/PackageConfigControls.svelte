@@ -186,18 +186,6 @@
 		environmentHistoryObservedSignature = signature;
 	});
 
-	$effect(() => {
-		for (const control of controls) {
-			if (hasConfigValue(control.key)) {
-				delete preservedControlValues[control.key];
-			}
-		}
-	});
-
-	$effect(() => {
-		pathGroupVisible = hasPathConfigValue();
-	});
-
 	function hasConfigValue(key: string): boolean {
 		return Object.prototype.hasOwnProperty.call(config, key) && config[key] !== undefined;
 	}

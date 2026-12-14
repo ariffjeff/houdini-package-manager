@@ -84,6 +84,31 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('toggles the Path control when the unrecognized-config autofix adds hpath', async () => {
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"AvDemeisen":{"shortname":"ADEM"}}',
+					recognized: false,
+					fatal: false,
+					issues: [
+						{
+							code: 'unrecognized-config',
+							severity: 'warning',
+							message:
+								'No standard Houdini package keys were found; verify that this JSON file is the package manifest.'
+						}
+					]
+				}
+			}
+		});
+
+		await page.getByRole('checkbox', { name: 'Enable Path key' }).click();
+		await expect
+			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
+			.toHaveAttribute('aria-pressed', 'true');
+	});
+
 	it('makes the entire HPM metadata card toggleable', async () => {
 		renderDialog();
 

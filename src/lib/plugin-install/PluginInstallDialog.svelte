@@ -109,6 +109,9 @@
 		openInstalledConfig: false
 	});
 	let manifestConfig = $state<Record<string, unknown> | null>(null);
+	let effectiveManifestConfig = $derived.by(() =>
+		parseManifestObject(effectiveManifestInspectionText)
+	);
 	let manifestEditMode = $state<ManifestEditMode>('controls');
 	let manifestDestination = $state('');
 	let manifestFixState = $state<ConfigFixState>(createConfigFixState({}, { defaultHpath: '' }));
@@ -626,8 +629,12 @@
 	}
 
 	function updateManifestConfig(nextConfig: Record<string, unknown>) {
-		if (!manifestConfig) return;
-		const nextText = updatePackageConfigText(draft.manifestText, manifestConfig, nextConfig);
+		if (!effectiveManifestConfig) return;
+		const nextText = updatePackageConfigText(
+			effectiveManifestInspectionText,
+			effectiveManifestConfig,
+			nextConfig
+		);
 		manifestFixState.applyAddPathFix = false;
 		updateManifestText(nextText, true);
 	}
@@ -1289,7 +1296,7 @@
 					{/if}
 					{#if manifestEditMode === 'controls'}
 						<PackageConfigControls
-							config={manifestConfig ?? {}}
+							config={effectiveManifestConfig ?? {}}
 							disabled={installState === 'working'}
 							onChange={updateManifestConfig}
 							highlightedControllerId={hoveredConfigController}
