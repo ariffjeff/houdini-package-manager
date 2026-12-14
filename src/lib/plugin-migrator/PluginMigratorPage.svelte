@@ -102,6 +102,12 @@
 		return grouped;
 	});
 
+	function shortHoudiniVersion(installId: string) {
+		const install = migrationInstalls.find((candidate) => candidate.id === installId);
+		if (!install?.version) return '';
+		return install.version.split('.').slice(0, 2).join('.');
+	}
+
 	function loadPluginMigration(pluginId: string) {
 		if (browseMode !== 'plugins-first') return;
 		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
@@ -719,17 +725,11 @@
 								<small>{plugin.packageFile}</small>
 								{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
 									<small class="plugin-setup-summary">
-										{(pluginModes[plugin.id] ?? 'copy') === 'move' ? 'Move' : 'Copy'}
-										{setupSourceId
-											? ` from ${migrationInstalls.find((install) => install.id === setupSourceId)?.label ?? 'selected source'}`
-											: ''}
+										{setupSourceId ? shortHoudiniVersion(setupSourceId) : 'No source'}
 										{setupDestinationIds.length
-											? ` to ${setupDestinationIds
-													.map(
-														(destinationId) =>
-															migrationInstalls.find((install) => install.id === destinationId)
-																?.label ?? destinationId
-													)
+											? ` → ${setupDestinationIds
+													.map((destinationId) => shortHoudiniVersion(destinationId))
+													.filter(Boolean)
 													.join(', ')}`
 											: ' · no destinations'}
 									</small>
@@ -751,6 +751,23 @@
 									{/each}
 								</select>
 							{:else}
+								{#if selectedPluginIds.includes(plugin.id)}
+									<span
+										class="plugin-card-action"
+										data-tooltip={(pluginModes[plugin.id] ?? 'copy') === 'move'
+											? 'Move config'
+											: 'Copy config'}
+										aria-label={(pluginModes[plugin.id] ?? 'copy') === 'move'
+											? 'Move config'
+											: 'Copy config'}
+									>
+										{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
+											<MoveRight size={16} strokeWidth={2} aria-hidden="true" />
+										{:else}
+											<Copy size={16} strokeWidth={2} aria-hidden="true" />
+										{/if}
+									</span>
+								{/if}
 								<button
 									type="button"
 									class="plugin-setup-button"
@@ -1331,10 +1348,21 @@
 	}
 
 	.plugin-first-row {
-		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) 28px 34px;
+	}
+
+	.plugin-card-action {
+		grid-column: 2;
+		display: grid;
+		width: 28px;
+		height: 34px;
+		place-items: center;
+		border-left: 1px solid rgba(211, 232, 225, 0.08);
+		color: #9edac5;
 	}
 
 	.plugin-setup-button {
+		grid-column: 3;
 		display: grid;
 		width: 34px;
 		height: 34px;
