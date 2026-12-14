@@ -361,15 +361,17 @@ describe('PluginInstallDialog.svelte', () => {
 			expect(installsFieldset.classList.contains('hpm-controller-highlight')).toBe(false)
 		);
 
-		const primaryAction = page.getByTestId('install-primary-action').element();
-		primaryAction.dispatchEvent(new PointerEvent('pointerenter'));
+		const blockedActionHover = page
+			.getByRole('button', { name: 'Why action is blocked', exact: true })
+			.element();
+		blockedActionHover.dispatchEvent(new PointerEvent('pointerenter'));
 		const issuesSection = page.getByTestId('config-issues-section').element();
 		await vi.waitFor(() =>
 			expect(issuesSection.classList.contains('hpm-controller-highlight')).toBe(true)
 		);
 		expect(getComputedStyle(issuesSection).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
 
-		primaryAction.dispatchEvent(new PointerEvent('pointerleave'));
+		blockedActionHover.dispatchEvent(new PointerEvent('pointerleave'));
 		await vi.waitFor(() =>
 			expect(issuesSection.classList.contains('hpm-controller-highlight')).toBe(false)
 		);

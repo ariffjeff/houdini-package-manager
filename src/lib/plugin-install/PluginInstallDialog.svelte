@@ -1282,24 +1282,25 @@
 							>Close</button
 						>
 					{/if}
-					<div
-						class="install-dialog-primary-action"
-						data-testid="install-primary-action"
-						role="group"
-						aria-label="Install action"
-						onpointerenter={() => {
-							if (!canInstall) hoveredConfigController = 'config-issues';
-						}}
-						onpointerleave={() => {
-							if (hoveredConfigController === 'config-issues') hoveredConfigController = null;
-						}}
-					>
+					<div class="install-dialog-primary-action" data-testid="install-primary-action">
 						{#if livePathValidationState === 'validating'}
 							<span
 								class="apply-config-button-spinner"
 								role="status"
 								aria-label="Path value validation running"
 							></span>
+						{/if}
+						{#if !canInstall}
+							<button
+								type="button"
+								class="install-blocked-action-hover"
+								tabindex="-1"
+								aria-label="Why action is blocked"
+								onpointerenter={() => (hoveredConfigController = 'config-issues')}
+								onpointerleave={() => {
+									if (hoveredConfigController === 'config-issues') hoveredConfigController = null;
+								}}
+							></button>
 						{/if}
 						<button
 							type="button"
@@ -3483,10 +3484,23 @@
 	}
 
 	.install-dialog-primary-action {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		justify-items: end;
+	}
+
+	.install-blocked-action-hover {
+		position: absolute;
+		z-index: 3;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: not-allowed;
 	}
 
 	.apply-config-button-spinner {
