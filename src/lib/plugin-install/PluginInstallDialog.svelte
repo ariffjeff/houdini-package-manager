@@ -399,7 +399,11 @@
 	let manifestPreviewText = $derived(manifestConfig ? effectiveManifestInspectionText : '');
 	let installPreviewText = $derived.by(() => {
 		const sourceText =
-			manifestEditMode === 'controls' && manifestConfig ? manifestPreviewText : draft.manifestText;
+			manifestEditMode === 'controls' && manifestFixState.applyJsonSyntaxFix
+				? effectiveManifestInspectionText
+				: manifestEditMode === 'controls' && manifestConfig
+					? manifestPreviewText
+					: draft.manifestText;
 		if (!includeHpmMetadata) return sourceText;
 		const ingestion = ingestPackageConfig(sourceText, {
 			hpath: requestedDestination,

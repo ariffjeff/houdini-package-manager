@@ -138,6 +138,7 @@ describe('PluginInstallDialog.svelte', () => {
 					.getByText('The corrected manifest is not valid JSON.', { exact: true })
 			)
 			.not.toBeInTheDocument();
+		expect(document.body.textContent).toContain('"1200": [120, 180],');
 	});
 
 	it('shows the selected tag date below the version', async () => {

@@ -52,6 +52,13 @@ export function fixBasicJsonSyntax(rawText: string): { text: string; fixed: bool
 		// Continue with conservative comma insertion candidates.
 	}
 
+	const lineCandidate = rawText
+		.replace(/([}\]"0-9])(\r?\n)(\s*")/g, '$1,$2$3')
+		.replace(/,(\r?\n\s*[}\]])/g, '$1');
+	if (isJsonObject(lineCandidate)) {
+		return { text: lineCandidate, fixed: true };
+	}
+
 	let working = rawText;
 	for (let pass = 0; pass < 20; pass += 1) {
 		const removal = removeTrailingCommas(working);
