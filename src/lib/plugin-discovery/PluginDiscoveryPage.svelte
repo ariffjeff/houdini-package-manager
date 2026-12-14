@@ -200,15 +200,29 @@
 			const existingIndex = pluginDiscoveryState.installQueue.findIndex(
 				(queuedCandidate) => installKey(queuedCandidate) === key
 			);
+			const existingCandidate =
+				existingIndex !== -1
+					? pluginDiscoveryState.installQueue[existingIndex]
+					: pluginDiscoveryState.installCandidate &&
+						  installKey(pluginDiscoveryState.installCandidate) === key
+						? pluginDiscoveryState.installCandidate
+						: null;
+			const persistedCandidate = existingCandidate?.configureState
+				? { ...candidate, configureState: existingCandidate.configureState }
+				: candidate;
 			if (existingIndex === -1) {
-				pluginDiscoveryState.installQueue = [...pluginDiscoveryState.installQueue, candidate];
+				pluginDiscoveryState.installQueue = [
+					...pluginDiscoveryState.installQueue,
+					persistedCandidate
+				];
 			} else {
 				pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map(
-					(queuedCandidate, index) => (index === existingIndex ? candidate : queuedCandidate)
+					(queuedCandidate, index) =>
+						index === existingIndex ? persistedCandidate : queuedCandidate
 				);
 			}
 			pluginDiscoveryState.activeInstallKey = key;
-			pluginDiscoveryState.installCandidate = candidate;
+			pluginDiscoveryState.installCandidate = persistedCandidate;
 			pluginDiscoveryState.installDialogOpen = true;
 			pluginDiscoveryState.installState = 'idle';
 			pluginDiscoveryState.installMessage = '';
@@ -238,12 +252,20 @@
 		const existingIndex = pluginDiscoveryState.installQueue.findIndex(
 			(queuedCandidate) => installKey(queuedCandidate) === key
 		);
+		const existingCandidate =
+			existingIndex !== -1 ? pluginDiscoveryState.installQueue[existingIndex] : null;
+		const persistedCandidate = existingCandidate?.configureState
+			? { ...candidate, configureState: existingCandidate.configureState }
+			: candidate;
 		const wasAlreadyStaged = existingIndex !== -1;
 		if (existingIndex === -1) {
-			pluginDiscoveryState.installQueue = [...pluginDiscoveryState.installQueue, candidate];
+			pluginDiscoveryState.installQueue = [
+				...pluginDiscoveryState.installQueue,
+				persistedCandidate
+			];
 		}
 		pluginDiscoveryState.activeInstallKey = key;
-		pluginDiscoveryState.installCandidate = candidate;
+		pluginDiscoveryState.installCandidate = persistedCandidate;
 		persistInstallQueue();
 		pluginDiscoveryState.installState = 'idle';
 		pluginDiscoveryState.installMessage = '';
@@ -263,6 +285,12 @@
 	function persistConfigureState(state: ConfigureDialogPersistedState) {
 		const candidate = pluginDiscoveryState.installCandidate;
 		if (!candidate) return;
+		if (
+			candidate.configureState &&
+			JSON.stringify(candidate.configureState) === JSON.stringify(state)
+		) {
+			return;
+		}
 		const key = installKey(candidate);
 		const updatedCandidate = { ...candidate, configureState: state };
 		pluginDiscoveryState.installCandidate = updatedCandidate;

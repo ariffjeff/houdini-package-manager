@@ -5,7 +5,10 @@ import type { HoudiniDiscoveryResponse, HoudiniInstall } from '#lib/houdini/type
 import { cancelInstallJob, installJobsState } from '#lib/plugin-install/install-jobs.svelte.ts';
 import type { PluginDiscoveryCandidate } from './types';
 import { persistInstallQueue, pluginDiscoveryState } from './discovery-state.svelte';
-import { readLibraryDiscoveryCache, resetLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
+import {
+	readLibraryDiscoveryCache,
+	resetLibraryDiscoveryCache
+} from '#lib/library-state.svelte.ts';
 import PluginDiscoveryPage from './PluginDiscoveryPage.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -246,6 +249,13 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			.element(page.getByRole('heading', { name: 'Apply config for Demo Plugin', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Apply config', exact: true }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
+			.toBeVisible();
+		await page
+			.getByRole('dialog', { name: 'Review config changes' })
+			.getByRole('button', { name: 'Apply config', exact: true })
+			.click();
 
 		await vi.waitFor(() =>
 			expect(mocks.runHoudiniPluginAction).toHaveBeenCalledWith({
