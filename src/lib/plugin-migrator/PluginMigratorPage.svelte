@@ -250,6 +250,11 @@
 			? (pluginDestinationInstallIds[activePluginId] ?? [])
 			: selectedDestinationInstallIds
 	);
+	let destinationAnimationKey = $derived(
+		browseMode === 'plugins-first'
+			? `plugin:${activePluginId}`
+			: `plugins:${selectedPluginIds.join('|')}`
+	);
 	let availableDestinationInstalls = $derived(
 		migrationInstalls.filter(
 			(install: HoudiniInstall) =>
@@ -982,28 +987,34 @@
 				</button>
 			</header>
 			<div class="install-options">
-				{#each migrationInstalls as install (install.id)}
-					<label
-						class="check-row destination-row toggle-card"
-						class:destination-disabled={browseMode === 'plugins-first' &&
-							install.id === pluginFirstSourceId}
-					>
-						<input
-							type="checkbox"
-							checked={activeDestinationIds.includes(install.id)}
-							disabled={migrationState === 'working' ||
-								(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
-							onchange={(event) =>
-								toggleDestination(install.id, (event.currentTarget as HTMLInputElement).checked)}
-						/>
-						<span>
-							<strong>{install.label}</strong>
-							<small>{install.version} · {install.platform}</small>
-						</span>
-					</label>
-				{:else}
-					<p class="empty-copy">No destination installs available.</p>
-				{/each}
+				{#key destinationAnimationKey}
+					{#each migrationInstalls as install, index (install.id)}
+						<label
+							class="check-row destination-row toggle-card destination-plugin-card"
+							style={`--destination-card-delay: ${Math.min(index * 24, 96)}ms`}
+							class:destination-disabled={browseMode === 'plugins-first' &&
+								install.id === pluginFirstSourceId}
+						>
+							<input
+								type="checkbox"
+								checked={activeDestinationIds.includes(install.id)}
+								disabled={migrationState === 'working' ||
+									(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
+								onchange={(event) =>
+									toggleDestination(
+										install.id,
+										(event.currentTarget as HTMLInputElement).checked
+									)}
+							/>
+							<span>
+								<strong>{install.label}</strong>
+								<small>{install.version} · {install.platform}</small>
+							</span>
+						</label>
+					{:else}
+						<p class="empty-copy">No destination installs available.</p>
+					{/each}
+				{/key}
 			</div>
 		</section>
 	</div>
@@ -1491,6 +1502,13 @@
 		animation-delay: var(--source-card-delay, 0ms);
 	}
 
+	.destination-plugin-card {
+		opacity: 1;
+		translate: 0 0;
+		animation: destination-card-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation-delay: var(--destination-card-delay, 0ms);
+	}
+
 	@keyframes source-card-enter {
 		from {
 			opacity: 0;
@@ -1502,8 +1520,20 @@
 		}
 	}
 
+	@keyframes destination-card-enter {
+		from {
+			opacity: 0;
+			translate: -10px 0;
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
-		.source-plugin-card {
+		.source-plugin-card,
+		.destination-plugin-card {
 			animation: none;
 			translate: none;
 		}
