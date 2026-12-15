@@ -78,8 +78,29 @@
 		migrateNavigationState.pluginQuery = pluginQuery;
 		migrateNavigationState.previewPluginId = previewPluginId;
 		migrateNavigationState.previewInstallId = previewInstallId;
-		persistMigrateNavigationState();
 	}
+
+	$effect(() => {
+		const pluginDestinationSnapshot: Record<string, string[]> = {};
+		for (const pluginId of Object.keys(pluginDestinationInstallIds)) {
+			pluginDestinationSnapshot[pluginId] = [...pluginDestinationInstallIds[pluginId]];
+		}
+		persistMigrateNavigationState({
+			browseMode,
+			selectedPluginIds: [...selectedPluginIds],
+			selectedSourceInstallIds: { ...selectedSourceInstallIds },
+			selectedDestinationInstallIds: [...selectedDestinationInstallIds],
+			activePluginId,
+			pluginDestinationInstallIds: pluginDestinationSnapshot,
+			pluginModes: { ...pluginModes },
+			sourceInstallFilterIds: sourceInstallFilterIds ? [...sourceInstallFilterIds] : null,
+			pluginQuery,
+			previewPluginId,
+			previewInstallId,
+			migrationState: migrateNavigationState.migrationState,
+			migrationMessage: migrateNavigationState.migrationMessage
+		});
+	});
 
 	onDestroy(persistMigratePageState);
 

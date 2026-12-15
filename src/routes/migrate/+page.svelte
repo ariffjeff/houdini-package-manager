@@ -36,6 +36,11 @@
 	$effect(() => {
 		migrateNavigationState.migrationState = migrationState;
 		migrateNavigationState.migrationMessage = migrationMessage;
+		persistMigrateNavigationState({
+			...migrateNavigationState,
+			migrationState,
+			migrationMessage
+		});
 	});
 
 	onDestroy(persistMigrateNavigationState);

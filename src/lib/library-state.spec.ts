@@ -3,8 +3,11 @@ import type { HoudiniDiscoveryResponse } from './houdini/types';
 import {
 	initializeLibraryViewPreference,
 	libraryNavigationState,
+	migrateNavigationState,
+	persistMigrateNavigationState,
 	readLibraryDiscoveryCache,
 	resetLibraryDiscoveryCache,
+	resetMigrateNavigationState,
 	setLibraryDiscoveryCache
 } from './library-state.svelte';
 
@@ -23,6 +26,7 @@ const response = {
 
 afterEach(() => {
 	resetLibraryDiscoveryCache();
+	resetMigrateNavigationState();
 	libraryNavigationState.view = 'map';
 });
 
@@ -70,5 +74,28 @@ describe('library view preference initialization', () => {
 		initializeLibraryViewPreference(mapPreference);
 
 		expect(libraryNavigationState.view).toBe('map');
+	});
+});
+
+describe('migrate navigation persistence', () => {
+	it('creates a localStorage object and restores migrate selections', () => {
+		migrateNavigationState.browseMode = 'plugins-first';
+		migrateNavigationState.selectedPluginIds = ['package:mops'];
+		migrateNavigationState.activePluginId = 'package:mops';
+		migrateNavigationState.pluginQuery = 'MOPS';
+		let stored = '';
+		persistMigrateNavigationState(undefined, {
+			setItem: (_key, value) => {
+				stored = value;
+			}
+		});
+
+		expect(stored).not.toBe('');
+		expect(JSON.parse(stored)).toMatchObject({
+			browseMode: 'plugins-first',
+			selectedPluginIds: ['package:mops'],
+			activePluginId: 'package:mops',
+			pluginQuery: 'MOPS'
+		});
 	});
 });

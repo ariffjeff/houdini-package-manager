@@ -52,7 +52,7 @@ function readMigrateNavigationState(): MigrateNavigationState {
 	const fallback = defaultMigrateNavigationState();
 	if (typeof window === 'undefined') return fallback;
 	try {
-		const stored = window.sessionStorage.getItem(migrateNavigationStorageKey);
+		const stored = window.localStorage.getItem(migrateNavigationStorageKey);
 		if (!stored) return fallback;
 		const parsed = JSON.parse(stored) as Partial<MigrateNavigationState>;
 		return { ...fallback, ...parsed };
@@ -63,13 +63,13 @@ function readMigrateNavigationState(): MigrateNavigationState {
 
 export const migrateNavigationState = $state(readMigrateNavigationState());
 
-export function persistMigrateNavigationState(): void {
-	if (typeof window === 'undefined') return;
+export function persistMigrateNavigationState(
+	snapshot: MigrateNavigationState = migrateNavigationState,
+	storage?: Pick<Storage, 'setItem'>
+): void {
 	try {
-		window.sessionStorage.setItem(
-			migrateNavigationStorageKey,
-			JSON.stringify(migrateNavigationState)
-		);
+		const target = storage ?? (typeof window === 'undefined' ? null : window.localStorage);
+		target?.setItem(migrateNavigationStorageKey, JSON.stringify(snapshot));
 	} catch {
 		// Migration state persistence should not interrupt navigation.
 	}
@@ -90,7 +90,7 @@ export function resetMigrateNavigationState(): void {
 	migrateNavigationState.migrationState = 'idle';
 	migrateNavigationState.migrationMessage = '';
 	if (typeof window !== 'undefined') {
-		window.sessionStorage.removeItem(migrateNavigationStorageKey);
+		window.localStorage.removeItem(migrateNavigationStorageKey);
 	}
 }
 
