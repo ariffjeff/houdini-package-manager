@@ -152,6 +152,9 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Open Library', exact: true }))
 			.toHaveAttribute('href', '/');
+		await expect
+			.element(page.getByRole('link', { name: 'Discover plugins', exact: true }))
+			.toHaveAttribute('href', '/discover');
 	});
 
 	it('persists loaded config edits across configure page remounts', async () => {

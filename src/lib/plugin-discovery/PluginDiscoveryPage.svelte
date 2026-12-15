@@ -540,11 +540,19 @@
 				<FolderHeart size={24} strokeWidth={1.8} />
 			</div>
 			<h1 id="configure-empty-title">Choose a plugin configuration</h1>
-			<p>Open the Library, select an installed plugin, and start editing its current config.</p>
-			<a class="configure-empty-library-link" href={resolve('')}>
-				<FolderHeart size={16} strokeWidth={1.8} aria-hidden="true" />
-				Open Library
-			</a>
+			<p>
+				Open the Library to edit an installed plugin, or Discover a new plugin to add and configure.
+			</p>
+			<div class="configure-empty-actions">
+				<a class="configure-empty-library-link" href={resolve('')}>
+					<FolderHeart size={16} strokeWidth={1.8} aria-hidden="true" />
+					Open Library
+				</a>
+				<a class="configure-empty-discover-link" href={resolve('discover')}>
+					<Download size={16} strokeWidth={1.8} aria-hidden="true" />
+					Discover plugins
+				</a>
+			</div>
 		</section>
 	{:else}
 		<p class="discovery-page-message" role="status">
@@ -669,7 +677,6 @@
 	.configure-empty-library-link {
 		display: inline-flex;
 		min-height: 38px;
-		margin-top: 8px;
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
@@ -682,6 +689,37 @@
 		font-weight: 600;
 		text-decoration: none;
 		box-shadow: 0 8px 24px rgba(9, 14, 15, 0.18);
+	}
+
+	.configure-empty-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+		margin-top: 8px;
+	}
+
+	.configure-empty-discover-link {
+		display: inline-flex;
+		min-height: 38px;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 0 14px;
+		border: 1px solid var(--line-strong);
+		border-radius: 6px;
+		background: rgba(255, 255, 255, 0.035);
+		color: var(--text);
+		font-size: 12px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.configure-empty-discover-link:hover,
+	.configure-empty-discover-link:focus-visible {
+		border-color: rgba(57, 155, 130, 0.55);
+		background: rgba(57, 155, 130, 0.09);
+		outline: none;
 	}
 
 	.configure-empty-library-link:hover,
