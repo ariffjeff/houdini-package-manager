@@ -127,6 +127,23 @@
 		void loadConfigPreview(pluginId, sourceInstallId);
 	}
 
+	function selectPluginCard(pluginId: string) {
+		if (selectedPluginIds.includes(pluginId)) {
+			loadPluginMigration(pluginId);
+			return;
+		}
+		togglePlugin(pluginId, true);
+		activePluginId = pluginId;
+		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
+		if (sourceInstall) {
+			selectedSourceInstallIds = {
+				...selectedSourceInstallIds,
+				[pluginId]: selectedSourceInstallIds[pluginId] ?? sourceInstall.id
+			};
+			void loadConfigPreview(pluginId, selectedSourceInstallIds[pluginId] ?? sourceInstall.id);
+		}
+	}
+
 	function deselectPluginSetup(pluginId: string) {
 		if (!selectedPluginIds.includes(pluginId)) return;
 		togglePlugin(pluginId, false);
@@ -744,7 +761,13 @@
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
 								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Deselect' : 'Select'} ${plugin.name}`}
 								disabled={migrationState === 'working' || !available}
-								onclick={() => togglePlugin(plugin.id, !selectedPluginIds.includes(plugin.id))}
+								onclick={() => {
+									if (selectedPluginIds.includes(plugin.id)) {
+										deselectPluginSetup(plugin.id);
+									} else {
+										selectPluginCard(plugin.id);
+									}
+								}}
 							>
 								<span class="plugin-card-checkbox" aria-hidden="true"></span>
 								<span class="plugin-row-copy">
