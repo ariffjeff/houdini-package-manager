@@ -793,35 +793,41 @@
 									<small>{plugin.packageFile}</small>
 								</span>
 								{#if selectedPluginIds.includes(plugin.id)}
-									<span class="plugin-card-route" aria-hidden="true">
-										<span class="migration-source-chip">
-											{houdiniVersionChip(setupSourceId) || '—'}
-										</span>
-										{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
-											<MoveRight
-												class="migration-action-icon"
-												size={14}
-												strokeWidth={2}
-												aria-hidden="true"
-											/>
-										{:else}
-											<Copy
-												class="migration-action-icon"
-												size={14}
-												strokeWidth={2}
-												aria-hidden="true"
-											/>
-										{/if}
-										<span class="migration-target-grid">
-											{#each setupDestinationIds as destinationId (destinationId)}
-												<span class="migration-target-chip">
-													{houdiniVersionChip(destinationId)}
-												</span>
+									{#if selectedPluginIds.includes(plugin.id)}
+										<span
+											class="plugin-card-route"
+											data-plugin-route={plugin.id}
+											aria-hidden="true"
+										>
+											<span class="migration-source-chip">
+												{houdiniVersionChip(setupSourceId) || '—'}
+											</span>
+											{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
+												<MoveRight
+													class="migration-action-icon"
+													size={14}
+													strokeWidth={2}
+													aria-hidden="true"
+												/>
 											{:else}
-												<span class="migration-target-empty">—</span>
-											{/each}
+												<Copy
+													class="migration-action-icon"
+													size={14}
+													strokeWidth={2}
+													aria-hidden="true"
+												/>
+											{/if}
+											<span class="migration-target-grid">
+												{#each setupDestinationIds as destinationId (destinationId)}
+													<span class="migration-target-chip">
+														{houdiniVersionChip(destinationId)}
+													</span>
+												{:else}
+													<span class="migration-target-empty">—</span>
+												{/each}
+											</span>
 										</span>
-									</span>
+									{/if}
 								{/if}
 							</button>
 						{:else}

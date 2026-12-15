@@ -484,6 +484,7 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 		.getByRole('button', { name: /Select MOPS/ })
 		.click();
 	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
+	expect(document.querySelector('[data-plugin-route="package:mops"]')).not.toBeNull();
 	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
 
 	await expect
@@ -524,6 +525,7 @@ it('does not select another plugin when the active plugin is untoggled', async (
 		.getByRole('region', { name: 'Plugins' })
 		.getByRole('button', { name: 'Toggle MOPS', exact: true })
 		.click();
+	expect(document.querySelector('[data-plugin-route="package:mops"]')).toBeNull();
 
 	await expect
 		.element(
