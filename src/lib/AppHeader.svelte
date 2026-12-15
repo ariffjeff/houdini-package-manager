@@ -21,6 +21,9 @@
 	let updaterLoading = $state(false);
 	let updaterError = $state('');
 	let updateCheckComplete = $state(false);
+	let releaseQuery = $state('');
+	let releaseChannel = $state<'all' | 'stable' | 'prerelease'>('all');
+	let lastCheckedAt = $state<Date | null>(null);
 	let selectedRelease = $derived(
 		releases.find((release) => release.id === selectedReleaseId) ?? releases[0] ?? null
 	);
@@ -29,6 +32,31 @@
 	);
 	let newerReleaseAvailable = $derived(
 		updateCheckComplete && isHpmUpdateAvailable(CURRENT_HPM_VERSION, releases[0]?.tag_name)
+	);
+	let filteredReleases = $derived(
+		releases.filter((release) => {
+			const matchesChannel =
+				releaseChannel === 'all' ||
+				(releaseChannel === 'stable' && !release.prerelease) ||
+				(releaseChannel === 'prerelease' && release.prerelease);
+			const query = releaseQuery.trim().toLowerCase();
+			const matchesQuery =
+				!query ||
+				release.tag_name.toLowerCase().includes(query) ||
+				(release.name?.toLowerCase().includes(query) ?? false);
+			return matchesChannel && matchesQuery;
+		})
+	);
+	let isSelectedInstalled = $derived(
+		selectedRelease ? isHpmVersionLatest(CURRENT_HPM_VERSION, selectedRelease.tag_name) : false
+	);
+	let isSelectedNewer = $derived(
+		selectedRelease ? isHpmUpdateAvailable(CURRENT_HPM_VERSION, selectedRelease.tag_name) : false
+	);
+	let lastCheckedLabel = $derived(
+		lastCheckedAt
+			? `Checked ${lastCheckedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+			: ''
 	);
 
 	async function refreshReleases() {
@@ -41,6 +69,7 @@
 				selectedReleaseId = releases[0]?.id ?? null;
 			}
 			updateCheckComplete = true;
+			lastCheckedAt = new Date();
 		} catch (error) {
 			updaterError = error instanceof Error ? error.message : 'Unable to check GitHub releases.';
 		} finally {
@@ -58,6 +87,22 @@
 
 	function openSelectedRelease(url: string) {
 		if (url) window.open(url, '_blank', 'noopener,noreferrer');
+	}
+
+	function installSelectedRelease(release: HpmRelease) {
+		const preferredAsset =
+			release.assets?.find((asset) => /\.(zip|tar\.gz|exe|dmg|pkg)$/i.test(asset.name)) ??
+			release.assets?.[0];
+		openSelectedRelease(preferredAsset?.browser_download_url || release.html_url);
+	}
+
+	function formatReleaseDate(value: string | null) {
+		if (!value) return 'Publication date unavailable';
+		return new Date(value).toLocaleDateString([], {
+			year: 'numeric',
+			month: 'short',
+			day: 'numeric'
+		});
 	}
 
 	function handleUpdaterBackdrop(event: MouseEvent) {
@@ -157,89 +202,201 @@
 			</header>
 
 			<div class="updater-body">
-				<div class="updater-actions">
-					<label for="hpm-release-select">Available release</label>
-					<select
-						id="hpm-release-select"
-						bind:value={selectedReleaseId}
-						disabled={updaterLoading || releases.length === 0}
-					>
-						{#if releases.length === 0}
-							<option value={null}>No releases loaded</option>
-						{:else}
-							{#each releases as release (release.id)}
-								<option value={release.id}>
-									{release.tag_name}{release.prerelease ? ' (pre-release)' : ''}
-								</option>
-							{/each}
+				<section class="updater-toolbar" aria-label="Release check">
+					<div class="installed-version">
+						<span>Installed</span>
+						<strong>v{CURRENT_HPM_VERSION}</strong>
+					</div>
+					<div class="check-controls">
+						{#if lastCheckedLabel}
+							<span class="last-checked">{lastCheckedLabel}</span>
 						{/if}
-					</select>
-					<button
-						type="button"
-						class="refresh-button"
-						onclick={() => void refreshReleases()}
-						disabled={updaterLoading}
-					>
-						{updaterLoading ? 'Checking...' : 'Check for updates'}
-					</button>
-				</div>
+						<button
+							type="button"
+							class="check-button"
+							onclick={() => void refreshReleases()}
+							disabled={updaterLoading}
+						>
+							{updaterLoading ? 'Checking...' : 'Check for updates'}
+						</button>
+					</div>
+				</section>
 
-				{#if latestReleaseInstalled}
-					<p class="updater-status" role="status">Latest version installed</p>
-				{:else if newerReleaseAvailable && releases[0]}
-					<div class="updater-update" role="status">
+				{#if updaterLoading}
+					<div class="updater-state updater-loading" role="status">
+						<div class="loading-spinner"></div>
 						<div>
-							<p>Newer release available</p>
-							<strong>{releases[0].tag_name}</strong>
+							<strong>Checking GitHub releases</strong>
+							<p>Fetching available HPM versions...</p>
+						</div>
+					</div>
+				{:else if updaterError}
+					<div class="updater-state updater-error" role="alert">
+						<div>
+							<strong>Update check failed</strong>
+							<p>{updaterError}</p>
+						</div>
+						<button type="button" class="retry-button" onclick={() => void refreshReleases()}>
+							Try again
+						</button>
+					</div>
+				{:else if !updateCheckComplete}
+					<div class="updater-state updater-ready">
+						<div>
+							<strong>Ready to check</strong>
+							<p>Compare your installed build with every published HPM release.</p>
+						</div>
+					</div>
+				{:else if latestReleaseInstalled}
+					<div class="updater-state updater-current" role="status">
+						<div class="status-marker">✓</div>
+						<div>
+							<strong>Latest version installed</strong>
+							<p>You're running {releases[0]?.tag_name ?? `v${CURRENT_HPM_VERSION}`}.</p>
+						</div>
+					</div>
+				{:else if newerReleaseAvailable && releases[0]}
+					<div class="updater-state updater-update" role="status">
+						<div class="status-marker">↑</div>
+						<div>
+							<strong>Newer release available</strong>
+							<p>{releases[0].tag_name} is newer than your installed v{CURRENT_HPM_VERSION}.</p>
 						</div>
 						<button
 							type="button"
 							class="upgrade-button"
-							onclick={() => openSelectedRelease(releases[0]?.html_url ?? '')}
+							onclick={() => installSelectedRelease(releases[0])}
 						>
 							Upgrade
 						</button>
 					</div>
 				{/if}
 
-				{#if updaterError}
-					<p class="updater-error" role="alert">{updaterError}</p>
-				{:else if selectedRelease}
-					<section class="release-details" aria-live="polite">
-						<h3>{selectedRelease.name || selectedRelease.tag_name}</h3>
-						<p class="release-meta">
-							{selectedRelease.tag_name}
-							{#if selectedRelease.published_at}
-								· {new Date(selectedRelease.published_at).toLocaleDateString()}
-							{/if}
-							{#if selectedRelease.prerelease}
-								· Pre-release
-							{/if}
-						</p>
-						{#if selectedRelease.body}
-							<p class="release-notes">{selectedRelease.body.slice(0, 600)}</p>
+				{#if updateCheckComplete && !updaterError}
+					<div class="release-browser">
+						<aside class="version-picker">
+							<div class="picker-heading">
+								<label for="release-query">Versions</label>
+								<span>{filteredReleases.length}</span>
+							</div>
+							<input
+								id="release-query"
+								class="release-search"
+								type="search"
+								placeholder="Search versions"
+								bind:value={releaseQuery}
+							/>
+							<div class="channel-picker" aria-label="Release channel">
+								<button
+									type="button"
+									class={{ active: releaseChannel === 'all' }}
+									onclick={() => (releaseChannel = 'all')}>All</button
+								>
+								<button
+									type="button"
+									class={{ active: releaseChannel === 'stable' }}
+									onclick={() => (releaseChannel = 'stable')}>Stable</button
+								>
+								<button
+									type="button"
+									class={{ active: releaseChannel === 'prerelease' }}
+									onclick={() => (releaseChannel = 'prerelease')}>Pre-release</button
+								>
+							</div>
+							<div class="release-list" aria-label="Available releases">
+								{#each filteredReleases as release (release.id)}
+									<button
+										type="button"
+										class={['release-row', { selected: release.id === selectedReleaseId }]}
+										onclick={() => (selectedReleaseId = release.id)}
+									>
+										<div>
+											<strong>{release.tag_name}</strong>
+											<span>{formatReleaseDate(release.published_at)}</span>
+										</div>
+										<div class="release-badges">
+											{#if release.id === releases[0]?.id}<span class="badge latest">Latest</span
+												>{/if}
+											{#if isHpmVersionLatest(CURRENT_HPM_VERSION, release.tag_name)}
+												<span class="badge installed">Installed</span>
+											{:else if release.prerelease}
+												<span class="badge prerelease">Pre-release</span>
+											{/if}
+										</div>
+									</button>
+								{:else}
+									<p class="picker-empty">No matching releases.</p>
+								{/each}
+							</div>
+						</aside>
+
+						{#if selectedRelease}
+							<section class="release-details" aria-live="polite">
+								<div class="release-title-row">
+									<div>
+										<p class="release-kicker">
+											{selectedRelease.prerelease ? 'Pre-release' : 'Stable release'}
+										</p>
+										<h3>{selectedRelease.name || selectedRelease.tag_name}</h3>
+									</div>
+									<button
+										type="button"
+										class="open-release-button"
+										aria-label="Open release on GitHub"
+										title="Open release on GitHub"
+										onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
+									>
+										<GithubLogo
+											class="release-github-logo"
+											color="currentColor"
+											aria-hidden="true"
+										/>
+									</button>
+								</div>
+								<div class="release-meta">
+									<span>{selectedRelease.tag_name}</span>
+									<span>{formatReleaseDate(selectedRelease.published_at)}</span>
+								</div>
+								{#if isSelectedInstalled}
+									<p class="selection-status installed">This release is currently installed.</p>
+								{:else if isSelectedNewer}
+									<p class="selection-status newer">A newer release is available.</p>
+								{:else}
+									<p class="selection-status older">This is an older release.</p>
+								{/if}
+								{#if selectedRelease.body}
+									<div class="release-notes">
+										<h4>Release notes</h4>
+										<p>{selectedRelease.body.slice(0, 1000)}</p>
+									</div>
+								{/if}
+								{#if selectedRelease.assets?.length}
+									<div class="release-assets">
+										<h4>Download assets</h4>
+										{#each selectedRelease.assets as asset (asset.browser_download_url)}
+											<button
+												type="button"
+												onclick={() => openSelectedRelease(asset.browser_download_url)}
+											>
+												<span>{asset.name}</span>
+												<span>Download</span>
+											</button>
+										{/each}
+									</div>
+								{/if}
+								<div class="release-actions">
+									<button
+										type="button"
+										class="install-release-button"
+										onclick={() => installSelectedRelease(selectedRelease)}
+									>
+										{isSelectedInstalled ? 'Reinstall' : isSelectedNewer ? 'Upgrade to' : 'Install'}
+										{selectedRelease.tag_name}
+									</button>
+								</div>
+							</section>
 						{/if}
-						<div class="release-actions">
-							<button
-								type="button"
-								class="install-release-button"
-								onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
-							>
-								Install {selectedRelease.tag_name}
-							</button>
-							<button
-								type="button"
-								class="open-release-button"
-								aria-label="Open release on GitHub"
-								title="Open release on GitHub"
-								onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
-							>
-								<GithubLogo class="release-github-logo" color="currentColor" aria-hidden="true" />
-							</button>
-						</div>
-					</section>
-				{:else if !updaterLoading}
-					<p class="updater-empty">No GitHub releases are available.</p>
+					</div>
 				{/if}
 			</div>
 		</dialog>
@@ -322,44 +479,47 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		padding: 24px;
-		background: rgba(4, 8, 9, 0.42);
+		padding: 20px;
+		background: rgba(4, 8, 9, 0.72);
+		backdrop-filter: blur(8px);
 	}
 
 	.updater-dialog {
 		position: relative;
 		left: auto;
 		right: auto;
-		width: min(460px, calc(100vw - 32px));
-		max-height: calc(100dvh - 96px);
-		overflow-y: auto;
+		width: min(760px, calc(100vw - 40px));
+		max-height: calc(100dvh - 40px);
+		overflow: hidden;
 		margin: 0;
 		padding: 0;
 		border: 1px solid var(--line-strong);
-		border-radius: 8px;
-		background: #111b1d;
+		border-radius: 12px;
+		background: #101719;
 		color: var(--text);
-		box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+		box-shadow: 0 28px 100px rgba(0, 0, 0, 0.68);
 	}
 
 	.updater-header,
 	.updater-body {
-		padding: 20px;
+		padding: 22px 24px;
 	}
 
 	.updater-header {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		justify-content: space-between;
 		gap: 16px;
 		border-bottom: 1px solid var(--line);
+		background: linear-gradient(135deg, rgba(255, 255, 255, 0.025), transparent);
 	}
 
 	.updater-eyebrow {
-		margin: 0 0 5px;
+		margin: 0 0 4px;
 		color: var(--text-dim);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 10px;
+		letter-spacing: 0.12em;
 		text-transform: uppercase;
 	}
 
@@ -370,12 +530,13 @@
 
 	.updater-close {
 		display: inline-grid;
-		width: 32px;
-		height: 32px;
+		width: 36px;
+		height: 36px;
+		flex: 0 0 36px;
 		place-items: center;
 		padding: 0;
 		border: 0;
-		border-radius: 4px;
+		border-radius: 7px;
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
@@ -388,102 +549,368 @@
 		outline: none;
 	}
 
-	.updater-actions {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 8px;
-		align-items: end;
-	}
-
-	.updater-actions label {
-		grid-column: 1 / -1;
-		color: var(--text-dim);
-		font-size: 12px;
-	}
-
-	.updater-actions select {
-		min-width: 0;
-		height: 38px;
-		padding: 0 10px;
-		border: 1px solid var(--line-strong);
-		border-radius: 5px;
-		background: #0b1314;
-		color: var(--text);
-	}
-
-	.refresh-button,
-	.open-release-button {
-		height: 38px;
-		border: 1px solid var(--line-strong);
-		border-radius: 5px;
-		background: rgba(255, 255, 255, 0.04);
-		color: var(--text);
-		font-size: 12px;
-		cursor: pointer;
-	}
-
-	.refresh-button {
-		padding: 0 12px;
-	}
-
-	.release-details {
-		margin-top: 18px;
-		padding-top: 18px;
-		border-top: 1px solid var(--line);
-	}
-
-	.release-meta {
-		margin: 6px 0 12px;
-		color: var(--text-dim);
-		font-size: 12px;
-	}
-
-	.release-notes {
-		max-height: 180px;
+	.updater-body {
+		max-height: calc(100dvh - 126px);
 		overflow-y: auto;
-		white-space: pre-wrap;
-		color: var(--text-muted);
+	}
+
+	.updater-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 14px;
+	}
+
+	.installed-version,
+	.check-controls {
+		display: flex;
+		align-items: center;
+	}
+
+	.installed-version {
+		gap: 7px;
+	}
+
+	.installed-version span,
+	.last-checked {
+		color: var(--text-dim);
+		font-size: 12px;
+	}
+
+	.installed-version strong {
+		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 13px;
 	}
 
-	.release-actions {
-		display: flex;
-		align-items: center;
-		gap: 8px;
+	.check-controls {
+		gap: 10px;
 	}
 
+	.check-button,
+	.retry-button,
+	.upgrade-button,
 	.install-release-button {
 		height: 38px;
-		padding: 0 12px;
-		border: 1px solid rgba(139, 208, 166, 0.55);
-		border-radius: 5px;
-		background: rgba(139, 208, 166, 0.14);
-		color: #b9eccd;
+		border: 1px solid var(--line-strong);
+		border-radius: 6px;
+		background: rgba(255, 255, 255, 0.055);
+		color: var(--text);
 		font-size: 12px;
-		font-weight: 600;
+		font-weight: 650;
 		cursor: pointer;
 	}
 
-	.install-release-button:hover,
-	.install-release-button:focus-visible {
-		border-color: #8bd0a6;
-		background: rgba(139, 208, 166, 0.22);
-		color: #d3f4e1;
+	.check-button,
+	.retry-button,
+	.upgrade-button,
+	.install-release-button {
+		padding: 0 12px;
+	}
+
+	.check-button:hover,
+	.check-button:focus-visible,
+	.retry-button:hover,
+	.retry-button:focus-visible {
+		border-color: rgba(255, 255, 255, 0.22);
+		background: rgba(255, 255, 255, 0.09);
 		outline: none;
+	}
+
+	.check-button:disabled {
+		cursor: wait;
+		opacity: 0.65;
+	}
+
+	.updater-state {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 68px;
+		margin-bottom: 14px;
+		padding: 13px 14px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: rgba(255, 255, 255, 0.025);
+	}
+
+	.updater-state strong,
+	.updater-state p {
+		display: block;
+		margin: 0;
+	}
+
+	.updater-state p {
+		margin-top: 3px;
+		color: var(--text-dim);
+		font-size: 12px;
+	}
+
+	.updater-current,
+	.updater-update {
+		border-color: rgba(139, 208, 166, 0.28);
+		background: rgba(139, 208, 166, 0.075);
+	}
+
+	.updater-current strong,
+	.updater-update strong {
+		color: #bde7ce;
+	}
+
+	.status-marker {
+		display: grid;
+		width: 34px;
+		height: 34px;
+		flex: 0 0 34px;
+		place-items: center;
+		border: 1px solid rgba(139, 208, 166, 0.42);
+		border-radius: 50%;
+		background: rgba(139, 208, 166, 0.12);
+		color: #aee3c3;
+		font-weight: 800;
+	}
+
+	.updater-update .upgrade-button {
+		margin-left: auto;
+	}
+
+	.updater-error {
+		justify-content: space-between;
+		border-color: rgba(241, 155, 136, 0.28);
+		background: rgba(241, 155, 136, 0.07);
+	}
+
+	.updater-error strong {
+		color: #f19b88;
+	}
+
+	.loading-spinner {
+		width: 30px;
+		height: 30px;
+		flex: 0 0 30px;
+		border: 2px solid var(--line);
+		border-top-color: var(--text);
+		border-radius: 50%;
+		animation: updater-spin 0.8s linear infinite;
+	}
+
+	@keyframes updater-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	.updater-ready {
+		min-height: 58px;
+	}
+
+	.release-browser {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 1fr);
+		min-height: 360px;
+		max-height: 520px;
+		overflow: hidden;
+		border: 1px solid var(--line);
+		border-radius: 9px;
+	}
+
+	.version-picker {
+		display: flex;
+		min-height: 0;
+		flex-direction: column;
+		border-right: 1px solid var(--line);
+		background: rgba(255, 255, 255, 0.018);
+	}
+
+	.picker-heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 12px 8px;
+	}
+
+	.picker-heading label {
+		color: var(--text-dim);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.picker-heading span {
+		min-width: 24px;
+		padding: 2px 6px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.06);
+		color: var(--text-dim);
+		font-size: 10px;
+		text-align: center;
+	}
+
+	.release-search {
+		height: 36px;
+		margin: 0 12px 8px;
+		padding: 0 10px;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: #0b1314;
+		color: var(--text);
+		font-size: 12px;
+	}
+
+	.release-search:focus {
+		border-color: rgba(255, 255, 255, 0.22);
+		outline: none;
+	}
+
+	.channel-picker {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 3px;
+		margin: 0 12px 8px;
+		padding: 3px;
+		border-radius: 6px;
+		background: rgba(255, 255, 255, 0.035);
+	}
+
+	.channel-picker button {
+		height: 28px;
+		padding: 0 5px;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-dim);
+		font-size: 10px;
+		cursor: pointer;
+	}
+
+	.channel-picker button.active {
+		background: #1b2729;
+		color: var(--text);
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+	}
+
+	.release-list {
+		min-height: 0;
+		flex: 1;
+		overflow-y: auto;
+		padding: 0 6px 8px;
+	}
+
+	.release-row {
+		display: flex;
+		width: 100%;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px;
+		margin: 2px 0;
+		padding: 9px 8px;
+		border: 1px solid transparent;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--text);
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.release-row:hover {
+		background: rgba(255, 255, 255, 0.035);
+	}
+
+	.release-row.selected {
+		border-color: rgba(255, 255, 255, 0.13);
+		background: rgba(255, 255, 255, 0.065);
+	}
+
+	.release-row strong,
+	.release-row span {
+		display: block;
+	}
+
+	.release-row strong {
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 11px;
+	}
+
+	.release-row > div > span {
+		margin-top: 4px;
+		color: var(--text-dim);
+		font-size: 9px;
+	}
+
+	.release-badges {
+		display: flex;
+		align-items: flex-end;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.badge {
+		width: fit-content;
+		padding: 2px 5px;
+		border-radius: 999px;
+		font-size: 8px;
+	}
+
+	.badge.latest {
+		background: rgba(139, 208, 166, 0.12);
+		color: #aee3c3;
+	}
+
+	.badge.installed {
+		background: rgba(255, 255, 255, 0.08);
+		color: var(--text);
+	}
+
+	.badge.prerelease {
+		background: rgba(229, 170, 96, 0.12);
+		color: #deb982;
+	}
+
+	.picker-empty {
+		margin: 18px 8px;
+		color: var(--text-dim);
+		font-size: 12px;
+		text-align: center;
+	}
+
+	.release-details {
+		min-width: 0;
+		overflow-y: auto;
+		padding: 18px;
+	}
+
+	.release-title-row {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.release-kicker {
+		margin: 0 0 4px;
+		color: var(--text-dim);
+		font-size: 10px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.release-details h3 {
+		font-size: 18px;
 	}
 
 	.open-release-button {
 		display: inline-grid;
 		width: 38px;
 		height: 38px;
+		flex: 0 0 38px;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
 		border: 1px solid var(--line-strong);
-		border-radius: 5px;
+		border-radius: 6px;
 		background: rgba(255, 255, 255, 0.04);
 		color: var(--text-muted);
-		text-decoration: none;
 		cursor: pointer;
 	}
 
@@ -495,70 +922,187 @@
 	.open-release-button:hover,
 	.open-release-button:focus-visible {
 		border-color: rgba(255, 255, 255, 0.22);
-		background: rgba(255, 255, 255, 0.1);
+		background: rgba(255, 255, 255, 0.09);
 		color: var(--text);
 		outline: none;
 	}
 
-	.updater-error,
-	.updater-empty {
-		margin: 18px 0 0;
+	.release-meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 7px;
+		margin: 10px 0;
+	}
+
+	.release-meta span {
+		padding: 4px 7px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.055);
+		color: var(--text-dim);
+		font-size: 10px;
+	}
+
+	.selection-status {
+		margin: 0 0 12px;
+		padding: 8px 10px;
+		border-left: 2px solid var(--line-strong);
+		font-size: 12px;
+	}
+
+	.selection-status.installed {
+		border-left-color: #8bd0a6;
+		color: #aee3c3;
+	}
+
+	.selection-status.newer {
+		border-left-color: #8bd0a6;
+		color: #aee3c3;
+	}
+
+	.selection-status.older {
 		color: var(--text-dim);
 	}
 
-	.updater-status {
-		margin: 12px 0 0;
-		color: #8bd0a6;
-		font-size: 12px;
+	.release-notes,
+	.release-assets {
+		margin-top: 12px;
 	}
 
-	.updater-update {
+	.release-notes h4,
+	.release-assets h4 {
+		margin: 0 0 7px;
+		color: var(--text-dim);
+		font-size: 10px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.release-notes p {
+		max-height: 150px;
+		overflow-y: auto;
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 1.55;
+		white-space: pre-wrap;
+	}
+
+	.release-assets {
+		display: grid;
+		gap: 5px;
+	}
+
+	.release-assets button {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		margin-top: 12px;
-		padding: 12px;
-		border: 1px solid rgba(139, 208, 166, 0.28);
-		border-radius: 6px;
-		background: rgba(139, 208, 166, 0.08);
-	}
-
-	.updater-update p,
-	.updater-update strong {
-		display: block;
-		margin: 0;
-	}
-
-	.updater-update p {
-		margin-bottom: 3px;
-		color: #8bd0a6;
-		font-size: 12px;
-	}
-
-	.updater-update strong {
-		color: #aee3c3;
-		font-size: 13px;
-	}
-
-	.upgrade-button {
-		height: 34px;
-		padding: 0 12px;
-		border: 1px solid rgba(139, 208, 166, 0.55);
+		gap: 10px;
+		min-height: 36px;
+		padding: 7px 9px;
+		border: 1px solid var(--line);
 		border-radius: 5px;
-		background: rgba(139, 208, 166, 0.14);
-		color: #b9eccd;
-		font-size: 12px;
-		font-weight: 600;
+		background: rgba(255, 255, 255, 0.025);
+		color: var(--text-muted);
+		font-size: 11px;
+		text-align: left;
 		cursor: pointer;
 	}
 
+	.release-assets button:hover,
+	.release-assets button:focus-visible {
+		border-color: rgba(255, 255, 255, 0.18);
+		background: rgba(255, 255, 255, 0.055);
+		color: var(--text);
+		outline: none;
+	}
+
+	.release-assets button span:last-child {
+		color: #aee3c3;
+		font-size: 10px;
+	}
+
+	.release-actions {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 14px;
+	}
+
+	.upgrade-button,
+	.install-release-button {
+		border-color: rgba(139, 208, 166, 0.55);
+		background: rgba(139, 208, 166, 0.14);
+		color: #b9eccd;
+	}
+
 	.upgrade-button:hover,
-	.upgrade-button:focus-visible {
+	.upgrade-button:focus-visible,
+	.install-release-button:hover,
+	.install-release-button:focus-visible {
 		border-color: #8bd0a6;
 		background: rgba(139, 208, 166, 0.22);
 		color: #d3f4e1;
 		outline: none;
+	}
+
+	@media (max-width: 680px) {
+		.updater-backdrop {
+			padding: 10px;
+		}
+
+		.updater-dialog {
+			width: calc(100vw - 20px);
+			max-height: calc(100dvh - 20px);
+		}
+
+		.updater-header,
+		.updater-body {
+			padding: 16px;
+		}
+
+		.updater-toolbar {
+			align-items: flex-start;
+		}
+
+		.last-checked {
+			display: none;
+		}
+
+		.release-browser {
+			grid-template-columns: 1fr;
+			max-height: none;
+			overflow: visible;
+		}
+
+		.version-picker {
+			max-height: 230px;
+			border-right: 0;
+			border-bottom: 1px solid var(--line);
+		}
+
+		.release-details {
+			max-height: 380px;
+		}
+
+		.updater-update {
+			align-items: flex-start;
+			flex-wrap: wrap;
+		}
+
+		.updater-update .upgrade-button {
+			width: 100%;
+			margin-left: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.loading-spinner {
+			animation-duration: 1.6s;
+		}
+	}
+
+	.updater-error {
+		margin: 18px 0 0;
+		color: var(--text-dim);
 	}
 
 	.updater-error {

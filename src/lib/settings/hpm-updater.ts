@@ -55,6 +55,10 @@ export type HpmRelease = {
 	prerelease: boolean;
 	draft: boolean;
 	published_at: string | null;
+	assets?: Array<{
+		name: string;
+		browser_download_url: string;
+	}>;
 };
 
 export function isHpmRelease(value: unknown): value is HpmRelease {
