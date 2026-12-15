@@ -529,7 +529,7 @@ it('does not select another plugin when the active plugin is untoggled', async (
 
 	await expect
 		.element(
-			page.getByText('Select a plugin first to see possible source installs.', { exact: true })
+			page.getByText('Enable a plugin to reveal its possible source installs.', { exact: true })
 		)
 		.toBeInTheDocument();
 	await expect.element(page.getByRole('heading', { name: 'MOPS' })).not.toBeInTheDocument();

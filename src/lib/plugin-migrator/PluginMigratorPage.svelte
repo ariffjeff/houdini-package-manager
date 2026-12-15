@@ -1,6 +1,16 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { ArrowLeft, ArrowRight, Check, Cog, Copy, MoveRight, Search, X } from '@lucide/svelte';
+	import {
+		ArrowLeft,
+		ArrowRight,
+		Check,
+		Cog,
+		Copy,
+		MoveRight,
+		Search,
+		Square,
+		X
+	} from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ActivationTarget } from '#lib/activation-map/types.ts';
 	import type {
@@ -676,7 +686,15 @@
 							<p class="empty-copy">This plugin has no source config in the scanned installs.</p>
 						{/each}
 					{:else}
-						<p class="empty-copy">Select a plugin first to see possible source installs.</p>
+						<div class="flow-guide flow-guide-source" role="status">
+							<span class="flow-guide-icon" aria-hidden="true">
+								<Square size={18} strokeWidth={1.8} />
+							</span>
+							<div>
+								<strong>Toggle a plugin card</strong>
+								<p>Enable a plugin to reveal its possible source installs.</p>
+							</div>
+						</div>
 					{/if}
 				{:else}
 					{#each sourceInstallChoices as install (install.id)}
@@ -932,7 +950,15 @@
 						</div>
 					</div>
 				{:else}
-					<p class="empty-copy">Select plugins to choose copy or move.</p>
+					<div class="flow-guide flow-guide-action" role="status">
+						<span class="flow-guide-icon" aria-hidden="true">
+							<Cog size={18} strokeWidth={1.8} />
+						</span>
+						<div>
+							<strong>Select a plugin gear</strong>
+							<p>Enable a card, then use its gear to choose Copy or Move.</p>
+						</div>
+					</div>
 				{/each}
 			</div>
 		</section>
@@ -1689,6 +1715,44 @@
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.4;
+	}
+
+	.flow-guide {
+		display: grid;
+		grid-template-columns: 36px minmax(0, 1fr);
+		align-items: start;
+		gap: 10px;
+		margin: 4px 0;
+		padding: 12px;
+		border: 1px solid rgba(57, 155, 130, 0.24);
+		border-radius: 6px;
+		background: rgba(57, 155, 130, 0.06);
+	}
+
+	.flow-guide-icon {
+		display: grid;
+		width: 36px;
+		height: 36px;
+		place-items: center;
+		border: 1px solid rgba(57, 155, 130, 0.42);
+		border-radius: 5px;
+		background: rgba(57, 155, 130, 0.12);
+		color: #9edac5;
+	}
+
+	.flow-guide strong {
+		display: block;
+		margin-bottom: 3px;
+		color: var(--text);
+		font-size: 12px;
+		font-weight: 650;
+	}
+
+	.flow-guide p {
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 11px;
+		line-height: 1.45;
 	}
 
 	.config-preview {
