@@ -201,6 +201,8 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			);
 		});
 
+		// Simulate a stale queue snapshot whose drafts store was cleared.
+		localStorage.setItem('houdini-package-manager.configure-drafts', '{}');
 		window.dispatchEvent(new Event('pagehide'));
 		cleanup();
 		render(PluginDiscoveryPage, { mode: 'configure' });

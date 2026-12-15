@@ -481,7 +481,7 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
 	await page
 		.getByRole('region', { name: 'Plugins' })
-		.getByRole('checkbox', { name: /MOPS/ })
+		.getByRole('button', { name: /Select MOPS/ })
 		.click();
 	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
 	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
@@ -1403,7 +1403,7 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByText('No valid Houdini package manifest was found.', { exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure', exact: true }).click();
+		await page.getByRole('button', { name: 'Stage in Configure', exact: true }).click();
 		await expect
 			.element(page.getByRole('link', { name: 'Configure', exact: true }))
 			.toHaveAttribute('href', '/configure');
