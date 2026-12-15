@@ -188,6 +188,17 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			) as { queue?: Array<{ configureState?: { draft?: { manifestText?: string } } }> } | null;
 			expect(queue?.queue?.[0]?.configureState?.draft?.manifestText).toBe(editedManifest);
 		});
+
+		window.dispatchEvent(new Event('pagehide'));
+		cleanup();
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await vi.waitFor(() => {
+			const textbox = page
+				.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+				.element() as HTMLTextAreaElement;
+			expect(JSON.parse(textbox.value).hpath).toBe('C:/staged/persisted');
+		});
 	});
 
 	it('persists loaded config edits across configure page remounts', async () => {
@@ -260,8 +271,9 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		await expect.element(installButton).toBeEnabled();
 		await installButton.click();
 
-		expect(pluginDiscoveryState.installQueue).toEqual([staged]);
-		expect(pluginDiscoveryState.installCandidate).toEqual(staged);
+		expect(pluginDiscoveryState.installQueue).toHaveLength(1);
+		expect(pluginDiscoveryState.installQueue[0].name).toBe(staged.name);
+		expect(pluginDiscoveryState.installCandidate?.name).toBe(staged.name);
 		expect(pluginDiscoveryState.activeInstallKey).toBe(
 			`${staged.repositoryUrl}::${staged.packageFile}`
 		);

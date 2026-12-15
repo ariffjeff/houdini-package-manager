@@ -1095,62 +1095,6 @@ describe('PluginInstallDialog.svelte', () => {
 			.toHaveStyle({ backgroundColor: 'rgb(184, 111, 37)' });
 	});
 
-	it('restores configure-page state after remounting', async () => {
-		const onConfigureStateChange = vi.fn();
-		const restoredManifest = '{"hpath":"C:/persisted/plugin","enable":true}';
-		renderDialog(vi.fn(), {
-			mode: 'edit',
-			editContext: {
-				pluginId: 'github:example/houdini-tools',
-				installId: install.id,
-				packageFile: 'houdini-tools.json',
-				currentVersion: 'v1.0.0'
-			},
-			initialConfigureState: {
-				draft: {
-					packageFile: 'houdini-tools.json',
-					version: 'v1.0.0',
-					selectedInstallIds: [install.id],
-					destinationChoice: 'custom',
-					customDestination: 'C:/persisted/plugin',
-					manifestText: restoredManifest,
-					manifestTextInitial: '{"hpath":"C:/plugins/demo","enable":true}',
-					openInstalledFolder: false,
-					openInstalledConfig: false
-				},
-				manifestEditMode: 'manual',
-				includeHpmMetadata: false,
-				hpmMetadataChanged: true,
-				manifestDestination: 'C:/persisted/plugin',
-				manifestFixState: {
-					applyJsonSyntaxFix: false,
-					jsonSyntaxFixText: '',
-					applyAddPathFix: false,
-					applySourcePathFix: false,
-					sourcePathFixPath: '',
-					applyPathAliasFix: false,
-					applyPathAliasLocationFix: false,
-					migrateLegacyPath: false,
-					legacyPathAlias: 'hpath'
-				}
-			},
-			onConfigureStateChange
-		});
-
-		await expect
-			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
-			.toHaveValue(restoredManifest);
-		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeInTheDocument();
-		await vi.waitFor(() =>
-			expect(onConfigureStateChange).toHaveBeenCalledWith(
-				expect.objectContaining({
-					draft: expect.objectContaining({ manifestText: restoredManifest }),
-					manifestEditMode: 'manual'
-				})
-			)
-		);
-	});
-
 	it('revalidates whenever the Custom folder text changes', async () => {
 		clientMocks.runHoudiniPluginAction.mockImplementation(async (request) =>
 			request.action === 'validate-config-paths'
