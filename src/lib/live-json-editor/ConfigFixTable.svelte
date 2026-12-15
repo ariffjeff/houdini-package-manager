@@ -635,6 +635,12 @@
 		transition: opacity 140ms ease;
 	}
 
+	.config-fix-toggle:has(input:checked) {
+		border-color: rgba(57, 155, 130, 0.58);
+		background: rgba(57, 155, 130, 0.12);
+		color: #b8ded2;
+	}
+
 	.config-fix-toggle:has(input:checked)::before {
 		border-color: #3d9b7c;
 		background: #2e8065;

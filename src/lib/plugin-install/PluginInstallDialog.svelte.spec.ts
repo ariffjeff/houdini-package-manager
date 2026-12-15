@@ -158,6 +158,13 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
 			.toHaveAttribute('aria-pressed', 'true');
 		await expect.element(page.getByRole('checkbox', { name: 'Enable Path key' })).toBeChecked();
+		const pathFixLabel = page
+			.getByRole('checkbox', { name: 'Enable Path key' })
+			.element()
+			.closest('label');
+		expect(getComputedStyle(pathFixLabel as HTMLElement).backgroundColor).toBe(
+			'rgba(57, 155, 130, 0.12)'
+		);
 		await expect
 			.element(page.getByText('No detected issues or automatic fixes.', { exact: true }))
 			.not.toBeInTheDocument();

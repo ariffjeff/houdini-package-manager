@@ -619,6 +619,8 @@
 	}
 
 	.config-fix-toggle:has(input:checked) {
+		border-color: rgba(57, 155, 130, 0.58);
+		background: rgba(57, 155, 130, 0.12);
 		color: #b8ded2;
 	}
 
