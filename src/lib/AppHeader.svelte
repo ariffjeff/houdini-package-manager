@@ -506,6 +506,7 @@
 		border-radius: 12px;
 		background: #101719;
 		color: var(--text);
+		font-size: 14px;
 		box-shadow: 0 28px 100px rgba(0, 0, 0, 0.68);
 	}
 
@@ -527,7 +528,7 @@
 		margin: 0 0 4px;
 		color: var(--text-dim);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
+		font-size: 12px;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 	}
@@ -584,7 +585,7 @@
 
 	.last-checked span {
 		color: var(--text-dim);
-		font-size: 10px;
+		font-size: 12px;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 	}
@@ -592,7 +593,7 @@
 	.last-checked strong {
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 500;
 	}
 
@@ -770,7 +771,7 @@
 
 	.picker-heading label {
 		color: var(--text-dim);
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -782,7 +783,7 @@
 		border-radius: 999px;
 		background: rgba(255, 255, 255, 0.06);
 		color: var(--text-dim);
-		font-size: 10px;
+		font-size: 12px;
 		text-align: center;
 	}
 
@@ -819,7 +820,7 @@
 		border-radius: 4px;
 		background: transparent;
 		color: var(--text-dim);
-		font-size: 10px;
+		font-size: 12px;
 		cursor: pointer;
 	}
 
@@ -870,13 +871,13 @@
 
 	.release-row strong {
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 11px;
+		font-size: 12px;
 	}
 
 	.release-row > div > span {
 		margin-top: 4px;
 		color: var(--text-dim);
-		font-size: 9px;
+		font-size: 12px;
 	}
 
 	.release-badges {
@@ -890,7 +891,7 @@
 		width: fit-content;
 		padding: 2px 5px;
 		border-radius: 999px;
-		font-size: 8px;
+		font-size: 12px;
 	}
 
 	.badge.latest {
@@ -931,7 +932,7 @@
 	.release-kicker {
 		margin: 0 0 4px;
 		color: var(--text-dim);
-		font-size: 10px;
+		font-size: 12px;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 	}
@@ -980,7 +981,7 @@
 		border-radius: 999px;
 		background: rgba(255, 255, 255, 0.055);
 		color: var(--text-dim);
-		font-size: 10px;
+		font-size: 12px;
 	}
 
 	.selection-status {
@@ -1013,7 +1014,7 @@
 	.release-assets h4 {
 		margin: 0 0 7px;
 		color: var(--text-dim);
-		font-size: 10px;
+		font-size: 12px;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 	}
@@ -1044,7 +1045,7 @@
 		border-radius: 5px;
 		background: rgba(255, 255, 255, 0.025);
 		color: var(--text-muted);
-		font-size: 11px;
+		font-size: 12px;
 		text-align: left;
 		cursor: pointer;
 	}
@@ -1059,7 +1060,7 @@
 
 	.release-assets button span:last-child {
 		color: #aee3c3;
-		font-size: 10px;
+		font-size: 12px;
 	}
 
 	.release-actions {
