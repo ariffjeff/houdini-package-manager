@@ -319,8 +319,9 @@
 		position: fixed;
 		z-index: 100;
 		inset: 0;
-		display: grid;
-		place-items: center;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		padding: 24px;
 		background: rgba(4, 8, 9, 0.42);
 	}
