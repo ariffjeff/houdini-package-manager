@@ -1377,6 +1377,7 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
+		padding-right: 42px;
 		grid-template-rows: 56px;
 		height: auto;
 		overflow: hidden;
@@ -1390,7 +1391,7 @@
 
 	.plugin-migration-route {
 		position: absolute;
-		right: 8px;
+		right: 42px;
 		bottom: 6px;
 		left: 8px;
 		display: grid;
@@ -1445,15 +1446,18 @@
 	}
 
 	.plugin-setup-button {
-		grid-column: 2;
-		grid-row: 1;
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
 		display: grid;
 		width: 34px;
-		height: 34px;
+		height: auto;
 		place-items: center;
 		padding: 0;
-		border: 1px solid var(--line-strong);
-		border-radius: 5px;
+		border: 0;
+		border-left: 1px solid var(--line-strong);
+		border-radius: 0 4px 4px 0;
 		background: rgba(255, 255, 255, 0.045);
 		color: var(--text-muted);
 		cursor: pointer;
