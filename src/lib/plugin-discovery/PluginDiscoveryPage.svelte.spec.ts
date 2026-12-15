@@ -154,6 +154,58 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			.toHaveAttribute('href', '/');
 	});
 
+	it('persists loaded config edits across configure page remounts', async () => {
+		const base = candidate('Demo Plugin', 'demo');
+		const editCandidate: PluginDiscoveryCandidate = {
+			...base,
+			id: 'package:demo',
+			mode: 'edit',
+			editContext: {
+				pluginId: 'package:demo',
+				installId: install.id,
+				packageFile: base.packageFile,
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				[base.packageFile]: {
+					content: '{"hpath":"C:/plugins/demo","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		};
+		pluginDiscoveryState.installQueue = [editCandidate];
+		pluginDiscoveryState.activeInstallKey = 'edit:package:demo::install:21.0::demo.json';
+		pluginDiscoveryState.installCandidate = editCandidate;
+		pluginDiscoveryState.installDialogOpen = true;
+		persistInstallQueue();
+
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await page.getByRole('radio', { name: 'Manual edit' }).click();
+		const editedManifest = '{"hpath":"C:/persisted/demo","enable":false,"load_package_once":true}';
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill(editedManifest);
+
+		await vi.waitFor(() => {
+			const drafts = JSON.parse(
+				localStorage.getItem('houdini-package-manager.configure-drafts') ?? '{}'
+			) as Record<string, { draft?: { manifestText?: string } }>;
+			expect(drafts['edit:package:demo::install:21.0::demo.json']?.draft?.manifestText).toBe(
+				editedManifest
+			);
+		});
+
+		cleanup();
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await expect
+			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
+			.toHaveValue(editedManifest);
+	});
+
 	it('clears only the submitted configuration, creates a job, and navigates to Installs', async () => {
 		const submitted = candidate('Demo Plugin', 'demo');
 		const staged = candidate('Staged Plugin', 'staged');
