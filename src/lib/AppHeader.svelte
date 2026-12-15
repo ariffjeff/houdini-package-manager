@@ -418,17 +418,29 @@
 	.open-release-button {
 		display: inline-grid;
 		width: 38px;
+		height: 38px;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
-		border-color: rgba(228, 110, 88, 0.65);
-		background: rgba(228, 110, 88, 0.12);
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.04);
+		color: var(--text-muted);
 		text-decoration: none;
+		cursor: pointer;
 	}
 
 	.open-release-button :global(.release-github-logo) {
 		width: 18px;
 		height: 18px;
+	}
+
+	.open-release-button:hover,
+	.open-release-button:focus-visible {
+		border-color: rgba(255, 255, 255, 0.22);
+		background: rgba(255, 255, 255, 0.10);
+		color: var(--text);
+		outline: none;
 	}
 
 	.updater-error,
