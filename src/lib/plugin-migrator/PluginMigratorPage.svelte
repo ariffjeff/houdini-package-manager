@@ -665,7 +665,10 @@
 					</button>
 				{/if}
 			</header>
-			<div class="install-options">
+			<div
+				class="install-options"
+				class:guide-centered={browseMode === 'plugins-first' && !pluginFirstPluginId}
+			>
 				{#if browseMode === 'plugins-first'}
 					{#if pluginFirstPluginId}
 						{#each pluginFirstSourceOptions as install (install.id)}
@@ -916,7 +919,7 @@
 					<h2 id="migration-action-heading">Action</h2>
 				</div>
 			</header>
-			<div class="action-list">
+			<div class="action-list" class:guide-centered={actionPlugins.length === 0}>
 				{#each actionPlugins as plugin (plugin.id)}
 					<div class="action-row">
 						<strong>{plugin.name}</strong>
@@ -1331,6 +1334,14 @@
 		padding-right: 2px;
 	}
 
+	.install-options.guide-centered,
+	.action-list.guide-centered {
+		display: grid;
+		place-items: center;
+		padding-right: 0;
+		overflow: hidden;
+	}
+
 	.check-row {
 		position: relative;
 		display: flex;
@@ -1722,7 +1733,8 @@
 		grid-template-columns: 36px minmax(0, 1fr);
 		align-items: start;
 		gap: 10px;
-		margin: 4px 0;
+		width: min(260px, calc(100% - 16px));
+		margin: 0;
 		padding: 12px;
 		border: 1px solid rgba(57, 155, 130, 0.24);
 		border-radius: 6px;
