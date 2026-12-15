@@ -143,6 +143,17 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		);
 	});
 
+	it('shows a styled configure empty state with a Library link', async () => {
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Choose a plugin configuration', exact: true }))
+			.toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: 'Open Library', exact: true }))
+			.toHaveAttribute('href', '/');
+	});
+
 	it('clears only the submitted configuration, creates a job, and navigates to Installs', async () => {
 		const submitted = candidate('Demo Plugin', 'demo');
 		const staged = candidate('Staged Plugin', 'staged');

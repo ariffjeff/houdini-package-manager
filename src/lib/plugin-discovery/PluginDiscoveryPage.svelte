@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { Download, Pencil, X } from '@lucide/svelte';
+	import { Download, FolderHeart, Pencil, X } from '@lucide/svelte';
 	import type { ActivationTarget, PluginRecord } from '#lib/activation-map/types.ts';
 	import type { HoudiniInstall } from '#lib/houdini/types.ts';
 	import { setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
@@ -532,14 +532,24 @@
 {:else if loadingState === 'loading'}
 	<p class="discovery-page-message" role="status">Loading Houdini installations...</p>
 {:else if !installPlugin}
-	<p class="discovery-page-message" role="status">
-		{mode === 'configure'
-			? 'Choose a plugin configuration from the Library to start editing.'
-			: 'Choose a plugin from '}
-		{#if mode !== 'configure'}
+	{#if mode === 'configure'}
+		<section class="configure-empty-state" aria-labelledby="configure-empty-title">
+			<div class="configure-empty-icon" aria-hidden="true">
+				<FolderHeart size={24} strokeWidth={1.8} />
+			</div>
+			<h1 id="configure-empty-title">Choose a plugin configuration</h1>
+			<p>Open the Library, select an installed plugin, and start editing its current config.</p>
+			<a class="configure-empty-library-link" href={resolve('')}>
+				<FolderHeart size={16} strokeWidth={1.8} aria-hidden="true" />
+				Open Library
+			</a>
+		</section>
+	{:else}
+		<p class="discovery-page-message" role="status">
+			Choose a plugin from
 			<a href={resolve('discover')}>Discover Plugins</a> to start an installation.
-		{/if}
-	</p>
+		</p>
+	{/if}
 {:else}
 	<nav
 		class="install-queue"
@@ -615,6 +625,70 @@
 {/if}
 
 <style>
+	.configure-empty-state {
+		width: min(560px, calc(100% - 32px));
+		min-height: 320px;
+		margin: 10vh auto 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		text-align: center;
+	}
+
+	.configure-empty-icon {
+		display: grid;
+		width: 52px;
+		height: 52px;
+		margin-bottom: 4px;
+		place-items: center;
+		border: 1px solid rgba(57, 155, 130, 0.42);
+		border-radius: 50%;
+		background: rgba(57, 155, 130, 0.1);
+		color: #55b79d;
+		box-shadow: 0 12px 30px rgba(9, 14, 15, 0.22);
+	}
+
+	.configure-empty-state h1 {
+		margin: 0;
+		font-size: 20px;
+		font-weight: 600;
+	}
+
+	.configure-empty-state p {
+		max-width: 420px;
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 13px;
+		line-height: 1.55;
+	}
+
+	.configure-empty-library-link {
+		display: inline-flex;
+		min-height: 38px;
+		margin-top: 8px;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 0 14px;
+		border: 1px solid rgba(57, 155, 130, 0.55);
+		border-radius: 6px;
+		background: #2e8065;
+		color: #f2fff9;
+		font-size: 12px;
+		font-weight: 600;
+		text-decoration: none;
+		box-shadow: 0 8px 24px rgba(9, 14, 15, 0.18);
+	}
+
+	.configure-empty-library-link:hover,
+	.configure-empty-library-link:focus-visible {
+		border-color: #55b79d;
+		background: #399b82;
+		outline: none;
+	}
+
 	.discovery-page-message {
 		width: min(1180px, calc(100% - 32px));
 		margin: 18px auto 0;
