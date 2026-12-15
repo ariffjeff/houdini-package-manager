@@ -671,23 +671,28 @@
 			>
 				{#if browseMode === 'plugins-first'}
 					{#if pluginFirstPluginId}
-						{#each pluginFirstSourceOptions as install (install.id)}
-							<label class="check-row toggle-card">
-								<input
-									type="radio"
-									name="plugin-first-source"
-									checked={sourceInstallForPlugin(pluginFirstPluginId) === install.id}
-									disabled={migrationState === 'working'}
-									onchange={() => selectPluginFirstSource(pluginFirstPluginId, install.id)}
-								/>
-								<span>
-									<strong>{install.label}</strong>
-									<small>{install.version} · {install.platform}</small>
-								</span>
-							</label>
-						{:else}
-							<p class="empty-copy">This plugin has no source config in the scanned installs.</p>
-						{/each}
+						{#key pluginFirstPluginId}
+							{#each pluginFirstSourceOptions as install, index (install.id)}
+								<label
+									class="check-row toggle-card source-plugin-card"
+									style={`--source-card-delay: ${Math.min(index * 24, 96)}ms`}
+								>
+									<input
+										type="radio"
+										name="plugin-first-source"
+										checked={sourceInstallForPlugin(pluginFirstPluginId) === install.id}
+										disabled={migrationState === 'working'}
+										onchange={() => selectPluginFirstSource(pluginFirstPluginId, install.id)}
+									/>
+									<span>
+										<strong>{install.label}</strong>
+										<small>{install.version} · {install.platform}</small>
+									</span>
+								</label>
+							{:else}
+								<p class="empty-copy">This plugin has no source config in the scanned installs.</p>
+							{/each}
+						{/key}
 					{:else}
 						<div class="flow-guide flow-guide-source" role="status">
 							<span class="flow-guide-icon" aria-hidden="true">
@@ -1469,6 +1474,31 @@
 	.toggle-card:has(input:focus-visible) {
 		outline: 3px solid rgba(57, 155, 130, 0.26);
 		outline-offset: 1px;
+	}
+
+	.source-plugin-card {
+		opacity: 1;
+		translate: 0 0;
+		animation: source-card-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation-delay: var(--source-card-delay, 0ms);
+	}
+
+	@keyframes source-card-enter {
+		from {
+			opacity: 0;
+			translate: -10px 0;
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.source-plugin-card {
+			animation: none;
+			translate: none;
+		}
 	}
 
 	.plugin-search {
