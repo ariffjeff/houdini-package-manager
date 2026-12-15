@@ -26,7 +26,6 @@
 		readDefaultLibraryView,
 		type LibraryViewMode
 	} from '#lib/settings/library-view-settings.ts';
-	import { persistAutoCheckHpmUpdates, readAutoCheckHpmUpdates } from '#lib/settings/hpm-updater.ts';
 	import type { HpmLocalDataKind } from '#lib/settings/local-storage.ts';
 
 	let {
@@ -45,8 +44,6 @@
 	let retentionDraft = $state(String(DEFAULT_ACTIVITY_HISTORY_RETENTION));
 	let savedLibraryView = $state<LibraryViewMode>(DEFAULT_LIBRARY_VIEW);
 	let libraryViewDraft = $state<LibraryViewMode>(DEFAULT_LIBRARY_VIEW);
-	let savedAutoCheckHpmUpdates = $state(true);
-	let autoCheckHpmUpdatesDraft = $state(true);
 	let changesSaved = $state(false);
 	let isClearingLocalData = $state(false);
 	let clearLocalDataError = $state('');
@@ -54,9 +51,7 @@
 		normalizeActivityHistoryRetention(Number(retentionDraft)) !== activityHistoryRetention
 	);
 	let hasUnsavedChanges = $derived(
-		hasUnsavedRetentionChanges ||
-			libraryViewDraft !== savedLibraryView ||
-			autoCheckHpmUpdatesDraft !== savedAutoCheckHpmUpdates
+		hasUnsavedRetentionChanges || libraryViewDraft !== savedLibraryView
 	);
 	let displayedRetention = $derived(normalizeActivityHistoryRetention(Number(retentionDraft)));
 	let isRetentionNonDefault = $derived(displayedRetention !== DEFAULT_ACTIVITY_HISTORY_RETENTION);
@@ -67,8 +62,6 @@
 		retentionDraft = String(activityHistoryRetention);
 		savedLibraryView = readDefaultLibraryView(localStorage);
 		libraryViewDraft = savedLibraryView;
-		savedAutoCheckHpmUpdates = readAutoCheckHpmUpdates(localStorage);
-		autoCheckHpmUpdatesDraft = savedAutoCheckHpmUpdates;
 	});
 
 	function beginEditingRetention() {
@@ -106,8 +99,6 @@
 		}
 		savedLibraryView = persistDefaultLibraryView(localStorage, libraryViewDraft);
 		libraryViewDraft = savedLibraryView;
-		savedAutoCheckHpmUpdates = persistAutoCheckHpmUpdates(localStorage, autoCheckHpmUpdatesDraft);
-		autoCheckHpmUpdatesDraft = savedAutoCheckHpmUpdates;
 		changesSaved = true;
 	}
 
@@ -115,7 +106,6 @@
 		if (!hasUnsavedChanges) return;
 		retentionDraft = String(activityHistoryRetention);
 		libraryViewDraft = savedLibraryView;
-		autoCheckHpmUpdatesDraft = savedAutoCheckHpmUpdates;
 		editingRetention = false;
 		changesSaved = false;
 	}
@@ -256,19 +246,9 @@
 			</div>
 			<div class="setting-control hpm-updates-control">
 				<p id="hpm-updates-help">
-					Check GitHub releases when HPM starts. HPM never installs or executes a release
-					automatically.
+					Open the HPM version menu and choose Check for updates to view GitHub releases. HPM never
+					installs or executes a release automatically.
 				</p>
-				<label class="toggle-control" for="hpm-auto-check-updates">
-					<input
-						id="hpm-auto-check-updates"
-						type="checkbox"
-						bind:checked={autoCheckHpmUpdatesDraft}
-						aria-describedby="hpm-updates-help"
-						onchange={() => (changesSaved = false)}
-					/>
-					<span>Check automatically</span>
-				</label>
 			</div>
 		</section>
 
@@ -490,21 +470,6 @@
 	.hpm-updates-control p {
 		max-width: 620px;
 		margin-bottom: 0;
-	}
-	.toggle-control {
-		display: inline-flex;
-		min-width: 190px;
-		align-items: center;
-		gap: 9px;
-		color: var(--text);
-		font-size: 14px;
-		cursor: pointer;
-	}
-	.toggle-control input {
-		width: 17px;
-		height: 17px;
-		margin: 0;
-		accent-color: var(--accent-orange);
 	}
 	.section-heading,
 	.setting-control {

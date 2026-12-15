@@ -1,27 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-	fetchHpmReleases,
-	readAutoCheckHpmUpdates,
-	persistAutoCheckHpmUpdates
-} from './hpm-updater';
+import { fetchHpmReleases } from './hpm-updater';
 
 describe('HPM updater settings', () => {
-	it('defaults automatic checks on and persists the opt-out', () => {
-		const values = new Map<string, string>();
-		const storage = {
-			getItem(key: string) {
-				return values.get(key) ?? null;
-			},
-			setItem(key: string, value: string) {
-				values.set(key, value);
-			}
-		};
-
-		expect(readAutoCheckHpmUpdates(storage)).toBe(true);
-		expect(persistAutoCheckHpmUpdates(storage, false)).toBe(false);
-		expect(readAutoCheckHpmUpdates(storage)).toBe(false);
-	});
-
 	it('loads published GitHub releases and excludes drafts', async () => {
 		const fetcher = vi.fn().mockResolvedValue({
 			ok: true,

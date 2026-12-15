@@ -18,27 +18,6 @@ export type HpmRelease = {
 	published_at: string | null;
 };
 
-export function readAutoCheckHpmUpdates(storage: Pick<Storage, 'getItem'>): boolean {
-	try {
-		return storage.getItem('hpm:auto-check-updates') !== 'false';
-	} catch {
-		return true;
-	}
-}
-
-export function persistAutoCheckHpmUpdates(
-	storage: Pick<Storage, 'setItem'>,
-	enabled: boolean
-): boolean {
-	try {
-		storage.setItem('hpm:auto-check-updates', enabled ? 'true' : 'false');
-	} catch {
-		// Settings remain usable when browser storage is unavailable.
-	}
-
-	return enabled;
-}
-
 export function isHpmRelease(value: unknown): value is HpmRelease {
 	if (!value || typeof value !== 'object') return false;
 	const release = value as Partial<HpmRelease>;

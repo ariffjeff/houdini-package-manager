@@ -8,7 +8,6 @@ import SettingsPanel from './SettingsPanel.svelte';
 afterEach(() => {
 	cleanup();
 	localStorage.removeItem(HPM_STORAGE_KEYS.defaultLibraryView);
-	localStorage.removeItem(HPM_STORAGE_KEYS.autoCheckHpmUpdates);
 	libraryNavigationState.view = 'map';
 });
 
@@ -52,19 +51,11 @@ describe('SettingsPanel default library view', () => {
 });
 
 describe('SettingsPanel HPM updates', () => {
-	it('persists automatic update checks only after save', async () => {
+	it('shows manual update instructions', async () => {
 		render(SettingsPanel);
 
-		const toggle = page.getByRole('checkbox', { name: 'Check automatically' });
-		const saveButton = page.getByRole('button', { name: 'Save changes' });
-
-		await expect.element(toggle).toBeChecked();
-		await toggle.click();
-		await expect.element(saveButton).toBeEnabled();
-		expect(localStorage.getItem(HPM_STORAGE_KEYS.autoCheckHpmUpdates)).toBeNull();
-
-		await saveButton.click();
-
-		expect(localStorage.getItem(HPM_STORAGE_KEYS.autoCheckHpmUpdates)).toBe('false');
+		await expect
+			.element(page.getByText(/Open the HPM version menu and choose Check for updates/))
+			.toBeInTheDocument();
 	});
 });

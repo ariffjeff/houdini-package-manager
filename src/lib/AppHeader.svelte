@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { BookOpen } from '@lucide/svelte';
 	import GithubLogo from '#lib/assets/GithubLogo.svelte';
@@ -8,7 +7,6 @@
 	import {
 		CURRENT_HPM_VERSION,
 		fetchHpmReleases,
-		readAutoCheckHpmUpdates,
 		type HpmRelease
 	} from '#lib/settings/hpm-updater.ts';
 
@@ -23,10 +21,6 @@
 	let selectedRelease = $derived(
 		releases.find((release) => release.id === selectedReleaseId) ?? releases[0] ?? null
 	);
-
-	onMount(() => {
-		if (readAutoCheckHpmUpdates(localStorage)) void refreshReleases();
-	});
 
 	async function refreshReleases() {
 		updaterLoading = true;
@@ -45,7 +39,6 @@
 
 	function openUpdater() {
 		updaterOpen = true;
-		if (releases.length === 0 && !updaterLoading) void refreshReleases();
 	}
 
 	function closeUpdater() {
@@ -176,7 +169,7 @@
 						onclick={() => void refreshReleases()}
 						disabled={updaterLoading}
 					>
-						{updaterLoading ? 'Checking...' : 'Refresh'}
+						{updaterLoading ? 'Checking...' : 'Check for updates'}
 					</button>
 				</div>
 

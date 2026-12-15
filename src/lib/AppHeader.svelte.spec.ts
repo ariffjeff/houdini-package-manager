@@ -2,11 +2,8 @@ import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import AppHeader from './AppHeader.svelte';
-import { HPM_STORAGE_KEYS } from './settings/local-storage';
-
 afterEach(() => {
 	cleanup();
-	localStorage.removeItem(HPM_STORAGE_KEYS.autoCheckHpmUpdates);
 });
 
 describe('AppHeader.svelte', () => {
@@ -39,7 +36,6 @@ describe('AppHeader.svelte', () => {
 	});
 
 	it('shows the current HPM version and opens the release updater', async () => {
-		localStorage.setItem(HPM_STORAGE_KEYS.autoCheckHpmUpdates, 'false');
 		render(AppHeader, { activeSection: 'library' });
 
 		const updaterButton = page.getByRole('button', { name: /HPM v/i });
@@ -52,6 +48,9 @@ describe('AppHeader.svelte', () => {
 			.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('button', { name: 'Close HPM updater' }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Check for updates' }))
 			.toBeInTheDocument();
 	});
 });
