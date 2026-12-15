@@ -674,7 +674,7 @@
 						{#key pluginFirstPluginId}
 							{#each pluginFirstSourceOptions as install, index (install.id)}
 								<label
-									class="check-row toggle-card source-plugin-card"
+									class="check-row toggle-card source-toggle-card source-plugin-card"
 									style={`--source-card-delay: ${Math.min(index * 24, 96)}ms`}
 								>
 									<input
@@ -1474,6 +1474,19 @@
 	.toggle-card:has(input:focus-visible) {
 		outline: 3px solid rgba(57, 155, 130, 0.26);
 		outline-offset: 1px;
+	}
+
+	.source-toggle-card::before {
+		border-radius: 50%;
+	}
+
+	.source-toggle-card::after {
+		width: 10px;
+		height: 10px;
+		border: 0;
+		border-radius: 50%;
+		background: #f2fff9;
+		transform: translate(-50%, -50%);
 	}
 
 	.source-plugin-card {
