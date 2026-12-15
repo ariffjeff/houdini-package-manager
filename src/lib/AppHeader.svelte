@@ -211,14 +211,16 @@
 						{#if lastCheckedLabel}
 							<span class="last-checked">{lastCheckedLabel}</span>
 						{/if}
-						<button
-							type="button"
-							class="check-button"
-							onclick={() => void refreshReleases()}
-							disabled={updaterLoading}
-						>
-							{updaterLoading ? 'Checking...' : 'Check for updates'}
-						</button>
+						{#if updateCheckComplete || updaterLoading || updaterError}
+							<button
+								type="button"
+								class="check-button"
+								onclick={() => void refreshReleases()}
+								disabled={updaterLoading}
+							>
+								{updaterLoading ? 'Checking...' : 'Check for updates'}
+							</button>
+						{/if}
 					</div>
 				</section>
 
@@ -241,11 +243,14 @@
 						</button>
 					</div>
 				{:else if !updateCheckComplete}
-					<div class="updater-state updater-ready">
-						<div>
-							<strong>Ready to check</strong>
-							<p>Compare your installed build with every published HPM release.</p>
-						</div>
+					<div class="updater-ready">
+						<button
+							type="button"
+							class="initial-check-button"
+							onclick={() => void refreshReleases()}
+						>
+							Check for updates
+						</button>
 					</div>
 				{:else if latestReleaseInstalled}
 					<div class="updater-state updater-current" role="status">
@@ -702,7 +707,32 @@
 	}
 
 	.updater-ready {
-		min-height: 58px;
+		height: calc(100% - 52px);
+		display: grid;
+		place-items: center;
+	}
+
+	.initial-check-button {
+		min-width: 220px;
+		height: 52px;
+		padding: 0 22px;
+		border: 1px solid rgba(139, 208, 166, 0.62);
+		border-radius: 8px;
+		background: rgba(139, 208, 166, 0.14);
+		color: #c7efd7;
+		font-size: 14px;
+		font-weight: 700;
+		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+		cursor: pointer;
+	}
+
+	.initial-check-button:hover,
+	.initial-check-button:focus-visible {
+		border-color: #8bd0a6;
+		background: rgba(139, 208, 166, 0.22);
+		color: #e2f7ea;
+		box-shadow: 0 12px 34px rgba(139, 208, 166, 0.08);
+		outline: none;
 	}
 
 	.release-browser {

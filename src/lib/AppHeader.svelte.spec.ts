@@ -43,7 +43,6 @@ describe('AppHeader.svelte', () => {
 		await updaterButton.click();
 
 		await expect.element(page.getByRole('heading', { name: /Installed: v/i })).toBeInTheDocument();
-		await expect.element(page.getByText('Ready to check')).toBeInTheDocument();
 		await expect
 			.element(page.getByRole('button', { name: 'Close HPM updater' }))
 			.toBeInTheDocument();
