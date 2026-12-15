@@ -327,6 +327,9 @@
 	}
 
 	.updater-dialog {
+		position: relative;
+		left: auto;
+		right: auto;
 		width: min(460px, calc(100vw - 32px));
 		max-height: calc(100dvh - 96px);
 		overflow-y: auto;
