@@ -153,11 +153,16 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-		await page.getByRole('checkbox', { name: 'Enable Path key' }).click();
+		await page.getByRole('button', { name: 'Path: Choose plugin destination' }).click();
 		await expect
 			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
 			.toHaveAttribute('aria-pressed', 'true');
 		await expect.element(page.getByRole('checkbox', { name: 'Enable Path key' })).toBeChecked();
+		await page.getByRole('checkbox', { name: 'Enable Path key' }).click();
+		await expect
+			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
+			.toHaveAttribute('aria-pressed', 'false');
+		await expect.element(page.getByRole('checkbox', { name: 'Enable Path key' })).not.toBeChecked();
 	});
 
 	it('makes the entire HPM metadata card toggleable', async () => {

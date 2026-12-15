@@ -134,6 +134,7 @@
 	let livePathValidationTimeout: number | null = null;
 	let livePathValidationRequest = 0;
 	let applyConfigPreviewOpen = $state(false);
+	let observedApplyAddPathFix = false;
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let initialPackageFile = $state('');
@@ -597,6 +598,13 @@
 		const snapshot = configureStateSnapshot();
 		if (snapshot) onConfigureStateChange?.(snapshot);
 	});
+	$effect(() => {
+		const applied = manifestFixState.applyAddPathFix;
+		if (!applied && observedApplyAddPathFix && draft.manifestTextInitial) {
+			updateManifestText(draft.manifestTextInitial, true);
+		}
+		observedApplyAddPathFix = applied;
+	});
 	onDestroy(() => {
 		const snapshot = configureStateSnapshot();
 		if (snapshot) onConfigureStateChange?.(snapshot);
@@ -808,13 +816,30 @@
 
 	function updateManifestConfig(nextConfig: Record<string, unknown>) {
 		if (!effectiveManifestConfig) return;
+		const hadUnrecognizedConfig = manifestIssues.some(
+			(issue) => issue.code === 'unrecognized-config'
+		);
+		const nextHasPathValue =
+			['path', 'hpath', 'HOUDINI_PATH'].some((key) =>
+				Object.prototype.hasOwnProperty.call(nextConfig, key)
+			) ||
+			(Array.isArray(nextConfig.env)
+				? nextConfig.env.some(
+						(entry) =>
+							!!entry &&
+							typeof entry === 'object' &&
+							Object.prototype.hasOwnProperty.call(entry, 'HOUDINI_PATH')
+					)
+				: !!nextConfig.env &&
+					typeof nextConfig.env === 'object' &&
+					Object.prototype.hasOwnProperty.call(nextConfig.env, 'HOUDINI_PATH'));
 		const nextText = updatePackageConfigText(
 			effectiveManifestInspectionText,
 			effectiveManifestConfig,
 			nextConfig
 		);
-		manifestFixState.applyAddPathFix = false;
 		updateManifestText(nextText, true);
+		manifestFixState.applyAddPathFix = hadUnrecognizedConfig && nextHasPathValue;
 	}
 
 	function setManifestEditMode(nextMode: ManifestEditMode) {
