@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { Download, FolderHeart, Pencil, X } from '@lucide/svelte';
+	import { Download, FolderHeart, Pencil, Search, X } from '@lucide/svelte';
 	import type { ActivationTarget, PluginRecord } from '#lib/activation-map/types.ts';
 	import type { HoudiniInstall } from '#lib/houdini/types.ts';
 	import { setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
@@ -292,14 +292,14 @@
 	function persistConfigureState(state: ConfigureDialogPersistedState) {
 		const candidate = pluginDiscoveryState.installCandidate;
 		if (!candidate) return;
+		const key = installKey(candidate);
+		persistConfigureDraft(key, state);
 		if (
 			candidate.configureState &&
 			JSON.stringify(candidate.configureState) === JSON.stringify(state)
 		) {
 			return;
 		}
-		const key = installKey(candidate);
-		persistConfigureDraft(key, state);
 		const updatedCandidate = { ...candidate, configureState: state };
 		pluginDiscoveryState.installCandidate = updatedCandidate;
 		pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map((queuedCandidate) =>
@@ -549,7 +549,7 @@
 					Open Library
 				</a>
 				<a class="configure-empty-discover-link" href={resolve('discover')}>
-					<Download size={16} strokeWidth={1.8} aria-hidden="true" />
+					<Search size={16} strokeWidth={1.8} aria-hidden="true" />
 					Discover plugins
 				</a>
 			</div>
@@ -706,19 +706,20 @@
 		justify-content: center;
 		gap: 8px;
 		padding: 0 14px;
-		border: 1px solid var(--line-strong);
+		border: 1px solid rgba(57, 155, 130, 0.55);
 		border-radius: 6px;
-		background: rgba(255, 255, 255, 0.035);
-		color: var(--text);
+		background: #2e8065;
+		color: #f2fff9;
 		font-size: 12px;
 		font-weight: 600;
 		text-decoration: none;
+		box-shadow: 0 8px 24px rgba(9, 14, 15, 0.18);
 	}
 
 	.configure-empty-discover-link:hover,
 	.configure-empty-discover-link:focus-visible {
-		border-color: rgba(57, 155, 130, 0.55);
-		background: rgba(57, 155, 130, 0.09);
+		border-color: #55b79d;
+		background: #399b82;
 		outline: none;
 	}
 
