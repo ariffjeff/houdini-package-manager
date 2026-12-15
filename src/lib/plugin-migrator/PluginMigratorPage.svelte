@@ -1395,7 +1395,6 @@
 		bottom: 6px;
 		left: 8px;
 		display: grid;
-		width: 100%;
 		height: 28px;
 		align-items: center;
 		grid-template-columns: 48px 18px minmax(54px, 1fr);
