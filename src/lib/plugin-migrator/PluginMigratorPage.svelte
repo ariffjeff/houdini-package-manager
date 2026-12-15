@@ -761,7 +761,15 @@
 										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
 								/>
 							{/if}
-							<span class="plugin-row-copy">
+							<span
+								class="plugin-row-copy"
+								role="presentation"
+								onclick={(event) => {
+									if (browseMode !== 'plugins-first') return;
+									event.stopPropagation();
+									loadPluginMigration(plugin.id);
+								}}
+							>
 								<strong>{plugin.name}</strong>
 								<small>{plugin.packageFile}</small>
 							</span>
