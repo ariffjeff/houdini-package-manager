@@ -1074,6 +1074,7 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('textbox', { name: 'Corrected package manifest JSON' }))
 			.toHaveValue(restoredManifest);
+		await expect.element(page.getByText('Plugin destination', { exact: true })).toBeInTheDocument();
 		await vi.waitFor(() =>
 			expect(onConfigureStateChange).toHaveBeenCalledWith(
 				expect.objectContaining({

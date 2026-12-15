@@ -704,6 +704,10 @@
 					editContext?.currentVersion ??
 					'')
 				: '';
+		const baselineDestinationChoice = remoteSourceOptions.includes(configuredDestination)
+			? configuredDestination
+			: 'custom';
+		const baselineManifestConfig = parseManifestObject(manifestText);
 		draft = {
 			packageFile,
 			version:
@@ -748,19 +752,23 @@
 			manifestFixState.legacyPathAlias = initialConfigureState.manifestFixState.legacyPathAlias;
 		}
 		initialPackageFile = packageFile;
-		initialDraftVersion = draft.version;
-		initialSelectedInstallIds = [...draft.selectedInstallIds];
-		initialDestinationChoice = draft.destinationChoice;
-		initialCustomDestination = draft.customDestination;
-		initialIncludeHpmMetadata = includeHpmMetadata;
-		initialManifestConfig = manifestConfig
-			? (JSON.parse(JSON.stringify(manifestConfig)) as Record<string, unknown>)
+		initialDraftVersion =
+			mode === 'edit'
+				? currentVersion || visibleVersions[0]?.value || ''
+				: (visibleVersions[0]?.value ?? '');
+		initialSelectedInstallIds =
+			mode === 'edit' && editContext?.installId ? [editContext.installId] : [];
+		initialDestinationChoice = baselineDestinationChoice;
+		initialCustomDestination = configuredDestination;
+		initialIncludeHpmMetadata = mode === 'edit' ? false : true;
+		initialManifestConfig = baselineManifestConfig
+			? (JSON.parse(JSON.stringify(baselineManifestConfig)) as Record<string, unknown>)
 			: null;
-		initialApplySourcePathFix = manifestFixState.applySourcePathFix;
-		initialApplyPathAliasFix = manifestFixState.applyPathAliasFix;
-		initialApplyPathAliasLocationFix = manifestFixState.applyPathAliasLocationFix;
-		initialMigrateLegacyPath = manifestFixState.migrateLegacyPath;
-		scheduleLivePathValidation(manifestText);
+		initialApplySourcePathFix = false;
+		initialApplyPathAliasFix = false;
+		initialApplyPathAliasLocationFix = false;
+		initialMigrateLegacyPath = false;
+		scheduleLivePathValidation(draft.manifestText);
 	}
 
 	function selectPackageFile(packageFile: string) {
