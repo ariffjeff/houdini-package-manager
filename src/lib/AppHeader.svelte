@@ -438,7 +438,7 @@
 	.open-release-button:hover,
 	.open-release-button:focus-visible {
 		border-color: rgba(255, 255, 255, 0.22);
-		background: rgba(255, 255, 255, 0.10);
+		background: rgba(255, 255, 255, 0.1);
 		color: var(--text);
 		outline: none;
 	}
