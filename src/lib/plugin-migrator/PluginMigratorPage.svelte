@@ -1428,6 +1428,7 @@
 
 	.plugin-migration-route {
 		position: absolute;
+		z-index: 8;
 		right: 42px;
 		bottom: 6px;
 		left: 8px;
@@ -1488,6 +1489,7 @@
 
 	.plugin-setup-button {
 		position: absolute;
+		z-index: 10;
 		top: 0;
 		right: 0;
 		bottom: 0;
