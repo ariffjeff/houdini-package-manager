@@ -1299,6 +1299,9 @@
 
 	.plugin-search {
 		display: flex;
+		box-sizing: border-box;
+		height: 34px;
+		flex: 0 0 34px;
 		align-items: center;
 		gap: 8px;
 		min-height: 34px;
@@ -1318,6 +1321,7 @@
 
 	.plugin-search input {
 		width: 100%;
+		height: 18px;
 		border: 0;
 		outline: 0;
 		background: transparent;
