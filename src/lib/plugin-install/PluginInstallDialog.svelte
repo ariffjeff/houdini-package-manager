@@ -135,6 +135,7 @@
 	let livePathValidationRequest = 0;
 	let applyConfigPreviewOpen = $state(false);
 	let observedApplyAddPathFix = false;
+	let observedApplyJsonSyntaxFix = false;
 	let showNonTaggedCommits = $state(false);
 	let versionQuery = $state('');
 	let initialPackageFile = $state('');
@@ -604,6 +605,14 @@
 			updateManifestText(draft.manifestTextInitial, true);
 		}
 		observedApplyAddPathFix = applied;
+	});
+	$effect(() => {
+		const applied = manifestFixState.applyJsonSyntaxFix;
+		if (!applied && observedApplyJsonSyntaxFix) {
+			manifestFixState.applyAddPathFix = false;
+			if (draft.manifestTextInitial) updateManifestText(draft.manifestTextInitial, true);
+		}
+		observedApplyJsonSyntaxFix = applied;
 	});
 	onDestroy(() => {
 		const snapshot = configureStateSnapshot();

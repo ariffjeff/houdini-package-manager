@@ -292,6 +292,44 @@ describe('PluginInstallDialog.svelte', () => {
 		expect(document.body.textContent).toContain('"hpm"');
 	});
 
+	it('disables dependent Path autofix when JSON syntax autofix is disabled', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}',
+					recognized: true,
+					fatal: false,
+					issues: [
+						{ code: 'invalid-json', severity: 'fatal', message: 'Invalid JSON.' },
+						{
+							code: 'unrecognized-config',
+							severity: 'warning',
+							message: 'No standard Houdini package keys were found.'
+						}
+					]
+				}
+			}
+		});
+
+		const syntaxFix = page.getByRole('checkbox', { name: 'Insert missing comma separators' });
+		await syntaxFix.click();
+		const pathFix = page.getByRole('checkbox', { name: 'Enable Path key' });
+		await pathFix.click();
+		await expect.element(pathFix).toBeChecked();
+
+		await syntaxFix.click();
+		await expect
+			.element(page.getByText('Enable Path key', { exact: true }))
+			.not.toBeInTheDocument();
+	});
+
 	it('keeps Apply config clickable when config issues exist', async () => {
 		renderDialog(vi.fn(), {
 			mode: 'edit',
