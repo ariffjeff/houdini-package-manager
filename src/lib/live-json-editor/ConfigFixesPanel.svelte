@@ -138,7 +138,7 @@
 					{:else if manifestDraftError}
 						<p class="config-warning-error">{manifestDraftError}</p>
 					{/if}
-					{#if manifestIssues.some((issue) => issue.code === 'unrecognized-config')}
+					{#if manifestIssues.some((issue) => issue.code === 'unrecognized-config') || state.applyAddPathFix}
 						<label class="config-fix-toggle">
 							<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
 							<span>Enable Path key</span>

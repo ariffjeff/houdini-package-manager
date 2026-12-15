@@ -87,127 +87,153 @@
 			{#each manifestIssues as issue (issue.code)}
 				{#if issue.code !== 'invalid-json'}
 					<tr
-					class={[
-						{
-							'hpm-controller-highlight':
-								(issue.code === 'deprecated-path' &&
-									highlightedControllerId === 'deprecated-path') ||
-								(issue.code === 'path-alias-conflict' &&
-									highlightedControllerId === 'path-alias-conflict') ||
-								(issue.code === 'path-alias-location' &&
-									highlightedControllerId === 'path-alias-location')
-						}
-					]}
-				>
-					<td class:has-fatal={issue.severity === 'fatal'}>
-						<div class="config-table-issue">
-							{#if issueApplied(issue)}
-								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
-							{:else}
-								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
-							{/if}
-							<span>{issue.message}</span>
-						</div>
-					</td>
-					<td>
-						{#if issue.code === 'path-alias-location' && state.pathAliasLocationIssue}
-							<label class="config-fix-toggle">
-								<input type="checkbox" bind:checked={state.applyPathAliasLocationFix} {disabled} />
-								<span>Normalize path alias locations</span>
-							</label>
-						{:else if issue.code === 'path-alias-conflict' && state.pathAliasConflict}
-							<div class="config-table-fix">
-								<label class="config-fix-toggle">
-									<input type="checkbox" bind:checked={state.applyPathAliasFix} {disabled} />
-									<span>Resolve duplicate path aliases</span>
-								</label>
-								<p>{pathAliasConflictDescription(state.pathAliasConflict)}</p>
-								{#if state.applyPathAliasFix}
-									<div
-										class="config-alias-options"
-										role="radiogroup"
-										aria-label="Path alias resolution"
-									>
-										{#if !state.pathAliasConflict.houdiniPathUsedAsVariable}
-											<label>
-												<input
-													type="radio"
-													name={`${idPrefix}-path-alias`}
-													value="keep-hpath"
-													bind:group={state.pathAliasResolution}
-													{disabled}
-												/>
-												<span>Keep <code>hpath</code></span>
-											</label>
-										{/if}
-										{#if !state.pathAliasConflict.hpathUsedAsVariable}
-											<label>
-												<input
-													type="radio"
-													name={`${idPrefix}-path-alias`}
-													value="keep-HOUDINI_PATH"
-													bind:group={state.pathAliasResolution}
-													{disabled}
-												/>
-												<span>Keep <code>HOUDINI_PATH</code></span>
-											</label>
-										{/if}
-										{#if state.pathAliasConflict.hpathUsedAsVariable}
-											<label>
-												<input
-													type="radio"
-													name={`${idPrefix}-path-alias`}
-													value="replace-HOUDINI_PATH"
-													bind:group={state.pathAliasResolution}
-													{disabled}
-												/>
-												<span>Replace <code>$hpath</code> references</span>
-											</label>
-										{/if}
-										{#if state.pathAliasConflict.houdiniPathUsedAsVariable}
-											<label>
-												<input
-													type="radio"
-													name={`${idPrefix}-path-alias`}
-													value="replace-hpath"
-													bind:group={state.pathAliasResolution}
-													{disabled}
-												/>
-												<span>Replace <code>$HOUDINI_PATH</code> references</span>
-											</label>
-										{/if}
-									</div>
+						class={[
+							{
+								'hpm-controller-highlight':
+									(issue.code === 'deprecated-path' &&
+										highlightedControllerId === 'deprecated-path') ||
+									(issue.code === 'path-alias-conflict' &&
+										highlightedControllerId === 'path-alias-conflict') ||
+									(issue.code === 'path-alias-location' &&
+										highlightedControllerId === 'path-alias-location')
+							}
+						]}
+					>
+						<td class:has-fatal={issue.severity === 'fatal'}>
+							<div class="config-table-issue">
+								{#if issueApplied(issue)}
+									<Check
+										class="config-applied-check"
+										size={16}
+										strokeWidth={2}
+										aria-hidden="true"
+									/>
+								{:else}
+									<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 								{/if}
+								<span>{issue.message}</span>
 							</div>
-						{:else if issue.code === 'unrecognized-config'}
-							<label class="config-fix-toggle">
-								<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
-								<span>Enable Path key</span>
-							</label>
-						{:else if issue.code === 'deprecated-path' && state.config.path !== undefined}
-							<div class="config-table-fix config-deprecated-path-fix">
+						</td>
+						<td>
+							{#if issue.code === 'path-alias-location' && state.pathAliasLocationIssue}
 								<label class="config-fix-toggle">
-									<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
-									<span>Replace with</span>
-									<span class="config-fix-alias-choice">
-										<select
-											aria-label="Replacement alias for deprecated path"
-											bind:value={state.legacyPathAlias}
-											{disabled}
-										>
-											<option value="hpath">hpath</option>
-											<option value="HOUDINI_PATH">HOUDINI_PATH</option>
-										</select>
-									</span>
+									<input
+										type="checkbox"
+										bind:checked={state.applyPathAliasLocationFix}
+										{disabled}
+									/>
+									<span>Normalize path alias locations</span>
 								</label>
-							</div>
-						{:else}
-							<span class="config-table-fix-note">{issueFix(issue)}</span>
-						{/if}
-					</td>
+							{:else if issue.code === 'path-alias-conflict' && state.pathAliasConflict}
+								<div class="config-table-fix">
+									<label class="config-fix-toggle">
+										<input type="checkbox" bind:checked={state.applyPathAliasFix} {disabled} />
+										<span>Resolve duplicate path aliases</span>
+									</label>
+									<p>{pathAliasConflictDescription(state.pathAliasConflict)}</p>
+									{#if state.applyPathAliasFix}
+										<div
+											class="config-alias-options"
+											role="radiogroup"
+											aria-label="Path alias resolution"
+										>
+											{#if !state.pathAliasConflict.houdiniPathUsedAsVariable}
+												<label>
+													<input
+														type="radio"
+														name={`${idPrefix}-path-alias`}
+														value="keep-hpath"
+														bind:group={state.pathAliasResolution}
+														{disabled}
+													/>
+													<span>Keep <code>hpath</code></span>
+												</label>
+											{/if}
+											{#if !state.pathAliasConflict.hpathUsedAsVariable}
+												<label>
+													<input
+														type="radio"
+														name={`${idPrefix}-path-alias`}
+														value="keep-HOUDINI_PATH"
+														bind:group={state.pathAliasResolution}
+														{disabled}
+													/>
+													<span>Keep <code>HOUDINI_PATH</code></span>
+												</label>
+											{/if}
+											{#if state.pathAliasConflict.hpathUsedAsVariable}
+												<label>
+													<input
+														type="radio"
+														name={`${idPrefix}-path-alias`}
+														value="replace-HOUDINI_PATH"
+														bind:group={state.pathAliasResolution}
+														{disabled}
+													/>
+													<span>Replace <code>$hpath</code> references</span>
+												</label>
+											{/if}
+											{#if state.pathAliasConflict.houdiniPathUsedAsVariable}
+												<label>
+													<input
+														type="radio"
+														name={`${idPrefix}-path-alias`}
+														value="replace-hpath"
+														bind:group={state.pathAliasResolution}
+														{disabled}
+													/>
+													<span>Replace <code>$HOUDINI_PATH</code> references</span>
+												</label>
+											{/if}
+										</div>
+									{/if}
+								</div>
+							{:else if issue.code === 'unrecognized-config'}
+								<label class="config-fix-toggle">
+									<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
+									<span>Enable Path key</span>
+								</label>
+							{:else if issue.code === 'deprecated-path' && state.config.path !== undefined}
+								<div class="config-table-fix config-deprecated-path-fix">
+									<label class="config-fix-toggle">
+										<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
+										<span>Replace with</span>
+										<span class="config-fix-alias-choice">
+											<select
+												aria-label="Replacement alias for deprecated path"
+												bind:value={state.legacyPathAlias}
+												{disabled}
+											>
+												<option value="hpath">hpath</option>
+												<option value="HOUDINI_PATH">HOUDINI_PATH</option>
+											</select>
+										</span>
+									</label>
+								</div>
+							{:else}
+								<span class="config-table-fix-note">{issueFix(issue)}</span>
+							{/if}
+						</td>
 					</tr>
 				{/if}
 			{/each}
+
+			{#if state.applyAddPathFix && !manifestIssues.some((issue) => issue.code === 'unrecognized-config')}
+				<tr>
+					<td class="has-fatal">
+						<div class="config-table-issue">
+							<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
+							<span>No standard Houdini package keys were found; a Path key was enabled.</span>
+						</div>
+					</td>
+					<td>
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
+							<span>Enable Path key</span>
+						</label>
+					</td>
+				</tr>
+			{/if}
 
 			{#if manifestUninspected}
 				<tr>
