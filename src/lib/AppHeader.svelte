@@ -53,13 +53,7 @@
 	);
 	let lastCheckedLabel = $derived(
 		lastCheckedAt
-			? lastCheckedAt.toLocaleString([], {
-					year: 'numeric',
-					month: 'short',
-					day: 'numeric',
-					hour: 'numeric',
-					minute: '2-digit'
-				})
+			? `${formatDatePart(lastCheckedAt)} · ${lastCheckedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
 			: 'Never'
 	);
 
@@ -102,11 +96,14 @@
 
 	function formatReleaseDate(value: string | null) {
 		if (!value) return 'Publication date unavailable';
-		return new Date(value).toLocaleDateString([], {
-			year: 'numeric',
-			month: 'short',
-			day: 'numeric'
-		});
+		return formatDatePart(new Date(value));
+	}
+
+	function formatDatePart(value: Date) {
+		const day = String(value.getDate()).padStart(2, '0');
+		const month = value.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+		const year = value.getFullYear();
+		return `${day} ${month} ${year}`;
 	}
 
 	function handleUpdaterBackdrop(event: MouseEvent) {
