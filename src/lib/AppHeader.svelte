@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { BookOpen, X } from '@lucide/svelte';
 	import GithubLogo from '#lib/assets/GithubLogo.svelte';
@@ -7,7 +8,9 @@
 	import {
 		CURRENT_HPM_VERSION,
 		fetchHpmReleases,
+		HPM_UPDATER_STATE_STORAGE_KEY,
 		isHpmUpdateAvailable,
+		isHpmRelease,
 		isHpmVersionLatest,
 		type HpmRelease
 	} from '#lib/settings/hpm-updater.ts';
@@ -57,6 +60,61 @@
 			: 'Never'
 	);
 
+	onMount(() => {
+		try {
+			const raw = localStorage.getItem(HPM_UPDATER_STATE_STORAGE_KEY);
+			if (!raw) return;
+			const cached = JSON.parse(raw) as {
+				releases?: unknown;
+				selectedReleaseId?: unknown;
+				releaseChannel?: unknown;
+				releaseQuery?: unknown;
+				lastCheckedAt?: unknown;
+			};
+			const cachedReleases = Array.isArray(cached.releases)
+				? cached.releases.filter(isHpmRelease)
+				: [];
+			if (cachedReleases.length === 0) return;
+			releases = cachedReleases;
+			updateCheckComplete = true;
+			if (
+				typeof cached.selectedReleaseId === 'number' &&
+				cachedReleases.some((release) => release.id === cached.selectedReleaseId)
+			) {
+				selectedReleaseId = cached.selectedReleaseId;
+			} else {
+				selectedReleaseId = cachedReleases[0].id;
+			}
+			if (cached.releaseChannel === 'stable' || cached.releaseChannel === 'all') {
+				releaseChannel = cached.releaseChannel;
+			}
+			if (typeof cached.releaseQuery === 'string') releaseQuery = cached.releaseQuery;
+			if (typeof cached.lastCheckedAt === 'string') {
+				const restoredDate = new Date(cached.lastCheckedAt);
+				if (!Number.isNaN(restoredDate.getTime())) lastCheckedAt = restoredDate;
+			}
+		} catch {
+			// Ignore malformed updater cache data.
+		}
+	});
+
+	function persistUpdaterState() {
+		try {
+			localStorage.setItem(
+				HPM_UPDATER_STATE_STORAGE_KEY,
+				JSON.stringify({
+					releases,
+					selectedReleaseId,
+					releaseChannel,
+					releaseQuery,
+					lastCheckedAt: lastCheckedAt?.toISOString() ?? null
+				})
+			);
+		} catch {
+			// The updater remains usable when browser storage is unavailable.
+		}
+	}
+
 	async function refreshReleases() {
 		updaterLoading = true;
 		updaterError = '';
@@ -68,6 +126,7 @@
 			}
 			updateCheckComplete = true;
 			lastCheckedAt = new Date();
+			persistUpdaterState();
 		} catch (error) {
 			updaterError = error instanceof Error ? error.message : 'Unable to check GitHub releases.';
 		} finally {
@@ -288,17 +347,24 @@
 								type="search"
 								placeholder="Search versions"
 								bind:value={releaseQuery}
+								oninput={persistUpdaterState}
 							/>
 							<div class="channel-picker" aria-label="Release channel">
 								<button
 									type="button"
 									class={{ active: releaseChannel === 'stable' }}
-									onclick={() => (releaseChannel = 'stable')}>Stable</button
+									onclick={() => {
+										releaseChannel = 'stable';
+										persistUpdaterState();
+									}}>Stable</button
 								>
 								<button
 									type="button"
 									class={{ active: releaseChannel === 'all' }}
-									onclick={() => (releaseChannel = 'all')}>All</button
+									onclick={() => {
+										releaseChannel = 'all';
+										persistUpdaterState();
+									}}>All</button
 								>
 							</div>
 							<div class="release-list" aria-label="Available releases">
@@ -306,7 +372,10 @@
 									<button
 										type="button"
 										class={['release-row', { selected: release.id === selectedReleaseId }]}
-										onclick={() => (selectedReleaseId = release.id)}
+										onclick={() => {
+											selectedReleaseId = release.id;
+											persistUpdaterState();
+										}}
 									>
 										<div>
 											<strong>{release.tag_name}</strong>

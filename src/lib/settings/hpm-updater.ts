@@ -4,6 +4,7 @@ export const HPM_RELEASES_API =
 	'https://api.github.com/repos/ariffjeff/houdini-package-manager/releases?per_page=100';
 export const HPM_REPO_RELEASES_URL =
 	'https://github.com/ariffjeff/houdini-package-manager/releases';
+export const HPM_UPDATER_STATE_STORAGE_KEY = 'hpm:updater-state';
 
 export const CURRENT_HPM_VERSION = packageJson.version;
 
