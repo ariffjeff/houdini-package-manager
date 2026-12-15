@@ -13,6 +13,20 @@ import {
 } from './config-editor';
 
 describe('config editor helpers', () => {
+	it('does not infer alias location issues from numeric package keys or stale context', () => {
+		const state = createConfigFixState(
+			{ '1000': [10, 80], '1100': [24, 96], '1200': [120, 180] },
+			{
+				pathAliasConflict: { hpathUsedAsVariable: false, houdiniPathUsedAsVariable: false },
+				pathAliasLocationIssue: { hpath: true, houdiniPath: true }
+			}
+		);
+
+		expect(state.pathAliasConflict).toBeNull();
+		expect(state.pathAliasLocationIssue).toBeNull();
+		expect(state.applyPathAliasLocationFix).toBe(false);
+	});
+
 	it('detects alias conflicts and produces a destination-bound fix plan', () => {
 		const state = createConfigFixState(
 			{

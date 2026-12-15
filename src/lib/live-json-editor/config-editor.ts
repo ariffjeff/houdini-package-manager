@@ -385,9 +385,8 @@ export function createConfigFixState(
 	config: Record<string, unknown>,
 	context: ConfigFixStateContext = {}
 ): ConfigFixState {
-	const pathAliasConflict = context.pathAliasConflict ?? findPathAliasConflict(config);
-	const pathAliasLocationIssue =
-		context.pathAliasLocationIssue ?? findPathAliasLocationIssue(config);
+	const pathAliasConflict = findPathAliasConflict(config);
+	const pathAliasLocationIssue = findPathAliasLocationIssue(config);
 	const pathAlias = configuredPathAlias(config, pathAliasConflict);
 	const defaultHpath = context.defaultHpath ?? '';
 
