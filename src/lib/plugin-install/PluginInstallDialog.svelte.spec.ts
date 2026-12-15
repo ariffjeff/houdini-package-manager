@@ -161,6 +161,15 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText('No detected issues or automatic fixes.', { exact: true }))
 			.not.toBeInTheDocument();
+		const appliedPathIssue = page
+			.getByText(
+				'No standard Houdini package keys were found; verify that this JSON file is the package manifest.',
+				{ exact: true }
+			)
+			.element();
+		expect(
+			getComputedStyle(appliedPathIssue.closest('td') as HTMLElement).backgroundColor
+		).not.toBe('rgba(223, 109, 88, 0.1)');
 		await page.getByRole('checkbox', { name: 'Enable Path key' }).click();
 		await expect
 			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))

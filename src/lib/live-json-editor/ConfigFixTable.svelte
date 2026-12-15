@@ -66,7 +66,7 @@
 		<tbody>
 			{#if state.jsonSyntaxFixText}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
-					<td class="has-fatal">
+					<td class:has-fatal={!state.applyJsonSyntaxFix}>
 						<div class="config-table-issue">
 							{#if state.applyJsonSyntaxFix}
 								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
@@ -99,7 +99,7 @@
 							}
 						]}
 					>
-						<td class:has-fatal={issue.severity === 'fatal'}>
+						<td class:has-fatal={issue.severity === 'fatal' && !issueApplied(issue)}>
 							<div class="config-table-issue">
 								{#if issueApplied(issue)}
 									<Check
@@ -220,10 +220,13 @@
 
 			{#if state.applyAddPathFix && !manifestIssues.some((issue) => issue.code === 'unrecognized-config')}
 				<tr>
-					<td class="has-fatal">
+					<td>
 						<div class="config-table-issue">
 							<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
-							<span>No standard Houdini package keys were found; a Path key was enabled.</span>
+							<span
+								>No standard Houdini package keys were found; verify that this JSON file is the
+								package manifest.</span
+							>
 						</div>
 					</td>
 					<td>
@@ -250,7 +253,9 @@
 			{/if}
 			{#if manifestDraftError && !state.jsonSyntaxFixText}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
-					<td class="has-fatal"><span class="config-table-issue">{manifestDraftError}</span></td>
+					<td class:has-fatal={!state.applyJsonSyntaxFix}
+						><span class="config-table-issue">{manifestDraftError}</span></td
+					>
 					<td><span class="config-table-fix-note">Correct the JSON in the editor above.</span></td>
 				</tr>
 			{/if}

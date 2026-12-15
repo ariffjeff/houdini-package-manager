@@ -103,7 +103,8 @@
 			{#if manifestIssues.length || manifestDraftError || manifestUninspected || state.undefinedVariableReferences.length}
 				<section
 					class="config-warnings"
-					class:has-fatal={manifestFatal || Boolean(manifestDraftError)}
+					class:has-fatal={(manifestFatal && !state.applyJsonSyntaxFix) ||
+						(Boolean(manifestDraftError) && !state.applyJsonSyntaxFix)}
 					aria-labelledby={`${idPrefix}-config-warnings-title`}
 					class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error' ||
 						highlightedControllerId === 'undefined-variable'}
