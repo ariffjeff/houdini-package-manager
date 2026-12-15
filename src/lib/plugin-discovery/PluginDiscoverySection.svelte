@@ -326,8 +326,7 @@
 											aria-pressed={isCandidateStaged(candidate)}
 											onclick={() => installCandidate(candidate)}
 										>
-											<Package size={18} strokeWidth={1.8} aria-hidden="true" />
-											{isCandidateStaged(candidate) ? 'Staged for Install' : 'Add to Installer'}
+											Configure
 											<ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
 										</button>
 									</div>

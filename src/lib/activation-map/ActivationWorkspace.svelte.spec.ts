@@ -1403,7 +1403,7 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByText('No valid Houdini package manifest was found.', { exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Add to Installer', exact: true }).click();
+		await page.getByRole('button', { name: 'Configure', exact: true }).click();
 		await expect
 			.element(page.getByRole('link', { name: 'Configure', exact: true }))
 			.toHaveAttribute('href', '/configure');
