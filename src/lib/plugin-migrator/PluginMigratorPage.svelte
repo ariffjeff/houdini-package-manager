@@ -1379,7 +1379,7 @@
 	}
 
 	.plugin-search input {
-		width: 100%;
+		width: auto;
 		height: 18px;
 		border: 0;
 		outline: 0;
@@ -1435,14 +1435,14 @@
 	}
 
 	.plugin-first-row {
-		grid-template-columns: minmax(0, 1fr) 34px;
+		display: block;
+		min-height: 56px;
 		padding: 0 34px 0 0;
 		overflow: hidden;
 	}
 
 	.plugin-first-selected-row {
 		min-height: 88px;
-		padding-bottom: 34px;
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.12);
 	}
@@ -1469,11 +1469,12 @@
 	}
 
 	.plugin-card-main {
-		position: relative;
+		position: absolute;
 		z-index: 2;
+		inset: 0 34px 0 0;
 		display: grid;
 		width: 100%;
-		min-height: 56px;
+		height: 100%;
 		box-sizing: border-box;
 		grid-template-columns: 34px minmax(0, 1fr);
 		align-items: center;
