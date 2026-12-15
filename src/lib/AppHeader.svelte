@@ -7,6 +7,7 @@
 	import {
 		CURRENT_HPM_VERSION,
 		fetchHpmReleases,
+		isHpmVersionLatest,
 		type HpmRelease
 	} from '#lib/settings/hpm-updater.ts';
 
@@ -18,18 +19,24 @@
 	let selectedReleaseId = $state<number | null>(null);
 	let updaterLoading = $state(false);
 	let updaterError = $state('');
+	let updateCheckComplete = $state(false);
 	let selectedRelease = $derived(
 		releases.find((release) => release.id === selectedReleaseId) ?? releases[0] ?? null
+	);
+	let latestReleaseInstalled = $derived(
+		updateCheckComplete && isHpmVersionLatest(CURRENT_HPM_VERSION, releases[0]?.tag_name)
 	);
 
 	async function refreshReleases() {
 		updaterLoading = true;
 		updaterError = '';
+		updateCheckComplete = false;
 		try {
 			releases = await fetchHpmReleases();
 			if (!releases.some((release) => release.id === selectedReleaseId)) {
 				selectedReleaseId = releases[0]?.id ?? null;
 			}
+			updateCheckComplete = true;
 		} catch (error) {
 			updaterError = error instanceof Error ? error.message : 'Unable to check GitHub releases.';
 		} finally {
@@ -172,6 +179,10 @@
 						{updaterLoading ? 'Checking...' : 'Check for updates'}
 					</button>
 				</div>
+
+				{#if latestReleaseInstalled}
+					<p class="updater-status" role="status">Latest version installed</p>
+				{/if}
 
 				{#if updaterError}
 					<p class="updater-error" role="alert">{updaterError}</p>
@@ -424,6 +435,12 @@
 	.updater-empty {
 		margin: 18px 0 0;
 		color: var(--text-dim);
+	}
+
+	.updater-status {
+		margin: 12px 0 0;
+		color: #8bd0a6;
+		font-size: 12px;
 	}
 
 	.updater-error {

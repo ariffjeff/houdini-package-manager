@@ -7,6 +7,14 @@ export const HPM_REPO_RELEASES_URL =
 
 export const CURRENT_HPM_VERSION = packageJson.version;
 
+export function isHpmVersionLatest(
+	currentVersion: string,
+	latestTagName: string | undefined
+): boolean {
+	if (!latestTagName) return false;
+	return latestTagName.replace(/^v/i, '').toLowerCase() === currentVersion.toLowerCase();
+}
+
 export type HpmRelease = {
 	id: number;
 	tag_name: string;
