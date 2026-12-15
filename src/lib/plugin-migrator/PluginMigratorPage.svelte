@@ -1340,7 +1340,7 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 8px;
 		min-height: 64px;
-		padding: 5px 8px;
+		padding: 6px 8px;
 		border: 1px solid rgba(211, 232, 225, 0.08);
 		border-radius: 5px;
 		background: rgba(255, 255, 255, 0.025);
@@ -1353,17 +1353,18 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
-		grid-template-rows: 56px;
-		row-gap: 4px;
-		height: 56px;
+		grid-template-rows: auto;
+		row-gap: 0;
+		height: auto;
 		min-height: 56px;
 		overflow: hidden;
 	}
 
 	.plugin-first-selected-row {
-		grid-template-rows: 56px 28px;
-		height: 88px;
-		min-height: 88px;
+		grid-template-rows: auto 28px;
+		row-gap: 4px;
+		height: auto;
+		min-height: 84px;
 		overflow: visible;
 	}
 
