@@ -1353,24 +1353,24 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
-		grid-template-rows: auto;
-		row-gap: 0;
-		height: auto;
+		grid-template-rows: 56px;
+		height: 56px;
 		min-height: 56px;
 		overflow: hidden;
 	}
 
 	.plugin-first-selected-row {
-		grid-template-rows: auto 28px;
-		row-gap: 4px;
-		height: auto;
-		min-height: 84px;
-		overflow: visible;
+		grid-template-rows: 56px;
+		height: 96px;
+		min-height: 96px;
+		overflow: hidden;
 	}
 
 	.plugin-migration-route {
-		grid-column: 1 / -1;
-		grid-row: 2;
+		position: absolute;
+		right: 8px;
+		bottom: 6px;
+		left: 8px;
 		display: grid;
 		width: 100%;
 		height: 28px;
