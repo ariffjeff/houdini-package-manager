@@ -127,6 +127,13 @@
 		void loadConfigPreview(pluginId, sourceInstallId);
 	}
 
+	function deselectPluginSetup(pluginId: string) {
+		if (!selectedPluginIds.includes(pluginId)) return;
+		togglePlugin(pluginId, false);
+		activePluginId = '';
+		clearPreview();
+	}
+
 	let sourceInstallChoices = $derived(migrationInstalls);
 	let selectableSourceInstallIds = $derived(sourceInstallChoices.map((install) => install.id));
 	let activeSourceInstallFilterIds = $derived(sourceInstallFilterIds ?? selectableSourceInstallIds);
@@ -330,6 +337,7 @@
 				: sourceInstallsForPlugin(pluginId)[0];
 		if (!sourceInstall) return;
 		if (browseMode === 'plugins-first') {
+			activePluginId = checked ? pluginId : activePluginId === pluginId ? '' : activePluginId;
 			selectedPluginIds = checked
 				? [...new Set([...selectedPluginIds, pluginId])]
 				: selectedPluginIds.filter((id) => id !== pluginId);
@@ -800,9 +808,9 @@
 									type="button"
 									class="plugin-setup-button"
 									class:active={selectedPluginIds.includes(plugin.id)}
-									aria-label={`Load migration setup for ${plugin.name}`}
+									aria-label={`Deselect migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
-									onclick={() => loadPluginMigration(plugin.id)}
+									onclick={() => deselectPluginSetup(plugin.id)}
 								>
 									<Cog size={16} strokeWidth={1.8} aria-hidden="true" />
 								</button>
