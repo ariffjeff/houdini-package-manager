@@ -55,8 +55,14 @@
 	);
 	let lastCheckedLabel = $derived(
 		lastCheckedAt
-			? `Checked ${lastCheckedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-			: ''
+			? lastCheckedAt.toLocaleString([], {
+					year: 'numeric',
+					month: 'short',
+					day: 'numeric',
+					hour: 'numeric',
+					minute: '2-digit'
+				})
+			: 'Never'
 	);
 
 	async function refreshReleases() {
@@ -203,14 +209,11 @@
 
 			<div class="updater-body">
 				<section class="updater-toolbar" aria-label="Release check">
-					<div class="installed-version">
-						<span>Installed</span>
-						<strong>v{CURRENT_HPM_VERSION}</strong>
+					<div class="last-checked">
+						<span>Last checked</span>
+						<strong>{lastCheckedLabel}</strong>
 					</div>
 					<div class="check-controls">
-						{#if lastCheckedLabel}
-							<span class="last-checked">{lastCheckedLabel}</span>
-						{/if}
 						{#if updateCheckComplete || updaterLoading || updaterError}
 							<button
 								type="button"
@@ -568,25 +571,29 @@
 		margin-bottom: 14px;
 	}
 
-	.installed-version,
 	.check-controls {
 		display: flex;
 		align-items: center;
 	}
 
-	.installed-version {
-		gap: 7px;
-	}
-
-	.installed-version span,
 	.last-checked {
-		color: var(--text-dim);
-		font-size: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
 	}
 
-	.installed-version strong {
+	.last-checked span {
+		color: var(--text-dim);
+		font-size: 10px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	.last-checked strong {
+		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 13px;
+		font-size: 11px;
+		font-weight: 500;
 	}
 
 	.check-controls {
@@ -1096,10 +1103,6 @@
 
 		.updater-toolbar {
 			align-items: flex-start;
-		}
-
-		.last-checked {
-			display: none;
 		}
 
 		.release-browser {
