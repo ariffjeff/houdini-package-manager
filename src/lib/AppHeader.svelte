@@ -320,8 +320,8 @@
 		z-index: 100;
 		inset: 0;
 		display: grid;
-		place-items: start end;
-		padding: 72px 24px 24px;
+		place-items: center;
+		padding: 24px;
 		background: rgba(4, 8, 9, 0.42);
 	}
 
