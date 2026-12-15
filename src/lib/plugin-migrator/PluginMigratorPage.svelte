@@ -672,7 +672,7 @@
 				{#if browseMode === 'plugins-first'}
 					{#if pluginFirstPluginId}
 						{#each pluginFirstSourceOptions as install (install.id)}
-							<label class="check-row">
+							<label class="check-row toggle-card">
 								<input
 									type="radio"
 									name="plugin-first-source"
@@ -984,7 +984,7 @@
 			<div class="install-options">
 				{#each migrationInstalls as install (install.id)}
 					<label
-						class="check-row destination-row"
+						class="check-row destination-row toggle-card"
 						class:destination-disabled={browseMode === 'plugins-first' &&
 							install.id === pluginFirstSourceId}
 					>
@@ -1258,6 +1258,7 @@
 	}
 
 	.flow-column {
+		position: relative;
 		display: flex;
 		min-width: 0;
 		min-height: 0;
@@ -1336,7 +1337,10 @@
 
 	.install-options.guide-centered,
 	.action-list.guide-centered {
+		position: relative;
 		display: grid;
+		flex: 1 1 auto;
+		height: 100%;
 		place-items: center;
 		padding-right: 0;
 		overflow: hidden;
@@ -1403,6 +1407,68 @@
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 10px;
+	}
+
+	.toggle-card {
+		position: relative;
+		min-height: 44px;
+		box-sizing: border-box;
+		padding: 7px 8px 7px 42px;
+	}
+
+	.toggle-card input {
+		position: absolute;
+		inset: 0 auto 0 0;
+		z-index: 2;
+		width: 34px;
+		height: 100%;
+		margin: 0;
+		cursor: pointer;
+		opacity: 0;
+	}
+
+	.toggle-card::before {
+		position: absolute;
+		top: 6px;
+		bottom: 6px;
+		left: 4px;
+		width: 22px;
+		box-sizing: border-box;
+		border: 1px solid var(--line-strong);
+		border-radius: 4px;
+		background: rgba(8, 14, 16, 0.5);
+		content: '';
+		transition:
+			background 140ms ease,
+			border-color 140ms ease;
+	}
+
+	.toggle-card::after {
+		position: absolute;
+		top: 50%;
+		left: 15px;
+		width: 6px;
+		height: 11px;
+		border: solid #f2fff9;
+		border-width: 0 2px 2px 0;
+		content: '';
+		opacity: 0;
+		transform: translate(-50%, -58%) rotate(45deg);
+		transition: opacity 140ms ease;
+	}
+
+	.toggle-card:has(input:checked)::before {
+		border-color: #3d9b7c;
+		background: #2e8065;
+	}
+
+	.toggle-card:has(input:checked)::after {
+		opacity: 1;
+	}
+
+	.toggle-card:has(input:focus-visible) {
+		outline: 3px solid rgba(57, 155, 130, 0.26);
+		outline-offset: 1px;
 	}
 
 	.plugin-search {
@@ -1729,12 +1795,16 @@
 	}
 
 	.flow-guide {
+		position: absolute;
+		top: 50%;
+		left: 50%;
 		display: grid;
 		grid-template-columns: 36px minmax(0, 1fr);
 		align-items: start;
 		gap: 10px;
 		width: min(260px, calc(100% - 16px));
 		margin: 0;
+		transform: translate(-50%, -50%);
 		padding: 12px;
 		border: 1px solid rgba(57, 155, 130, 0.24);
 		border-radius: 6px;
