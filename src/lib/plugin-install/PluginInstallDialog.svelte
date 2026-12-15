@@ -560,10 +560,9 @@
 			selectedInstallCount === 0
 	);
 
-	onMount(resetDraft);
-	$effect(() => {
-		if (mode !== 'edit' || !draft.packageFile) return;
-		onConfigureStateChange?.({
+	function configureStateSnapshot(): ConfigureDialogPersistedState | null {
+		if (mode !== 'edit' || !draft.packageFile) return null;
+		return {
 			draft: {
 				packageFile: draft.packageFile,
 				version: draft.version,
@@ -590,9 +589,17 @@
 				migrateLegacyPath: manifestFixState.migrateLegacyPath,
 				legacyPathAlias: manifestFixState.legacyPathAlias
 			}
-		});
+		};
+	}
+
+	onMount(resetDraft);
+	$effect(() => {
+		const snapshot = configureStateSnapshot();
+		if (snapshot) onConfigureStateChange?.(snapshot);
 	});
 	onDestroy(() => {
+		const snapshot = configureStateSnapshot();
+		if (snapshot) onConfigureStateChange?.(snapshot);
 		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
 	});
 
