@@ -219,15 +219,24 @@
 						{#if selectedRelease.body}
 							<p class="release-notes">{selectedRelease.body.slice(0, 600)}</p>
 						{/if}
-						<button
-							type="button"
-							class="open-release-button"
-							aria-label="Open release on GitHub"
-							title="Open release on GitHub"
-							onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
-						>
-							<GithubLogo class="release-github-logo" color="currentColor" aria-hidden="true" />
-						</button>
+						<div class="release-actions">
+							<button
+								type="button"
+								class="install-release-button"
+								onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
+							>
+								Install {selectedRelease.tag_name}
+							</button>
+							<button
+								type="button"
+								class="open-release-button"
+								aria-label="Open release on GitHub"
+								title="Open release on GitHub"
+								onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
+							>
+								<GithubLogo class="release-github-logo" color="currentColor" aria-hidden="true" />
+							</button>
+						</div>
 					</section>
 				{:else if !updaterLoading}
 					<p class="updater-empty">No GitHub releases are available.</p>
@@ -431,6 +440,32 @@
 		white-space: pre-wrap;
 		color: var(--text-muted);
 		font-size: 13px;
+	}
+
+	.release-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.install-release-button {
+		height: 38px;
+		padding: 0 12px;
+		border: 1px solid rgba(139, 208, 166, 0.55);
+		border-radius: 5px;
+		background: rgba(139, 208, 166, 0.14);
+		color: #b9eccd;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.install-release-button:hover,
+	.install-release-button:focus-visible {
+		border-color: #8bd0a6;
+		background: rgba(139, 208, 166, 0.22);
+		color: #d3f4e1;
+		outline: none;
 	}
 
 	.open-release-button {
