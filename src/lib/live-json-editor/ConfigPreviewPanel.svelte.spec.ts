@@ -22,6 +22,20 @@ describe('ConfigPreviewPanel.svelte', () => {
 		await expect.element(page.getByRole('button', { name: 'Config copied' })).toBeInTheDocument();
 	});
 
+	it('keeps Show evaluated enabled even when evaluation has no effect', async () => {
+		render(ConfigPreviewPanel, {
+			originalText: '',
+			previewText: '{\n  "hpath": "C:/plugins/demo"\n}',
+			evaluatedVariables: {},
+			editable: false,
+			disabled: true
+		});
+
+		await expect.element(page.getByRole('checkbox', { name: 'Show evaluated' })).toBeEnabled();
+		await page.getByRole('checkbox', { name: 'Show evaluated' }).click();
+		await expect.element(page.getByRole('checkbox', { name: 'Show evaluated' })).toBeChecked();
+	});
+
 	it('underlines errors initially and only fills the hovered matched range', async () => {
 		render(ConfigPreviewPanel, {
 			originalText: '',

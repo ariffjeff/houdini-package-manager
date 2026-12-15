@@ -71,7 +71,6 @@
 	);
 	let previewLines = $derived(diffPreviewLines(originalText, previewText));
 	let evaluatedPreviewText = $derived(evaluateConfigVariables(previewText, evaluatedVariables));
-	let canShowEvaluatedVariables = $derived(evaluatedPreviewText !== previewText);
 	let errorRanges = $derived(
 		showHighlightErrors
 			? findConfigErrorRanges(
@@ -401,7 +400,6 @@
 					type="checkbox"
 					checked={showEvaluatedVariables}
 					onchange={toggleEvaluatedVariables}
-					disabled={controlsDisabled || !canShowEvaluatedVariables}
 				/>
 				<span>Show evaluated</span>
 			</label>
