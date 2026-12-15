@@ -734,6 +734,13 @@
 						class:plugin-first-selected-row={browseMode === 'plugins-first' &&
 							selectedPluginIds.includes(plugin.id)}
 						class="plugin-row"
+						role="presentation"
+						onclick={(event) => {
+							if (browseMode !== 'plugins-first' || !available) return;
+							const target = event.target as Element;
+							if (target.closest('button, input, .plugin-migration-route')) return;
+							loadPluginMigration(plugin.id);
+						}}
 					>
 						<label class="plugin-select" class:plugin-first-select={browseMode === 'plugins-first'}>
 							{#if browseMode === 'plugins-first'}
@@ -741,6 +748,7 @@
 									type="checkbox"
 									checked={selectedPluginIds.includes(plugin.id)}
 									disabled={migrationState === 'working' || !available}
+									onclick={(event) => event.stopPropagation()}
 									onchange={(event) =>
 										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
 								/>
@@ -764,10 +772,14 @@
 								role="button"
 								tabindex="0"
 								aria-label={`Deselect migration setup for ${plugin.name}`}
-								onclick={() => deselectPluginSetup(plugin.id)}
+								onclick={(event) => {
+									event.stopPropagation();
+									deselectPluginSetup(plugin.id);
+								}}
 								onkeydown={(event) => {
 									if (event.key === 'Enter' || event.key === ' ') {
 										event.preventDefault();
+										event.stopPropagation();
 										deselectPluginSetup(plugin.id);
 									}
 								}}
@@ -822,7 +834,10 @@
 									class:active={selectedPluginIds.includes(plugin.id)}
 									aria-label={`Deselect migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
-									onclick={() => deselectPluginSetup(plugin.id)}
+									onclick={(event) => {
+										event.stopPropagation();
+										deselectPluginSetup(plugin.id);
+									}}
 								>
 									<Cog size={16} strokeWidth={1.8} aria-hidden="true" />
 								</button>
@@ -1407,6 +1422,8 @@
 		grid-template-rows: 56px;
 		padding-bottom: 34px;
 		overflow: hidden;
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.12);
 	}
 
 	.plugin-migration-route {
