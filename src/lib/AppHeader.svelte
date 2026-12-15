@@ -22,7 +22,7 @@
 	let updaterError = $state('');
 	let updateCheckComplete = $state(false);
 	let releaseQuery = $state('');
-	let releaseChannel = $state<'all' | 'stable' | 'prerelease'>('all');
+	let releaseChannel = $state<'all' | 'stable'>('stable');
 	let lastCheckedAt = $state<Date | null>(null);
 	let selectedRelease = $derived(
 		releases.find((release) => release.id === selectedReleaseId) ?? releases[0] ?? null
@@ -36,9 +36,7 @@
 	let filteredReleases = $derived(
 		releases.filter((release) => {
 			const matchesChannel =
-				releaseChannel === 'all' ||
-				(releaseChannel === 'stable' && !release.prerelease) ||
-				(releaseChannel === 'prerelease' && release.prerelease);
+				releaseChannel === 'all' || (releaseChannel === 'stable' && !release.prerelease);
 			const query = releaseQuery.trim().toLowerCase();
 			const matchesQuery =
 				!query ||
@@ -297,18 +295,13 @@
 							<div class="channel-picker" aria-label="Release channel">
 								<button
 									type="button"
-									class={{ active: releaseChannel === 'all' }}
-									onclick={() => (releaseChannel = 'all')}>All</button
-								>
-								<button
-									type="button"
 									class={{ active: releaseChannel === 'stable' }}
 									onclick={() => (releaseChannel = 'stable')}>Stable</button
 								>
 								<button
 									type="button"
-									class={{ active: releaseChannel === 'prerelease' }}
-									onclick={() => (releaseChannel = 'prerelease')}>Pre-release</button
+									class={{ active: releaseChannel === 'all' }}
+									onclick={() => (releaseChannel = 'all')}>All</button
 								>
 							</div>
 							<div class="release-list" aria-label="Available releases">
@@ -805,7 +798,7 @@
 
 	.channel-picker {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: 3px;
 		margin: 0 12px 8px;
 		padding: 3px;
