@@ -740,9 +740,11 @@
 								<span
 									class="migration-action-icon"
 									aria-label={(pluginModes[plugin.id] ?? 'copy') === 'move'
-										? 'Move config'
-										: 'Copy config'}
-									data-tooltip={(pluginModes[plugin.id] ?? 'copy') === 'move' ? 'Move' : 'Copy'}
+										? 'Moves to'
+										: 'Copies to'}
+									data-tooltip={(pluginModes[plugin.id] ?? 'copy') === 'move'
+										? 'Moves to'
+										: 'Copies to'}
 								>
 									{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
 										<MoveRight size={14} strokeWidth={2} aria-hidden="true" />
