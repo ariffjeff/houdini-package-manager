@@ -707,8 +707,8 @@
 	.release-browser {
 		display: grid;
 		grid-template-columns: 220px minmax(0, 1fr);
+		height: 440px;
 		min-height: 360px;
-		max-height: 520px;
 		overflow: hidden;
 		border: 1px solid var(--line);
 		border-radius: 9px;
@@ -718,6 +718,7 @@
 		display: flex;
 		min-height: 0;
 		flex-direction: column;
+		overflow: hidden;
 		border-right: 1px solid var(--line);
 		background: rgba(255, 255, 255, 0.018);
 	}
@@ -794,7 +795,9 @@
 		min-height: 0;
 		flex: 1;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 		padding: 0 6px 8px;
+		scrollbar-gutter: stable;
 	}
 
 	.release-row {
@@ -1069,6 +1072,7 @@
 
 		.release-browser {
 			grid-template-columns: 1fr;
+			height: auto;
 			max-height: none;
 			overflow: visible;
 		}
