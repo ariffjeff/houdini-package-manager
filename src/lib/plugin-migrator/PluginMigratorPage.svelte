@@ -749,7 +749,7 @@
 						class:plugin-unavailable={!available}
 						class:plugin-first-row={browseMode === 'plugins-first'}
 						class:plugin-first-selected-row={browseMode === 'plugins-first' &&
-							selectedPluginIds.includes(plugin.id)}
+							activePluginId === plugin.id}
 						class="plugin-row"
 						role="presentation"
 					>
@@ -759,11 +759,15 @@
 								class="plugin-card-main"
 								class:selected={selectedPluginIds.includes(plugin.id)}
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
-								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Show migration setup for' : 'Select'} ${plugin.name}`}
+								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Toggle' : 'Select'} ${plugin.name}`}
 								disabled={migrationState === 'working' || !available}
 								onclick={() => {
 									if (selectedPluginIds.includes(plugin.id)) {
-										loadPluginMigration(plugin.id);
+										togglePlugin(plugin.id, false);
+										if (activePluginId === plugin.id) {
+											activePluginId = '';
+											clearPreview();
+										}
 									} else {
 										selectPluginCard(plugin.id);
 									}
@@ -773,6 +777,35 @@
 								<span class="plugin-row-copy">
 									<strong>{plugin.name}</strong>
 									<small>{plugin.packageFile}</small>
+								</span>
+								<span class="plugin-card-route" aria-hidden="true">
+									<span class="migration-source-chip">
+										{houdiniVersionChip(setupSourceId) || '—'}
+									</span>
+									{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
+										<MoveRight
+											class="migration-action-icon"
+											size={14}
+											strokeWidth={2}
+											aria-hidden="true"
+										/>
+									{:else}
+										<Copy
+											class="migration-action-icon"
+											size={14}
+											strokeWidth={2}
+											aria-hidden="true"
+										/>
+									{/if}
+									<span class="migration-target-grid">
+										{#each setupDestinationIds as destinationId (destinationId)}
+											<span class="migration-target-chip">
+												{houdiniVersionChip(destinationId)}
+											</span>
+										{:else}
+											<span class="migration-target-empty">—</span>
+										{/each}
+									</span>
 								</span>
 							</button>
 						{:else}
@@ -789,42 +822,6 @@
 									<small>{plugin.packageFile}</small>
 								</span>
 							</label>
-						{/if}
-						{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
-							<button
-								type="button"
-								class="plugin-migration-route"
-								aria-label={`Deselect migration setup for ${plugin.name}`}
-								onclick={() => deselectPluginSetup(plugin.id)}
-							>
-								<span class="migration-source-chip">
-									{houdiniVersionChip(setupSourceId) || '—'}
-								</span>
-								<span
-									class="migration-action-icon"
-									aria-label={(pluginModes[plugin.id] ?? 'copy') === 'move'
-										? 'Moves to'
-										: 'Copies to'}
-									data-tooltip={(pluginModes[plugin.id] ?? 'copy') === 'move'
-										? 'Moves to'
-										: 'Copies to'}
-								>
-									{#if (pluginModes[plugin.id] ?? 'copy') === 'move'}
-										<MoveRight size={14} strokeWidth={2} aria-hidden="true" />
-									{:else}
-										<Copy size={14} strokeWidth={2} aria-hidden="true" />
-									{/if}
-								</span>
-								<div class="migration-target-grid">
-									{#each setupDestinationIds as destinationId (destinationId)}
-										<span class="migration-target-chip">
-											{houdiniVersionChip(destinationId)}
-										</span>
-									{:else}
-										<span class="migration-target-empty">—</span>
-									{/each}
-								</div>
-							</button>
 						{/if}
 						{#if available}
 							{#if browseMode === 'sources-first'}
@@ -844,13 +841,17 @@
 								<button
 									type="button"
 									class="plugin-setup-button"
-									class:active={selectedPluginIds.includes(plugin.id)}
-									aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
+									class:active={activePluginId === plugin.id}
+									aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
-									onclick={() =>
-										selectedPluginIds.includes(plugin.id)
-											? deselectPluginSetup(plugin.id)
-											: selectPluginCard(plugin.id)}
+									onclick={() => {
+										if (activePluginId === plugin.id) {
+											activePluginId = '';
+											clearPreview();
+										} else {
+											selectPluginCard(plugin.id);
+										}
+									}}
 								>
 									<Cog size={16} strokeWidth={1.8} aria-hidden="true" />
 								</button>
@@ -1431,34 +1432,8 @@
 	}
 
 	.plugin-first-selected-row {
-		min-height: 88px;
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.12);
-	}
-
-	.plugin-migration-route {
-		position: absolute;
-		z-index: 8;
-		right: 42px;
-		bottom: 6px;
-		left: 8px;
-		display: grid;
-		height: 28px;
-		align-items: center;
-		grid-template-columns: 48px 18px minmax(54px, 1fr);
-		gap: 4px;
-		box-sizing: border-box;
-		padding: 2px 0;
-		border: 0;
-		border-top: 1px solid rgba(211, 232, 225, 0.08);
-		background: transparent;
-		color: var(--text);
-		cursor: pointer;
-		touch-action: manipulation;
-	}
-
-	.plugin-migration-route:focus-visible {
-		box-shadow: inset 0 0 0 2px #399b82;
 	}
 
 	.plugin-card-main {
@@ -1469,7 +1444,7 @@
 		width: auto;
 		height: 100%;
 		box-sizing: border-box;
-		grid-template-columns: 34px minmax(0, 1fr);
+		grid-template-columns: 34px minmax(80px, 1fr) minmax(132px, auto);
 		align-items: center;
 		gap: 8px;
 		padding: 6px 8px 6px 0;
@@ -1524,6 +1499,17 @@
 		opacity: 1;
 	}
 
+	.plugin-card-route {
+		display: grid;
+		min-width: 132px;
+		height: 28px;
+		align-items: center;
+		grid-template-columns: 46px 18px minmax(54px, 1fr);
+		gap: 4px;
+		box-sizing: border-box;
+		padding: 2px 0;
+	}
+
 	.migration-source-chip,
 	.migration-target-chip,
 	.migration-target-empty {
@@ -1539,14 +1525,6 @@
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 10px;
 		font-weight: 700;
-	}
-
-	.migration-action-icon {
-		display: grid;
-		width: 18px;
-		height: 24px;
-		place-items: center;
-		color: #9edac5;
 	}
 
 	.migration-target-grid {
