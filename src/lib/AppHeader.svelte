@@ -7,6 +7,7 @@
 	import {
 		CURRENT_HPM_VERSION,
 		fetchHpmReleases,
+		isHpmUpdateAvailable,
 		isHpmVersionLatest,
 		type HpmRelease
 	} from '#lib/settings/hpm-updater.ts';
@@ -25,6 +26,9 @@
 	);
 	let latestReleaseInstalled = $derived(
 		updateCheckComplete && isHpmVersionLatest(CURRENT_HPM_VERSION, releases[0]?.tag_name)
+	);
+	let newerReleaseAvailable = $derived(
+		updateCheckComplete && isHpmUpdateAvailable(CURRENT_HPM_VERSION, releases[0]?.tag_name)
 	);
 
 	async function refreshReleases() {
@@ -140,7 +144,7 @@
 			<header class="updater-header">
 				<div>
 					<p class="updater-eyebrow">HPM version</p>
-					<h2 id="hpm-updater-title">Current: v{CURRENT_HPM_VERSION}</h2>
+					<h2 id="hpm-updater-title">Installed: v{CURRENT_HPM_VERSION}</h2>
 				</div>
 				<button
 					type="button"
@@ -182,6 +186,20 @@
 
 				{#if latestReleaseInstalled}
 					<p class="updater-status" role="status">Latest version installed</p>
+				{:else if newerReleaseAvailable && releases[0]}
+					<div class="updater-update" role="status">
+						<div>
+							<p>Newer release available</p>
+							<strong>{releases[0].tag_name}</strong>
+						</div>
+						<button
+							type="button"
+							class="upgrade-button"
+							onclick={() => openSelectedRelease(releases[0]?.html_url ?? '')}
+						>
+							Upgrade
+						</button>
+					</div>
 				{/if}
 
 				{#if updaterError}
@@ -453,6 +471,55 @@
 		margin: 12px 0 0;
 		color: #8bd0a6;
 		font-size: 12px;
+	}
+
+	.updater-update {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 12px;
+		padding: 12px;
+		border: 1px solid rgba(139, 208, 166, 0.28);
+		border-radius: 6px;
+		background: rgba(139, 208, 166, 0.08);
+	}
+
+	.updater-update p,
+	.updater-update strong {
+		display: block;
+		margin: 0;
+	}
+
+	.updater-update p {
+		margin-bottom: 3px;
+		color: #8bd0a6;
+		font-size: 12px;
+	}
+
+	.updater-update strong {
+		color: #aee3c3;
+		font-size: 13px;
+	}
+
+	.upgrade-button {
+		height: 34px;
+		padding: 0 12px;
+		border: 1px solid rgba(139, 208, 166, 0.55);
+		border-radius: 5px;
+		background: rgba(139, 208, 166, 0.14);
+		color: #b9eccd;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.upgrade-button:hover,
+	.upgrade-button:focus-visible {
+		border-color: #8bd0a6;
+		background: rgba(139, 208, 166, 0.22);
+		color: #d3f4e1;
+		outline: none;
 	}
 
 	.updater-error {

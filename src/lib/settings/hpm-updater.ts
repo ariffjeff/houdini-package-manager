@@ -15,6 +15,37 @@ export function isHpmVersionLatest(
 	return latestTagName.replace(/^v/i, '').toLowerCase() === currentVersion.toLowerCase();
 }
 
+export function isHpmUpdateAvailable(
+	currentVersion: string,
+	latestTagName: string | undefined
+): boolean {
+	if (!latestTagName) return false;
+
+	const parseVersion = (version: string) => {
+		const normalized = version.trim().replace(/^v/i, '');
+		const [core = '', prerelease = ''] = normalized.split('-', 2);
+		const parts = core.split('.').map((part) => Number.parseInt(part, 10));
+		return {
+			parts: [parts[0] || 0, parts[1] || 0, parts[2] || 0],
+			prerelease
+		};
+	};
+
+	const current = parseVersion(currentVersion);
+	const latest = parseVersion(latestTagName);
+
+	for (let index = 0; index < 3; index += 1) {
+		if (latest.parts[index] !== current.parts[index]) {
+			return latest.parts[index] > current.parts[index];
+		}
+	}
+
+	if (latest.prerelease === current.prerelease) return false;
+	if (!latest.prerelease) return true;
+	if (!current.prerelease) return false;
+	return latest.prerelease.localeCompare(current.prerelease) > 0;
+}
+
 export type HpmRelease = {
 	id: number;
 	tag_name: string;

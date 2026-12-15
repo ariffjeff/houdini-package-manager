@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchHpmReleases, isHpmVersionLatest } from './hpm-updater';
+import { fetchHpmReleases, isHpmUpdateAvailable, isHpmVersionLatest } from './hpm-updater';
 
 describe('HPM updater settings', () => {
 	it('recognizes when the installed HPM version matches the latest release', () => {
 		expect(isHpmVersionLatest('3.0.0-alpha.1', 'v3.0.0-alpha.1')).toBe(true);
 		expect(isHpmVersionLatest('3.0.0-alpha.1', 'v3.1.0')).toBe(false);
+	});
+
+	it('detects a newer HPM release', () => {
+		expect(isHpmUpdateAvailable('3.0.0-alpha.1', 'v3.1.0')).toBe(true);
+		expect(isHpmUpdateAvailable('3.1.0', 'v3.0.0')).toBe(false);
 	});
 
 	it('loads published GitHub releases and excludes drafts', async () => {

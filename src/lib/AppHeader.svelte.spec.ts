@@ -42,7 +42,7 @@ describe('AppHeader.svelte', () => {
 		await expect.element(updaterButton).toBeInTheDocument();
 		await updaterButton.click();
 
-		await expect.element(page.getByRole('heading', { name: /Current: v/i })).toBeInTheDocument();
+		await expect.element(page.getByRole('heading', { name: /Installed: v/i })).toBeInTheDocument();
 		await expect
 			.element(page.getByRole('combobox', { name: 'Available release' }))
 			.toBeInTheDocument();
