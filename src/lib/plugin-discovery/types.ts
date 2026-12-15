@@ -36,6 +36,9 @@ export type ConfigureDialogPersistedState = {
 	includeHpmMetadata: boolean;
 	hpmMetadataChanged: boolean;
 	manifestDestination: string;
+	versionQuery?: string;
+	showNonTaggedCommits?: boolean;
+	applyConfigPreviewOpen?: boolean;
 	manifestFixState: {
 		applyJsonSyntaxFix: boolean;
 		jsonSyntaxFixText: string;

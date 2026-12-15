@@ -580,6 +580,9 @@
 			includeHpmMetadata,
 			hpmMetadataChanged,
 			manifestDestination,
+			versionQuery,
+			showNonTaggedCommits,
+			applyConfigPreviewOpen,
 			manifestFixState: {
 				applyJsonSyntaxFix: manifestFixState.applyJsonSyntaxFix,
 				jsonSyntaxFixText: manifestFixState.jsonSyntaxFixText,
@@ -594,7 +597,19 @@
 		};
 	}
 
-	onMount(resetDraft);
+	onMount(() => {
+		resetDraft();
+		const persistOnPageExit = () => {
+			const snapshot = configureStateSnapshot();
+			if (snapshot) onConfigureStateChange?.(snapshot);
+		};
+		window.addEventListener('pagehide', persistOnPageExit);
+		window.addEventListener('beforeunload', persistOnPageExit);
+		return () => {
+			window.removeEventListener('pagehide', persistOnPageExit);
+			window.removeEventListener('beforeunload', persistOnPageExit);
+		};
+	});
 	$effect(() => {
 		const snapshot = configureStateSnapshot();
 		if (snapshot) onConfigureStateChange?.(snapshot);
@@ -762,6 +777,9 @@
 			includeHpmMetadata = initialConfigureState.includeHpmMetadata;
 			hpmMetadataChanged = initialConfigureState.hpmMetadataChanged;
 			manifestEditMode = initialConfigureState.manifestEditMode;
+			versionQuery = initialConfigureState.versionQuery ?? '';
+			showNonTaggedCommits = initialConfigureState.showNonTaggedCommits ?? false;
+			applyConfigPreviewOpen = initialConfigureState.applyConfigPreviewOpen ?? false;
 			manifestFixState.applyJsonSyntaxFix =
 				initialConfigureState.manifestFixState.applyJsonSyntaxFix &&
 				Boolean(manifestFixState.jsonSyntaxFixText);

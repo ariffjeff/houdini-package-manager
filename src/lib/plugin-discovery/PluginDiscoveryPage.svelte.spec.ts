@@ -198,6 +198,7 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			);
 		});
 
+		window.dispatchEvent(new Event('pagehide'));
 		cleanup();
 		render(PluginDiscoveryPage, { mode: 'configure' });
 

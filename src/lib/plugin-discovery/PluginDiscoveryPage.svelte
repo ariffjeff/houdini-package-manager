@@ -210,7 +210,8 @@
 						  installKey(pluginDiscoveryState.installCandidate) === key
 						? pluginDiscoveryState.installCandidate
 						: null;
-			const persistedConfigureState = existingCandidate?.configureState ?? readConfigureDraft(key);
+			const persistedConfigureState =
+				readConfigureDraft(key) ?? existingCandidate?.configureState ?? null;
 			const persistedCandidate = persistedConfigureState
 				? { ...candidate, configureState: persistedConfigureState }
 				: candidate;
@@ -258,7 +259,8 @@
 		);
 		const existingCandidate =
 			existingIndex !== -1 ? pluginDiscoveryState.installQueue[existingIndex] : null;
-		const persistedConfigureState = existingCandidate?.configureState ?? readConfigureDraft(key);
+		const persistedConfigureState =
+			readConfigureDraft(key) ?? existingCandidate?.configureState ?? null;
 		const persistedCandidate = persistedConfigureState
 			? { ...candidate, configureState: persistedConfigureState }
 			: candidate;
