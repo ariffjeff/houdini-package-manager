@@ -799,7 +799,7 @@
 								<button
 									type="button"
 									class="plugin-setup-button"
-									class:active={activePluginId === plugin.id}
+									class:active={selectedPluginIds.includes(plugin.id)}
 									aria-label={`Load migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
 									onclick={() => loadPluginMigration(plugin.id)}
