@@ -489,6 +489,7 @@
 		left: auto;
 		right: auto;
 		width: min(760px, calc(100vw - 40px));
+		height: min(680px, calc(100dvh - 40px));
 		max-height: calc(100dvh - 40px);
 		overflow: hidden;
 		margin: 0;
@@ -550,7 +551,7 @@
 	}
 
 	.updater-body {
-		max-height: calc(100dvh - 126px);
+		height: calc(100% - 86px);
 		overflow-y: auto;
 	}
 
@@ -1054,6 +1055,7 @@
 
 		.updater-dialog {
 			width: calc(100vw - 20px);
+			height: calc(100dvh - 20px);
 			max-height: calc(100dvh - 20px);
 		}
 
