@@ -455,6 +455,15 @@
 		refreshPreviewFromSelection();
 	}
 
+	function clearAllPlugins() {
+		selectedPluginIds = [];
+		selectedSourceInstallIds = {};
+		pluginModes = {};
+		activePluginId = '';
+		pluginDestinationInstallIds = {};
+		clearPreview();
+	}
+
 	function toggleDestination(installId: string, checked: boolean) {
 		if (browseMode === 'plugins-first' && installId === pluginFirstSourceId) return;
 		if (browseMode === 'plugins-first') {
@@ -668,7 +677,16 @@
 						disabled={migrationState === 'working' || !visibleAvailablePlugins.length}
 						onclick={() => setAllAvailablePlugins(!allAvailableSelected)}
 					>
-						{allAvailableSelected ? 'Clear' : 'Select all'}
+						{allAvailableSelected ? 'Clear all' : 'Select all'}
+					</button>
+				{:else}
+					<button
+						type="button"
+						class="selection-link"
+						disabled={migrationState === 'working' || selectedPluginIds.length === 0}
+						onclick={clearAllPlugins}
+					>
+						Clear all
 					</button>
 				{/if}
 			</header>
