@@ -734,12 +734,6 @@
 						class:plugin-first-selected-row={browseMode === 'plugins-first' &&
 							selectedPluginIds.includes(plugin.id)}
 						class="plugin-row"
-						onpointerdown={(event) => {
-							if (browseMode !== 'plugins-first' || !available) return;
-							const target = event.target as Element;
-							if (target.closest('button, input, .plugin-migration-route')) return;
-							loadPluginMigration(plugin.id);
-						}}
 						role="presentation"
 						onclick={(event) => {
 							if (browseMode !== 'plugins-first' || !available) return;
@@ -754,7 +748,6 @@
 									type="checkbox"
 									checked={selectedPluginIds.includes(plugin.id)}
 									disabled={migrationState === 'working' || !available}
-									onpointerdown={(event) => event.stopPropagation()}
 									onclick={(event) => event.stopPropagation()}
 									onchange={(event) =>
 										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
@@ -779,7 +772,6 @@
 								role="button"
 								tabindex="0"
 								aria-label={`Deselect migration setup for ${plugin.name}`}
-								onpointerdown={(event) => event.stopPropagation()}
 								onclick={(event) => {
 									event.stopPropagation();
 									deselectPluginSetup(plugin.id);
@@ -842,7 +834,6 @@
 									class:active={selectedPluginIds.includes(plugin.id)}
 									aria-label={`Deselect migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
-									onpointerdown={(event) => event.stopPropagation()}
 									onclick={(event) => {
 										event.stopPropagation();
 										deselectPluginSetup(plugin.id);
