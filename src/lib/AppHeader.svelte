@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { BookOpen } from '@lucide/svelte';
+	import { BookOpen, X } from '@lucide/svelte';
 	import GithubLogo from '#lib/assets/GithubLogo.svelte';
 	import HpmLogo from '#lib/assets/HpmLogo.svelte';
 	import { openSettingsDialog, settingsDialogState } from '#lib/settings/settings-dialog.svelte.ts';
@@ -141,7 +141,7 @@
 					aria-label="Close HPM updater"
 					onclick={closeUpdater}
 				>
-					Close
+					<X size={16} strokeWidth={2} aria-hidden="true" />
 				</button>
 			</header>
 
@@ -327,10 +327,23 @@
 	}
 
 	.updater-close {
+		display: inline-grid;
+		width: 32px;
+		height: 32px;
+		place-items: center;
+		padding: 0;
 		border: 0;
+		border-radius: 4px;
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
+	}
+
+	.updater-close:hover,
+	.updater-close:focus-visible {
+		background: rgba(255, 255, 255, 0.06);
+		color: var(--text);
+		outline: none;
 	}
 
 	.updater-actions {
