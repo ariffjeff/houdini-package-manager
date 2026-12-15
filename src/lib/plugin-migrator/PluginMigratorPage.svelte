@@ -759,11 +759,11 @@
 								class="plugin-card-main"
 								class:selected={selectedPluginIds.includes(plugin.id)}
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
-								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Deselect' : 'Select'} ${plugin.name}`}
+								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Show migration setup for' : 'Select'} ${plugin.name}`}
 								disabled={migrationState === 'working' || !available}
 								onclick={() => {
 									if (selectedPluginIds.includes(plugin.id)) {
-										deselectPluginSetup(plugin.id);
+										loadPluginMigration(plugin.id);
 									} else {
 										selectPluginCard(plugin.id);
 									}
@@ -791,22 +791,11 @@
 							</label>
 						{/if}
 						{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
-							<div
+							<button
+								type="button"
 								class="plugin-migration-route"
-								role="button"
-								tabindex="0"
 								aria-label={`Deselect migration setup for ${plugin.name}`}
-								onclick={(event) => {
-									event.stopPropagation();
-									deselectPluginSetup(plugin.id);
-								}}
-								onkeydown={(event) => {
-									if (event.key === 'Enter' || event.key === ' ') {
-										event.preventDefault();
-										event.stopPropagation();
-										deselectPluginSetup(plugin.id);
-									}
-								}}
+								onclick={() => deselectPluginSetup(plugin.id)}
 							>
 								<span class="migration-source-chip">
 									{houdiniVersionChip(setupSourceId) || '—'}
@@ -835,7 +824,7 @@
 										<span class="migration-target-empty">—</span>
 									{/each}
 								</div>
-							</div>
+							</button>
 						{/if}
 						{#if available}
 							{#if browseMode === 'sources-first'}
@@ -856,12 +845,12 @@
 									type="button"
 									class="plugin-setup-button"
 									class:active={selectedPluginIds.includes(plugin.id)}
-									aria-label={`Deselect migration setup for ${plugin.name}`}
+									aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
-									onclick={(event) => {
-										event.stopPropagation();
-										deselectPluginSetup(plugin.id);
-									}}
+									onclick={() =>
+										selectedPluginIds.includes(plugin.id)
+											? deselectPluginSetup(plugin.id)
+											: selectPluginCard(plugin.id)}
 								>
 									<Cog size={16} strokeWidth={1.8} aria-hidden="true" />
 								</button>
@@ -1460,12 +1449,16 @@
 		gap: 4px;
 		box-sizing: border-box;
 		padding: 2px 0;
+		border: 0;
 		border-top: 1px solid rgba(211, 232, 225, 0.08);
+		background: transparent;
+		color: var(--text);
+		cursor: pointer;
+		touch-action: manipulation;
 	}
 
-	.plugin-migration-route:hover,
 	.plugin-migration-route:focus-visible {
-		outline: none;
+		box-shadow: inset 0 0 0 2px #399b82;
 	}
 
 	.plugin-card-main {
@@ -1473,7 +1466,7 @@
 		z-index: 2;
 		inset: 0 34px 0 0;
 		display: grid;
-		width: 100%;
+		width: auto;
 		height: 100%;
 		box-sizing: border-box;
 		grid-template-columns: 34px minmax(0, 1fr);
@@ -1485,11 +1478,18 @@
 		color: var(--text);
 		cursor: pointer;
 		text-align: left;
+		touch-action: manipulation;
+		transition:
+			background 140ms ease,
+			box-shadow 140ms ease;
 	}
 
-	.plugin-card-main:hover,
+	.plugin-card-main:hover {
+		background: rgba(57, 155, 130, 0.06);
+	}
+
 	.plugin-card-main:focus-visible {
-		outline: none;
+		box-shadow: inset 0 0 0 2px #399b82;
 	}
 
 	.plugin-card-checkbox {
@@ -1581,6 +1581,11 @@
 		background: rgba(255, 255, 255, 0.045);
 		color: var(--text-muted);
 		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background 140ms ease,
+			border-color 140ms ease,
+			color 140ms ease;
 	}
 
 	.plugin-setup-button:hover,
