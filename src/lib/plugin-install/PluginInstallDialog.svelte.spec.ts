@@ -158,6 +158,9 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))
 			.toHaveAttribute('aria-pressed', 'true');
 		await expect.element(page.getByRole('checkbox', { name: 'Enable Path key' })).toBeChecked();
+		await expect
+			.element(page.getByText('No detected issues or automatic fixes.', { exact: true }))
+			.not.toBeInTheDocument();
 		await page.getByRole('checkbox', { name: 'Enable Path key' }).click();
 		await expect
 			.element(page.getByRole('button', { name: 'Path: Choose plugin destination' }))

@@ -373,7 +373,7 @@
 					</td>
 				</tr>
 			{/if}
-			{#if !manifestIssues.length && !manifestUninspected && !manifestDraftError && !state.undefinedVariableReferences.length && !state.pathAliasLocationIssue && !state.sourcePathFixCandidates.length && state.config.path === undefined && !state.pathAliasConflict}
+			{#if !manifestIssues.length && !manifestUninspected && !manifestDraftError && !state.undefinedVariableReferences.length && !state.pathAliasLocationIssue && !state.sourcePathFixCandidates.length && state.config.path === undefined && !state.pathAliasConflict && !state.applyJsonSyntaxFix && !state.applyAddPathFix && !state.applyPathAliasLocationFix && !state.applyPathAliasFix && !state.applySourcePathFix && !state.migrateLegacyPath}
 				<tr>
 					<td colspan="2"
 						><span class="config-table-empty">No detected issues or automatic fixes.</span></td
