@@ -759,7 +759,19 @@
 							</span>
 						</label>
 						{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
-							<div class="plugin-migration-route" aria-label="Plugin migration route">
+							<div
+								class="plugin-migration-route"
+								role="button"
+								tabindex="0"
+								aria-label={`Deselect migration setup for ${plugin.name}`}
+								onclick={() => deselectPluginSetup(plugin.id)}
+								onkeydown={(event) => {
+									if (event.key === 'Enter' || event.key === ' ') {
+										event.preventDefault();
+										deselectPluginSetup(plugin.id);
+									}
+								}}
+							>
 								<span class="migration-source-chip">
 									{houdiniVersionChip(setupSourceId) || '—'}
 								</span>
@@ -1410,6 +1422,13 @@
 		box-sizing: border-box;
 		padding: 2px 0;
 		border-top: 1px solid rgba(211, 232, 225, 0.08);
+	}
+
+	.plugin-migration-route:hover,
+	.plugin-migration-route:focus-visible {
+		background: rgba(57, 155, 130, 0.08);
+		outline: none;
+		cursor: pointer;
 	}
 
 	.migration-source-chip,
