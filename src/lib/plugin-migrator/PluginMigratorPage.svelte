@@ -1426,9 +1426,7 @@
 
 	.plugin-migration-route:hover,
 	.plugin-migration-route:focus-visible {
-		background: rgba(57, 155, 130, 0.08);
 		outline: none;
-		cursor: pointer;
 	}
 
 	.migration-source-chip,
