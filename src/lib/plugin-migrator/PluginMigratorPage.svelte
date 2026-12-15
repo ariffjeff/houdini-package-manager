@@ -1447,7 +1447,7 @@
 		grid-template-columns: 34px minmax(80px, 1fr) minmax(132px, auto);
 		align-items: center;
 		gap: 8px;
-		padding: 6px 8px 6px 0;
+		padding: 6px;
 		border: 0;
 		background: transparent;
 		color: var(--text);
