@@ -442,6 +442,9 @@ describe('PluginInstallDialog.svelte', () => {
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		await expect.element(page.getByTestId('config-issues-section')).toBeInTheDocument();
 		await expect.element(page.getByText('No config issues', { exact: true })).toBeVisible();
+		await expect
+			.element(page.getByText('No detected issues or automatic fixes.', { exact: true }))
+			.not.toBeInTheDocument();
 	});
 
 	it('uses Configure heading for the full-page configuration presentation', async () => {

@@ -373,13 +373,6 @@
 					</td>
 				</tr>
 			{/if}
-			{#if !manifestIssues.length && !manifestUninspected && !manifestDraftError && !state.undefinedVariableReferences.length && !state.pathAliasLocationIssue && !state.sourcePathFixCandidates.length && state.config.path === undefined && !state.pathAliasConflict && !state.applyJsonSyntaxFix && !state.applyAddPathFix && !state.applyPathAliasLocationFix && !state.applyPathAliasFix && !state.applySourcePathFix && !state.migrateLegacyPath}
-				<tr>
-					<td colspan="2"
-						><span class="config-table-empty">No detected issues or automatic fixes.</span></td
-					>
-				</tr>
-			{/if}
 		</tbody>
 	</table>
 </div>
@@ -533,8 +526,7 @@
 	}
 
 	.config-table-fix p,
-	.config-table-fix-note,
-	.config-table-empty {
+	.config-table-fix-note {
 		margin: 0;
 		color: var(--text-muted);
 		line-height: 1.45;
@@ -723,15 +715,9 @@
 		outline-offset: 1px;
 	}
 
-	.config-table-fix-note,
-	.config-table-empty {
+	.config-table-fix-note {
 		display: block;
 		padding: 2px 0;
-	}
-
-	.config-table-empty {
-		color: var(--text-dim);
-		font-style: italic;
 	}
 
 	@media (max-width: 560px) {
