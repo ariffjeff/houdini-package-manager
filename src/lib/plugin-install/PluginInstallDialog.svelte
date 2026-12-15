@@ -563,7 +563,7 @@
 	);
 
 	function configureStateSnapshot(): ConfigureDialogPersistedState | null {
-		if (mode !== 'edit' || !draft.packageFile) return null;
+		if (!draft.packageFile) return null;
 		return {
 			draft: {
 				packageFile: draft.packageFile,

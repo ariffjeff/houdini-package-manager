@@ -123,6 +123,7 @@ afterEach(() => {
 	pluginDiscoveryState.installState = 'idle';
 	pluginDiscoveryState.installMessage = '';
 	localStorage.removeItem('houdini-package-manager.install-queue');
+	localStorage.removeItem('houdini-package-manager.configure-drafts');
 	resetLibraryDiscoveryCache();
 	vi.clearAllMocks();
 });
@@ -155,6 +156,38 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Discover plugins', exact: true }))
 			.toHaveAttribute('href', '/discover');
+	});
+
+	it('persists staged install config edits to both configure storage keys', async () => {
+		const staged = candidate('Staged Plugin', 'staged');
+		pluginDiscoveryState.installQueue = [staged];
+		pluginDiscoveryState.activeInstallKey = 'https://github.com/example/staged::staged.json';
+		pluginDiscoveryState.installCandidate = staged;
+		pluginDiscoveryState.installDialogOpen = true;
+		persistInstallQueue();
+
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await page.getByRole('radio', { name: 'Manual edit' }).click();
+		const editedManifest =
+			'{"hpath":"C:/staged/persisted","enable":false,"load_package_once":true}';
+		await page
+			.getByRole('textbox', { name: 'Corrected package manifest JSON' })
+			.fill(editedManifest);
+
+		await vi.waitFor(() => {
+			const drafts = JSON.parse(
+				localStorage.getItem('houdini-package-manager.configure-drafts') ?? '{}'
+			) as Record<string, { draft?: { manifestText?: string } }>;
+			expect(drafts['https://github.com/example/staged::staged.json']?.draft?.manifestText).toBe(
+				editedManifest
+			);
+
+			const queue = JSON.parse(
+				localStorage.getItem('houdini-package-manager.install-queue') ?? 'null'
+			) as { queue?: Array<{ configureState?: { draft?: { manifestText?: string } } }> } | null;
+			expect(queue?.queue?.[0]?.configureState?.draft?.manifestText).toBe(editedManifest);
+		});
 	});
 
 	it('persists loaded config edits across configure page remounts', async () => {
