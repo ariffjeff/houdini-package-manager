@@ -1354,15 +1354,13 @@
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
 		grid-template-rows: 56px;
-		height: 56px;
-		min-height: 56px;
+		height: auto;
 		overflow: hidden;
 	}
 
 	.plugin-first-selected-row {
 		grid-template-rows: 56px;
-		height: 96px;
-		min-height: 96px;
+		padding-bottom: 34px;
 		overflow: hidden;
 	}
 
@@ -1542,14 +1540,6 @@
 		position: absolute;
 		top: 12px;
 		right: 8px;
-	}
-
-	.plugin-first-row {
-		min-height: 56px;
-	}
-
-	.plugin-first-selected-row {
-		min-height: 84px;
 	}
 
 	.plugin-source-select:disabled {
