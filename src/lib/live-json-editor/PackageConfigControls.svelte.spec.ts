@@ -71,7 +71,8 @@ describe('PackageConfigControls.svelte', () => {
 		expect(
 			document.querySelector('.package-config-path-card:not(.package-config-destination-fallback)')
 		).toBeNull();
-		await expect.element(page.getByText('Custom folder', { exact: true })).toBeInTheDocument();
+		expect(document.querySelector('.package-config-destination-fallback')).toBeNull();
+		await expect.element(page.getByText('Custom folder', { exact: true })).not.toBeInTheDocument();
 	});
 
 	it('makes the whole boolean control card toggleable', async () => {
@@ -136,7 +137,9 @@ describe('PackageConfigControls.svelte', () => {
 		});
 
 		const warningIcon = page.getByRole('button', { name: 'Enable Env for HOUDINI_PATH' });
-		await expect.element(warningIcon).toHaveAttribute('title', 'Enable Env control for HOUDINI_PATH');
+		await expect
+			.element(warningIcon)
+			.toHaveAttribute('title', 'Enable Env control for HOUDINI_PATH');
 		await warningIcon.click();
 		expect(nextConfig).toEqual({
 			enable: true,

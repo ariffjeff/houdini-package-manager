@@ -77,7 +77,8 @@
 		{
 			key: 'enable',
 			label: 'Enable package',
-			description: 'Optional. Controls whether Houdini loads this package; packages are loaded by default.',
+			description:
+				'Optional. Controls whether Houdini loads this package; packages are loaded by default.',
 			kind: 'boolean',
 			defaultValue: true
 		},
@@ -207,9 +208,9 @@
 		}
 		return Boolean(
 			config.env &&
-				typeof config.env === 'object' &&
-				!Array.isArray(config.env) &&
-				Object.prototype.hasOwnProperty.call(config.env, 'HOUDINI_PATH')
+			typeof config.env === 'object' &&
+			!Array.isArray(config.env) &&
+			Object.prototype.hasOwnProperty.call(config.env, 'HOUDINI_PATH')
 		);
 	}
 
@@ -252,10 +253,7 @@
 
 	function enableEnvForHoudiniPath(): void {
 		const nextConfig = clonePackageConfig(config);
-		const destination =
-			destinationChoice === 'custom'
-				? customDestination
-				: destinationChoice;
+		const destination = destinationChoice === 'custom' ? customDestination : destinationChoice;
 		delete nextConfig.HOUDINI_PATH;
 		delete nextConfig.hpath;
 		if (Array.isArray(nextConfig.env) && nextConfig.env.length) {
@@ -265,7 +263,11 @@
 			} else {
 				nextConfig.env = [{ HOUDINI_PATH: destination }];
 			}
-		} else if (nextConfig.env && typeof nextConfig.env === 'object' && !Array.isArray(nextConfig.env)) {
+		} else if (
+			nextConfig.env &&
+			typeof nextConfig.env === 'object' &&
+			!Array.isArray(nextConfig.env)
+		) {
 			(nextConfig.env as Record<string, unknown>).HOUDINI_PATH = destination;
 		} else {
 			nextConfig.env = [{ HOUDINI_PATH: destination }];
@@ -311,7 +313,6 @@
 			commitConfigValue(control.key, !currentValue);
 		}
 	}
-
 
 	function isRecord(value: unknown): value is Record<string, unknown> {
 		return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -706,93 +707,6 @@
 	{/if}
 
 	<div class="package-config-card-list">
-		{#if !pathGroupVisible}
-			<section
-				class="package-config-card package-config-path-card package-config-destination-fallback"
-				class:hpm-controller-highlight={highlightedControllerId === 'plugin-destination'}
-				aria-labelledby="package-destination-control-title"
-			>
-				<div class="package-config-card-heading">
-					<div>
-						<h3 id="package-destination-control-title">
-							<code>Destination</code>
-							<span>Plugin destination</span>
-						</h3>
-						<p>Git will clone or update the remote source at this exact folder.</p>
-					</div>
-				</div>
-				<div class="package-config-path-options">
-					{#each remoteSourceOptions as sourcePath (sourcePath)}
-						<div class="package-config-path-option-row">
-							<label class="package-config-path-option">
-								<input
-									type="radio"
-									name="package-config-destination-fallback"
-									checked={destinationChoice === sourcePath}
-									disabled={disabled}
-									onchange={() => onDestinationChange?.(sourcePath)}
-								/>
-								<span>
-									<strong
-										>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
-									>
-									<small>{sourcePath}</small>
-								</span>
-							</label>
-							{#if sourcePath === hpmPluginDestination && onOpenHpmPluginFolder}
-								<button
-									type="button"
-									class="package-config-icon-button"
-									title="Open HPM plugin folder"
-									aria-label="Open HPM plugin folder"
-									disabled={disabled || hpmFolderActionState === 'working'}
-									onclick={onOpenHpmPluginFolder}
-								>
-									<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
-								</button>
-							{/if}
-						</div>
-					{/each}
-					<label class="package-config-path-option package-config-custom-option">
-						<input
-							type="radio"
-							name="package-config-destination-fallback"
-							checked={destinationChoice === 'custom'}
-							disabled={disabled}
-							onchange={() => onDestinationChange?.('custom')}
-						/>
-						<span>
-							<strong>Custom folder</strong>
-							<div class="package-config-path-custom-control">
-								<input
-									type="text"
-									aria-label="Custom plugin destination"
-									value={customDestination}
-									readonly={destinationChoice !== 'custom'}
-									disabled={disabled}
-									onclick={() => onActivateCustomDestination?.()}
-									onfocus={() => onActivateCustomDestination?.()}
-									oninput={(event) =>
-										onCustomDestinationChange?.(
-											(event.currentTarget as HTMLInputElement).value
-										)}
-								/>
-								<button
-									type="button"
-									class="package-config-icon-button"
-									title="Reset custom destination"
-									aria-label="Reset custom destination"
-									disabled={disabled || !customDestinationChanged}
-									onclick={onResetCustomDestination}
-								>
-									<RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
-								</button>
-							</div>
-						</span>
-					</label>
-				</div>
-			</section>
-		{/if}
 		{#if pathGroupVisible}
 			<section
 				class="package-config-card package-config-path-card"
@@ -831,12 +745,10 @@
 						<select
 							aria-label="Path package key"
 							value={pathAlias}
-							disabled={disabled}
+							{disabled}
 							onchange={(event) =>
 								onPathAliasChange?.(
-									(event.currentTarget as HTMLSelectElement).value as
-										| 'hpath'
-										| 'HOUDINI_PATH'
+									(event.currentTarget as HTMLSelectElement).value as 'hpath' | 'HOUDINI_PATH'
 								)}
 						>
 							<option value="hpath">hpath</option>
@@ -849,7 +761,7 @@
 								aria-label="Enable Env for HOUDINI_PATH"
 								title="Enable Env control for HOUDINI_PATH"
 								data-tooltip="Enable the Env control"
-								disabled={disabled}
+								{disabled}
 								onclick={enableEnvForHoudiniPath}
 							>
 								<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
@@ -865,7 +777,7 @@
 									type="radio"
 									name="package-config-destination"
 									checked={destinationChoice === sourcePath}
-									disabled={disabled}
+									{disabled}
 									onchange={() => onDestinationChange?.(sourcePath)}
 								/>
 								<span>
@@ -905,7 +817,7 @@
 							type="radio"
 							name="package-config-destination"
 							checked={destinationChoice === 'custom'}
-							disabled={disabled}
+							{disabled}
 							onchange={() => onDestinationChange?.('custom')}
 						/>
 						<span>
@@ -916,13 +828,11 @@
 									aria-label="Custom plugin destination"
 									value={customDestination}
 									readonly={destinationChoice !== 'custom'}
-									disabled={disabled}
+									{disabled}
 									onclick={() => onActivateCustomDestination?.()}
 									onfocus={() => onActivateCustomDestination?.()}
 									oninput={(event) =>
-										onCustomDestinationChange?.(
-											(event.currentTarget as HTMLInputElement).value
-										)}
+										onCustomDestinationChange?.((event.currentTarget as HTMLInputElement).value)}
 								/>
 								<button
 									type="button"
@@ -1617,8 +1527,7 @@
 	.package-config-path-card {
 		border-color: rgba(57, 155, 130, 0.48);
 		background:
-			linear-gradient(135deg, rgba(57, 155, 130, 0.08), transparent 55%),
-			rgba(0, 0, 0, 0.16);
+			linear-gradient(135deg, rgba(57, 155, 130, 0.08), transparent 55%), rgba(0, 0, 0, 0.16);
 		box-shadow: inset 3px 0 rgba(57, 155, 130, 0.35);
 	}
 
