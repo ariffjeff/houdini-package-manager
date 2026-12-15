@@ -193,9 +193,11 @@
 						<button
 							type="button"
 							class="open-release-button"
+							aria-label="Open release on GitHub"
+							title="Open release on GitHub"
 							onclick={() => openSelectedRelease(selectedRelease?.html_url ?? '')}
 						>
-							Open release
+							<GithubLogo class="release-github-logo" color="currentColor" aria-hidden="true" />
 						</button>
 					</section>
 				{:else if !updaterLoading}
@@ -390,13 +392,19 @@
 	}
 
 	.open-release-button {
-		display: inline-flex;
+		display: inline-grid;
+		width: 38px;
 		align-items: center;
 		justify-content: center;
-		padding: 0 14px;
+		padding: 0;
 		border-color: rgba(228, 110, 88, 0.65);
 		background: rgba(228, 110, 88, 0.12);
 		text-decoration: none;
+	}
+
+	.open-release-button :global(.release-github-logo) {
+		width: 18px;
+		height: 18px;
 	}
 
 	.updater-error,
