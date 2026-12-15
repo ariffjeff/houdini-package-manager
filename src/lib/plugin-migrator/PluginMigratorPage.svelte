@@ -189,11 +189,6 @@
 			(plugin: PluginRecord) => plugin.origin !== 'install' && plugin.origin !== 'site'
 		)
 	);
-	let sourcePlugins = $derived(
-		migratablePlugins.filter(
-			(plugin: PluginRecord) => sourceInstallsForPlugin(plugin.id).length > 0
-		)
-	);
 	let visiblePlugins = $derived.by(() => {
 		const query = pluginQuery.trim().toLowerCase();
 		return query
