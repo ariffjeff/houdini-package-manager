@@ -735,45 +735,38 @@
 							selectedPluginIds.includes(plugin.id)}
 						class="plugin-row"
 						role="presentation"
-						onclick={(event) => {
-							if (browseMode !== 'plugins-first' || !available) return;
-							const target = event.target as Element;
-							if (target.closest('button, input, .plugin-migration-route')) return;
-							loadPluginMigration(plugin.id);
-						}}
 					>
-						<label class="plugin-select" class:plugin-first-select={browseMode === 'plugins-first'}>
-							{#if browseMode === 'plugins-first'}
-								<input
-									type="checkbox"
-									checked={selectedPluginIds.includes(plugin.id)}
-									disabled={migrationState === 'working' || !available}
-									onclick={(event) => event.stopPropagation()}
-									onchange={(event) =>
-										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
-								/>
-							{:else}
-								<input
-									type="checkbox"
-									checked={selectedPluginIds.includes(plugin.id)}
-									disabled={migrationState === 'working' || !available}
-									onchange={(event) =>
-										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
-								/>
-							{/if}
-							<span
-								class="plugin-row-copy"
-								role="presentation"
-								onclick={(event) => {
-									if (browseMode !== 'plugins-first') return;
-									event.stopPropagation();
-									loadPluginMigration(plugin.id);
-								}}
+						{#if browseMode === 'plugins-first'}
+							<button
+								type="button"
+								class="plugin-card-main"
+								class:selected={selectedPluginIds.includes(plugin.id)}
+								aria-pressed={selectedPluginIds.includes(plugin.id)}
+								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Deselect' : 'Select'} ${plugin.name}`}
+								disabled={migrationState === 'working' || !available}
+								onclick={() => togglePlugin(plugin.id, !selectedPluginIds.includes(plugin.id))}
 							>
-								<strong>{plugin.name}</strong>
-								<small>{plugin.packageFile}</small>
-							</span>
-						</label>
+								<span class="plugin-card-checkbox" aria-hidden="true"></span>
+								<span class="plugin-row-copy">
+									<strong>{plugin.name}</strong>
+									<small>{plugin.packageFile}</small>
+								</span>
+							</button>
+						{:else}
+							<label class="plugin-select">
+								<input
+									type="checkbox"
+									checked={selectedPluginIds.includes(plugin.id)}
+									disabled={migrationState === 'working' || !available}
+									onchange={(event) =>
+										togglePlugin(plugin.id, (event.currentTarget as HTMLInputElement).checked)}
+								/>
+								<span class="plugin-row-copy">
+									<strong>{plugin.name}</strong>
+									<small>{plugin.packageFile}</small>
+								</span>
+							</label>
+						{/if}
 						{#if browseMode === 'plugins-first' && selectedPluginIds.includes(plugin.id)}
 							<div
 								class="plugin-migration-route"
@@ -1420,16 +1413,13 @@
 
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
-		padding-right: 42px;
-		grid-template-rows: 56px;
-		height: auto;
+		padding: 0 34px 0 0;
 		overflow: hidden;
 	}
 
 	.plugin-first-selected-row {
-		grid-template-rows: 56px;
+		min-height: 88px;
 		padding-bottom: 34px;
-		overflow: hidden;
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.12);
 	}
@@ -1453,6 +1443,61 @@
 	.plugin-migration-route:hover,
 	.plugin-migration-route:focus-visible {
 		outline: none;
+	}
+
+	.plugin-card-main {
+		position: relative;
+		z-index: 2;
+		display: grid;
+		width: 100%;
+		min-height: 56px;
+		box-sizing: border-box;
+		grid-template-columns: 34px minmax(0, 1fr);
+		align-items: center;
+		gap: 8px;
+		padding: 6px 8px 6px 0;
+		border: 0;
+		background: transparent;
+		color: var(--text);
+		cursor: pointer;
+		text-align: left;
+	}
+
+	.plugin-card-main:hover,
+	.plugin-card-main:focus-visible {
+		outline: none;
+	}
+
+	.plugin-card-checkbox {
+		position: relative;
+		width: 22px;
+		height: 44px;
+		justify-self: start;
+		border: 1px solid var(--line-strong);
+		border-radius: 4px;
+		background: rgba(8, 14, 16, 0.5);
+	}
+
+	.plugin-card-checkbox::after {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 6px;
+		height: 11px;
+		border: solid #f2fff9;
+		border-width: 0 2px 2px 0;
+		content: '';
+		opacity: 0;
+		transform: translate(-50%, -58%) rotate(45deg);
+	}
+
+	.plugin-card-main.selected .plugin-card-checkbox {
+		border-color: #3d9b7c;
+		background: #2e8065;
+	}
+
+	.plugin-card-main.selected .plugin-card-checkbox::after {
+		opacity: 1;
 	}
 
 	.migration-source-chip,
@@ -1529,77 +1574,6 @@
 		align-items: center;
 		gap: 8px;
 		cursor: pointer;
-	}
-
-	.plugin-first-row .plugin-select {
-		grid-column: 1;
-		grid-row: 1;
-		width: 100%;
-		min-height: 56px;
-	}
-
-	.plugin-first-select {
-		position: relative;
-		align-self: stretch;
-		box-sizing: border-box;
-		min-height: 56px;
-		padding-left: 34px;
-	}
-
-	.plugin-first-select input {
-		position: absolute;
-		inset: 0 auto 0 0;
-		z-index: 2;
-		width: 34px;
-		height: 100%;
-		margin: 0;
-		cursor: pointer;
-		opacity: 0;
-	}
-
-	.plugin-first-select::before {
-		position: absolute;
-		top: 6px;
-		bottom: 6px;
-		left: 4px;
-		width: 22px;
-		box-sizing: border-box;
-		border: 1px solid var(--line-strong);
-		border-radius: 4px;
-		background: rgba(8, 14, 16, 0.5);
-		content: '';
-		transition:
-			background 140ms ease,
-			border-color 140ms ease;
-	}
-
-	.plugin-first-select::after {
-		position: absolute;
-		top: 50%;
-		left: 15px;
-		width: 6px;
-		height: 11px;
-		border: solid #f2fff9;
-		border-width: 0 2px 2px 0;
-		content: '';
-		opacity: 0;
-		transform: translate(-50%, -58%) rotate(45deg);
-		transition: opacity 140ms ease;
-	}
-
-	.plugin-first-select:has(input:checked)::before {
-		border-color: #3d9b7c;
-		background: #2e8065;
-	}
-
-	.plugin-first-select:has(input:checked)::after {
-		opacity: 1;
-	}
-
-	.plugin-first-select:has(input:focus-visible) {
-		outline: 3px solid rgba(59, 155, 130, 0.26);
-		outline-offset: 1px;
-		border-radius: 4px;
 	}
 
 	.plugin-source-select {
