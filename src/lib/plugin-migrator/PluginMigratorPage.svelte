@@ -145,8 +145,7 @@
 	}
 
 	function deselectPluginSetup(pluginId: string) {
-		if (!selectedPluginIds.includes(pluginId)) return;
-		togglePlugin(pluginId, false);
+		if (activePluginId !== pluginId) return;
 		activePluginId = '';
 		clearPreview();
 	}
@@ -213,9 +212,7 @@
 				: sourceInstallsForPlugin(previewPluginId)
 			: []
 	);
-	let pluginFirstPluginId = $derived(
-		browseMode === 'plugins-first' ? activePluginId || selectedPluginIds[0] || '' : ''
-	);
+	let pluginFirstPluginId = $derived(browseMode === 'plugins-first' ? activePluginId : '');
 	let pluginFirstSourceOptions = $derived(
 		pluginFirstPluginId ? configuredInstallsForPlugin(pluginFirstPluginId) : []
 	);
@@ -354,7 +351,6 @@
 				: sourceInstallsForPlugin(pluginId)[0];
 		if (!sourceInstall) return;
 		if (browseMode === 'plugins-first') {
-			activePluginId = checked ? pluginId : activePluginId === pluginId ? '' : activePluginId;
 			selectedPluginIds = checked
 				? [...new Set([...selectedPluginIds, pluginId])]
 				: selectedPluginIds.filter((id) => id !== pluginId);
@@ -383,9 +379,6 @@
 				pluginDestinationInstallIds = Object.fromEntries(
 					Object.entries(pluginDestinationInstallIds).filter(([id]) => id !== pluginId)
 				);
-			}
-			if (!checked && !activePluginId) {
-				activePluginId = selectedPluginIds[0] ?? '';
 			}
 		} else {
 			selectedPluginIds = checked
