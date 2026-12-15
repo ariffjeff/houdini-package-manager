@@ -1335,6 +1335,7 @@
 		position: relative;
 		display: grid;
 		flex: 0 0 auto;
+		box-sizing: border-box;
 		align-items: center;
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 8px;
@@ -1353,6 +1354,7 @@
 	.plugin-first-row {
 		grid-template-columns: minmax(0, 1fr) 34px;
 		grid-template-rows: 56px;
+		row-gap: 4px;
 		height: 56px;
 		min-height: 56px;
 		overflow: hidden;
@@ -1360,8 +1362,8 @@
 
 	.plugin-first-selected-row {
 		grid-template-rows: 56px 28px;
-		height: 84px;
-		min-height: 84px;
+		height: 88px;
+		min-height: 88px;
 		overflow: visible;
 	}
 
