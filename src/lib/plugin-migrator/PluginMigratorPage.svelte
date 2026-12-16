@@ -988,6 +988,8 @@
 							style={`--destination-card-delay: ${Math.min(index * 24, 96)}ms`}
 							class:destination-disabled={browseMode === 'plugins-first' &&
 								install.id === pluginFirstSourceId}
+							aria-disabled={browseMode === 'plugins-first' &&
+								install.id === pluginFirstSourceId}
 						>
 							<input
 								type="checkbox"
@@ -995,10 +997,7 @@
 								disabled={migrationState === 'working' ||
 									(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
 								onchange={(event) =>
-									toggleDestination(
-										install.id,
-										(event.currentTarget as HTMLInputElement).checked
-									)}
+									toggleDestination(install.id, (event.currentTarget as HTMLInputElement).checked)}
 							/>
 							<span>
 								<strong>{install.label}</strong>
@@ -1497,23 +1496,32 @@
 	.source-plugin-card {
 		opacity: 1;
 		transform: perspective(800px) rotateX(0deg);
-		transform-origin: center bottom;
-		animation: source-card-enter 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		transform-origin: center top;
+		animation: source-card-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 		animation-delay: var(--source-card-delay, 0ms);
 	}
 
 	.destination-plugin-card {
 		opacity: 1;
 		transform: perspective(800px) rotateX(0deg);
-		transform-origin: center bottom;
-		animation: destination-card-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		transform-origin: center top;
+		animation: destination-card-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 		animation-delay: var(--destination-card-delay, 0ms);
+	}
+
+	.destination-disabled.destination-plugin-card,
+	.destination-disabled.destination-plugin-card:hover {
+		opacity: 0.45;
+		border-color: rgba(211, 232, 225, 0.08);
+		background: rgba(255, 255, 255, 0.025);
+		cursor: not-allowed;
+		filter: saturate(0.55);
 	}
 
 	@keyframes source-card-enter {
 		from {
 			opacity: 0;
-			transform: perspective(800px) rotateX(140deg);
+			transform: perspective(800px) rotateX(-90deg);
 		}
 		to {
 			opacity: 1;
@@ -1524,7 +1532,7 @@
 	@keyframes destination-card-enter {
 		from {
 			opacity: 0;
-			transform: perspective(800px) rotateX(140deg);
+			transform: perspective(800px) rotateX(-90deg);
 		}
 		to {
 			opacity: 1;
