@@ -371,7 +371,7 @@
 	function movePreviewResize(event: PointerEvent) {
 		if (!previewResizeDragging) return;
 		previewHeight = clampPreviewHeight(
-			previewResizeStartHeight + (event.clientY - previewResizeStartY)
+			previewResizeStartHeight - (event.clientY - previewResizeStartY)
 		);
 	}
 
@@ -386,8 +386,8 @@
 
 	function resizePreviewWithKeyboard(event: KeyboardEvent) {
 		let nextHeight = previewHeight;
-		if (event.key === 'ArrowUp') nextHeight -= 12;
-		else if (event.key === 'ArrowDown') nextHeight += 12;
+		if (event.key === 'ArrowUp') nextHeight += 12;
+		else if (event.key === 'ArrowDown') nextHeight -= 12;
 		else if (event.key === 'Home') nextHeight = 150;
 		else if (event.key === 'End') nextHeight = previewResizeMaxHeight();
 		else return;
