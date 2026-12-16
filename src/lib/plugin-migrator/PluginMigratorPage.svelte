@@ -1788,6 +1788,12 @@
 		opacity: 1;
 	}
 
+	.plugin-card-main.selected:hover .plugin-card-checkbox,
+	.plugin-card-main.selected:focus-visible .plugin-card-checkbox {
+		border-color: #64c6a7;
+		background: #399b82;
+	}
+
 	.plugin-card-main:not(.selected):hover .plugin-card-checkbox,
 	.plugin-card-main:not(.selected):focus-visible .plugin-card-checkbox {
 		border-color: #399b82;
