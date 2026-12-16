@@ -156,37 +156,6 @@
 		return version ? `H${version}` : '';
 	}
 
-	function loadPluginMigration(pluginId: string) {
-		if (browseMode !== 'plugins-first') return;
-		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
-		if (!sourceInstall) return;
-
-		if (!selectedPluginIds.includes(pluginId)) {
-			togglePlugin(pluginId, true);
-		}
-		activePluginId = pluginId;
-		const sourceInstallId = selectedSourceInstallIds[pluginId] ?? sourceInstall.id;
-		selectedSourceInstallIds = { ...selectedSourceInstallIds, [pluginId]: sourceInstallId };
-		void loadConfigPreview(pluginId, sourceInstallId);
-	}
-
-	function selectPluginCard(pluginId: string) {
-		if (selectedPluginIds.includes(pluginId)) {
-			loadPluginMigration(pluginId);
-			return;
-		}
-		togglePlugin(pluginId, true);
-		activePluginId = pluginId;
-		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
-		if (sourceInstall) {
-			selectedSourceInstallIds = {
-				...selectedSourceInstallIds,
-				[pluginId]: selectedSourceInstallIds[pluginId] ?? sourceInstall.id
-			};
-			void loadConfigPreview(pluginId, selectedSourceInstallIds[pluginId] ?? sourceInstall.id);
-		}
-	}
-
 	function selectPluginSetup(pluginId: string) {
 		if (browseMode !== 'plugins-first') return;
 		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
