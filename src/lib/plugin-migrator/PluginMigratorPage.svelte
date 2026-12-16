@@ -249,6 +249,10 @@
 			? `plugin:${activePluginId}`
 			: `plugins:${selectedPluginIds.join('|')}`
 	);
+	let destinationSetupAvailable = $derived(
+		selectedAvailablePluginIds.length > 0 &&
+			(browseMode === 'sources-first' || Boolean(activePluginId))
+	);
 	let availableDestinationInstalls = $derived(
 		migrationInstalls.filter(
 			(install: HoudiniInstall) =>
@@ -975,7 +979,7 @@
 					type="button"
 					class="selection-link"
 					disabled={migrationState === 'working' ||
-						selectedAvailablePluginIds.length === 0 ||
+						!destinationSetupAvailable ||
 						!migrationInstalls.length}
 					onclick={() => setAllDestinations(!allDestinationsSelected)}
 				>
@@ -984,16 +988,25 @@
 			</header>
 			<div
 				class="install-options"
-				class:guide-centered={selectedAvailablePluginIds.length === 0}
+				class:guide-centered={!destinationSetupAvailable}
 			>
-				{#if selectedAvailablePluginIds.length === 0}
+				{#if !destinationSetupAvailable}
 					<div class="flow-guide flow-guide-destination" role="status">
 						<span class="flow-guide-icon" aria-hidden="true">
-							<Square size={18} strokeWidth={1.8} />
+							{#if selectedAvailablePluginIds.length === 0}
+								<Square size={18} strokeWidth={1.8} />
+							{:else}
+								<Cog size={18} strokeWidth={1.8} />
+							{/if}
 						</span>
 						<div>
-							<strong>Toggle a plugin card</strong>
-							<p>Enable a plugin to reveal its possible destination targets.</p>
+							{#if selectedAvailablePluginIds.length === 0}
+								<strong>Toggle a plugin card</strong>
+								<p>Enable a plugin to reveal its possible destination targets.</p>
+							{:else}
+								<strong>Select a plugin gear</strong>
+								<p>Choose a plugin gear to reveal its possible destination targets.</p>
+							{/if}
 						</div>
 					</div>
 				{:else}
