@@ -84,7 +84,7 @@
 		onPluginAction: (request: PluginDetailAction) => void | Promise<void>;
 		onOpenTargetConfig: (install: HoudiniInstall, target: ActivationTarget) => void;
 		onOpenTargetIssueDetails: (install: HoudiniInstall, target: ActivationTarget) => void;
-		onOpenInstallDialog: () => void;
+		onOpenInstallDialog: () => void | Promise<void>;
 		onOpenInstallPath: (path: string) => void | Promise<void>;
 		onSelectPlugin: (pluginId: string) => void;
 		onHconfigEvent: (event: { status: 'success' | 'error' | 'cancelled'; detail: string }) => void;
@@ -141,6 +141,17 @@
 	let hconfigFreshForOpen = $state(false);
 	let hconfigController: AbortController | null = null;
 	let configuringTargetKey = $state<string | null>(null);
+	let remoteConfigureOpening = $state(false);
+
+	async function openRemoteConfigure() {
+		if (remoteConfigureOpening || installState === 'working') return;
+		remoteConfigureOpening = true;
+		try {
+			await onOpenInstallDialog();
+		} finally {
+			remoteConfigureOpening = false;
+		}
+	}
 
 	async function runInstallHconfig(clearOutput = false) {
 		if (!install) return;
@@ -458,12 +469,16 @@
 								type="button"
 								class="install-button"
 								aria-label={`Configure ${plugin.name} install in Configure page`}
-								disabled={installState === 'working'}
-								onclick={onOpenInstallDialog}
+								disabled={installState === 'working' || remoteConfigureOpening}
+								onclick={() => void openRemoteConfigure()}
 								data-tooltip="Configure in Configure page"
 							>
 								<HardDriveDownload class="install-icon" />
-								<Cog class="install-icon" />
+								<Cog
+									class={remoteConfigureOpening
+										? 'configure-opening-icon install-icon'
+										: 'install-icon'}
+								/>
 							</button>
 						{/if}
 					</div>
@@ -545,7 +560,10 @@
 											configuringTargetKey = `${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`;
 											void onOpenTargetConfig(currentInstall, target);
 											window.setTimeout(() => {
-												if (configuringTargetKey === `${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`) {
+												if (
+													configuringTargetKey ===
+													`${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`
+												) {
 													configuringTargetKey = null;
 												}
 											}, 3000);
@@ -1274,6 +1292,8 @@
 
 	:global(.configure-opening-icon) {
 		animation: configure-gear-spin 0.8s linear infinite;
+		transform-box: fill-box;
+		transform-origin: center;
 	}
 
 	@keyframes configure-gear-spin {

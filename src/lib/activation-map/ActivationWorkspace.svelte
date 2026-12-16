@@ -153,7 +153,7 @@
 		onPluginAction: (request: PluginDetailAction) => void | Promise<void>;
 		onOpenTargetConfig: (install: HoudiniInstall, target: ActivationTarget) => void;
 		onOpenTargetIssueDetails: (install: HoudiniInstall, target: ActivationTarget) => void;
-		onOpenInstallDialog: () => void;
+		onOpenInstallDialog: () => void | Promise<void>;
 		onOpenInstallPath: (path: string) => void | Promise<void>;
 		onSelectPlugin: (pluginId: string) => void;
 		onHconfigEvent: (event: HconfigEvent) => void;

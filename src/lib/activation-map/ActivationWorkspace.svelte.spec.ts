@@ -703,9 +703,7 @@ it('shows action and destination cards when a plugin gear is selected', async ()
 		)
 		.toHaveClass(/active/);
 
-	await expect
-		.element(page.getByRole('radio', { name: 'Copy', exact: true }))
-		.toBeInTheDocument();
+	await expect.element(page.getByRole('radio', { name: 'Copy', exact: true })).toBeInTheDocument();
 	await expect
 		.element(
 			page
@@ -821,9 +819,7 @@ it('syncs setup columns when a staged plugin is selected and deselected', async 
 		.click();
 
 	await expect.element(page.getByRole('heading', { name: 'qLib' })).toBeInTheDocument();
-	await expect
-		.element(page.getByRole('radio', { name: 'Copy', exact: true }))
-		.toBeInTheDocument();
+	await expect.element(page.getByRole('radio', { name: 'Copy', exact: true })).toBeInTheDocument();
 	await expect
 		.element(page.getByText('Select a plugin gear', { exact: true }))
 		.not.toBeInTheDocument();
@@ -835,7 +831,11 @@ it('syncs setup columns when a staged plugin is selected and deselected', async 
 
 	await expect.element(page.getByRole('heading', { name: 'qLib' })).not.toBeInTheDocument();
 	await expect
-		.element(page.getByRole('region', { name: 'Action' }).getByText('Select a plugin gear', { exact: true }))
+		.element(
+			page
+				.getByRole('region', { name: 'Action' })
+				.getByText('Select a plugin gear', { exact: true })
+		)
 		.toBeInTheDocument();
 	await expect
 		.element(
