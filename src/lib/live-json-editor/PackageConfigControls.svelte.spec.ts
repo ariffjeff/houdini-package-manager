@@ -80,6 +80,28 @@ describe('PackageConfigControls.svelte', () => {
 			.not.toBeInTheDocument();
 	});
 
+	it('uses the same path value font across destination options', async () => {
+		render(PackageConfigControls, {
+			config: { hpath: 'C:/plugins/parsed' },
+			destinationChoice: 'custom',
+			customDestination: 'C:/plugins/parsed',
+			remoteSourceOptions: ['C:/plugins/discovered'],
+			existingPluginPathOptions: ['C:/plugins/existing']
+		});
+
+		const remoteValue = page.getByText('C:/plugins/discovered', { exact: true }).element();
+		const existingSelect = page
+			.getByRole('combobox', { name: 'Existing plugin config path' })
+			.element();
+		const customInput = page.getByRole('textbox', { name: 'Custom plugin destination' }).element();
+
+		for (const element of [remoteValue, existingSelect, customInput]) {
+			const style = getComputedStyle(element);
+			expect(style.fontFamily).toContain('Cascadia Code');
+			expect(style.fontSize).toBe('11px');
+		}
+	});
+
 	it('offers existing plugin config paths in a selector', async () => {
 		let destinationChoice: string | undefined;
 		render(PackageConfigControls, {

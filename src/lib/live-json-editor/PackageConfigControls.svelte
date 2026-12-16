@@ -1721,7 +1721,7 @@
 		min-width: 0;
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
+		font-size: 11px;
 		overflow-wrap: anywhere;
 	}
 
@@ -1766,7 +1766,7 @@
 		border-radius: 4px;
 		background: var(--surface-raised);
 		color: var(--text);
-		font: inherit;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 11px;
 	}
 
