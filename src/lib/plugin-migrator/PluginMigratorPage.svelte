@@ -1791,7 +1791,7 @@
 		height: 24px;
 		place-items: center;
 		border: 1px solid color-mix(in srgb, var(--accent-orange) 52%, transparent);
-		border-radius: 50%;
+		border-radius: 5px;
 		background: color-mix(in srgb, var(--accent-orange) 12%, transparent);
 		color: var(--text);
 		transform: translateY(-50%);
