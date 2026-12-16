@@ -1797,6 +1797,11 @@
 		background: rgba(57, 155, 130, 0.16);
 	}
 
+	.plugin-first-row:not(.plugin-first-selected-row):hover .plugin-card-checkbox {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+	}
+
 	.plugin-card-route {
 		display: grid;
 		min-width: 132px;
@@ -1871,6 +1876,12 @@
 		background: rgba(57, 155, 130, 0.16);
 		color: #b1ebd6;
 		outline: none;
+	}
+
+	.plugin-first-row:not(.plugin-first-selected-row):hover .plugin-setup-button {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
 	}
 
 	.plugin-select {
