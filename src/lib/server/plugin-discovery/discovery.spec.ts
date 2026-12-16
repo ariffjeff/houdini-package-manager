@@ -223,16 +223,9 @@ describe('plugin repository discovery', () => {
 
 		expect(response.results[0].candidate).toMatchObject({
 			source: 'catalog',
-			pinnedCommit: 'c99890df1b007229ee46e08bd61a346da2702600',
-			manifestBlobSha: 'ba2c6514d0762330300394ab87b6b8f69bd9766d',
 			versions: [
 				{ value: 'v2.0.0', kind: 'tag', isLatest: true },
-				{ value: 'v1.9.0', kind: 'tag', isLatest: false },
-				{
-					value: 'c99890df1b007229ee46e08bd61a346da2702600',
-					label: 'Pinned commit c99890d',
-					kind: 'commit'
-				}
+				{ value: 'v1.9.0', kind: 'tag', isLatest: false }
 			]
 		});
 	});

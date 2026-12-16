@@ -208,7 +208,7 @@
 		const curatedEntry = selectedPluginCatalogEntry;
 		return [
 			...(selectedPlugin.availableVersions ?? []),
-			...(curatedEntry ? [curatedEntry.pinnedCommit] : [])
+			...(curatedEntry?.pinnedCommit ? [curatedEntry.pinnedCommit] : [])
 		].filter((version, index, versions) => versions.indexOf(version) === index);
 	});
 	let selectedPluginCommitOption = $derived(

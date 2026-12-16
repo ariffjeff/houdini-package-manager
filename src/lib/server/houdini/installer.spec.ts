@@ -1049,7 +1049,7 @@ describe('Houdini plugin actions', () => {
 		expect(await readFile(packagePath, 'utf8')).toBe('{"enable":true}\n');
 	});
 
-	it('verifies the pinned commit and manifest for curated plugins', async () => {
+	it('installs catalog plugins without stale pinned provenance', async () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-curated-install-'));
 		temporaryDirectories.push(root);
 		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
@@ -1091,7 +1091,7 @@ describe('Houdini plugin actions', () => {
 
 		const result = await installHoudiniPlugin({
 			pluginId: 'package:mops',
-			version: pinnedCommit,
+			version: 'v1.0.0',
 			installIds: [installId],
 			destinationPath
 		});
@@ -1100,14 +1100,11 @@ describe('Houdini plugin actions', () => {
 			await readFile(path.join(packageDirectory, 'MOPS.json'), 'utf8')
 		) as { hpm: Record<string, unknown> };
 		expect(packageValue.hpm).toMatchObject({
-			version: pinnedCommit,
+			version: 'v1.0.0',
 			commit: pinnedCommit,
-			manifestBlobSha,
-			verified: true,
-			approvedCommit: pinnedCommit,
-			approvedManifestBlobSha: manifestBlobSha
+			manifestBlobSha
 		});
-		expect(result.message).toContain('Verified against curated provenance');
+		expect(result.message).toContain('MOPS v1.0.0');
 
 		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
 			4,
@@ -1125,15 +1122,13 @@ describe('Houdini plugin actions', () => {
 		);
 	});
 
-	it('rejects an advertised curated tag when provenance differs', async () => {
+	it('allows advertised catalog tags without stale provenance', async () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-curated-tag-install-'));
 		temporaryDirectories.push(root);
 		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
 		const destinationPath = path.join(root, 'custom', 'MOPS');
 		await mkdir(packageDirectory, { recursive: true });
 		const repositoryUrl = 'https://github.com/toadstorm/MOPS';
-		const pinnedCommit = 'c99890df1b007229ee46e08bd61a346da2702600';
-		const manifestBlobSha = 'ba2c6514d0762330300394ab87b6b8f69bd9766d';
 		const differentCommit = '1111111111111111111111111111111111111111';
 		const differentManifest = '2222222222222222222222222222222222222222';
 		const discovery = {
@@ -1166,16 +1161,13 @@ describe('Houdini plugin actions', () => {
 			{ commit: differentCommit, manifestBlobSha: differentManifest }
 		);
 
-		await expect(
-			installHoudiniPlugin({
-				pluginId: 'package:mops',
-				version: 'v1.0.0',
-				installIds: ['install:21.0'],
-				destinationPath
-			})
-		).rejects.toThrow(
-			`Checked out commit ${differentCommit} does not match curated commit ${pinnedCommit}`
-		);
+		const result = await installHoudiniPlugin({
+			pluginId: 'package:mops',
+			version: 'v1.0.0',
+			installIds: ['install:21.0'],
+			destinationPath
+		});
+		expect(result.message).toContain('MOPS v1.0.0');
 	});
 
 	it('rejects plugin-id installs for unavailable curated versions', async () => {

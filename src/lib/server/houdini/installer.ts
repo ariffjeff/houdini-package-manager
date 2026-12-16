@@ -67,7 +67,8 @@ export async function installHoudiniPlugin(
 	const manifestText =
 		request.correctedConfigText ??
 		(await readFile(path.join(repositoryPath, plugin.packageFile), 'utf8'));
-	const derivedContent = request.generatedConfigText !== undefined || request.correctedConfigText !== undefined;
+	const derivedContent =
+		request.generatedConfigText !== undefined || request.correctedConfigText !== undefined;
 	const ingestionOptions = {
 		hpath: repositoryPath,
 		...(request.correctedConfigText !== undefined ? { applyPathFixes: false } : {}),
@@ -80,7 +81,13 @@ export async function installHoudiniPlugin(
 						version: request.version,
 						...(provenance.commit ? { commit: provenance.commit } : {}),
 						...(derivedContent
-							? { contentSource: request.generatedConfigText !== undefined ? 'generated' : 'corrected', derived: true, blobVerified: false, verified: false }
+							? {
+									contentSource:
+										request.generatedConfigText !== undefined ? 'generated' : 'corrected',
+									derived: true,
+									blobVerified: false,
+									verified: false
+								}
 							: provenance.manifestBlobSha
 								? { manifestBlobSha: provenance.manifestBlobSha }
 								: {}),
@@ -238,7 +245,14 @@ async function resolveInstallablePlugin(
 		if (!plugin) throw new Error(`Plugin ${request.pluginId} was not found in the discovery scan.`);
 		const catalogEntry = findCatalogEntry(plugin.repositoryUrl);
 		const availableVersions = catalogEntry
-			? [...new Set([...(plugin.availableVersions ?? []), catalogEntry.pinnedCommit])]
+			? [
+					...new Set(
+						[
+							...(plugin.availableVersions ?? []),
+							...(catalogEntry.pinnedCommit ? [catalogEntry.pinnedCommit] : [])
+						].filter((version): version is string => Boolean(version))
+					)
+				]
 			: plugin.availableVersions;
 		return {
 			...plugin,

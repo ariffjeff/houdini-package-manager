@@ -95,8 +95,8 @@ export type ResolvePluginRepositoriesResponse = {
 
 export type PluginCatalogEntry = {
 	id: string;
-	pinnedCommit: string;
-	manifestBlobSha: string;
+	pinnedCommit?: string;
+	manifestBlobSha?: string;
 	pinnedTag?: string;
 	name: string;
 	description: string;

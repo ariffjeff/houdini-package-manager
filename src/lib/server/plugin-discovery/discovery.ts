@@ -95,12 +95,12 @@ async function createCandidate(
 		? await inspectPackageFiles(snapshot, [catalogEntry.packageFile], fetcher)
 		: await inferPackageFile(snapshot, fetcher);
 	const packageFile = catalogEntry?.packageFile ?? inference.packageFile;
-	const pinnedCommitDate = catalogEntry
+	const pinnedCommitDate = catalogEntry?.pinnedCommit
 		? await fetchGithubCommitDate(snapshot.repository, catalogEntry.pinnedCommit, fetcher).catch(
 				() => null
 			)
 		: null;
-	const versions = catalogEntry
+	const versions = catalogEntry?.pinnedCommit
 		? [
 				...snapshot.versions,
 				{
@@ -141,8 +141,8 @@ async function createCandidate(
 		source: catalogEntry ? 'catalog' : 'github',
 		mode: 'install',
 		...(catalogEntry ? { catalogId: catalogEntry.id } : {}),
-		...(catalogEntry ? { pinnedCommit: catalogEntry.pinnedCommit } : {}),
-		...(catalogEntry ? { manifestBlobSha: catalogEntry.manifestBlobSha } : {}),
+		...(catalogEntry?.pinnedCommit ? { pinnedCommit: catalogEntry.pinnedCommit } : {}),
+		...(catalogEntry?.manifestBlobSha ? { manifestBlobSha: catalogEntry.manifestBlobSha } : {}),
 		...(catalogEntry?.pinnedTag ? { pinnedTag: catalogEntry.pinnedTag } : {}),
 		name: catalogEntry?.name ?? snapshot.displayName,
 		description: catalogEntry?.description ?? snapshot.description,
