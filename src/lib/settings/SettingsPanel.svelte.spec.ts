@@ -2,12 +2,17 @@ import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { libraryNavigationState } from '#lib/library-state.svelte.ts';
+import { activityHistoryState } from '#lib/activity/activity-history.svelte.ts';
 import { HPM_STORAGE_KEYS } from './local-storage';
 import SettingsPanel from './SettingsPanel.svelte';
 
 afterEach(() => {
 	cleanup();
 	localStorage.removeItem(HPM_STORAGE_KEYS.defaultLibraryView);
+	localStorage.removeItem('hpm:activity-history');
+	localStorage.removeItem('hpm:activity-settings');
+	activityHistoryState.events = [];
+	activityHistoryState.initialized = false;
 	libraryNavigationState.view = 'map';
 });
 
@@ -32,6 +37,13 @@ describe('SettingsPanel default library view', () => {
 
 		expect(localStorage.getItem(HPM_STORAGE_KEYS.defaultLibraryView)).toBe('table');
 		expect(libraryNavigationState.view).toBe('map');
+		expect(activityHistoryState.events).toHaveLength(1);
+		expect(activityHistoryState.events[0]).toMatchObject({
+			kind: 'config',
+			status: 'success',
+			title: 'Settings saved',
+			detail: 'Default library view set to table'
+		});
 	});
 
 	it('reverts an unsaved preference draft', async () => {
@@ -47,6 +59,25 @@ describe('SettingsPanel default library view', () => {
 		await expect.element(page.getByRole('radio', { name: 'Map' })).toBeChecked();
 		await expect.element(saveButton).toBeDisabled();
 		expect(localStorage.getItem(HPM_STORAGE_KEYS.defaultLibraryView)).toBeNull();
+	});
+});
+
+describe('SettingsPanel history retention', () => {
+	it('records the retention change when settings are saved', async () => {
+		render(SettingsPanel);
+
+		await page.getByRole('button', { name: /Edit history retention/ }).click();
+		const input = page.getByRole('spinbutton', { name: 'Events to retain' });
+		await input.fill('25');
+		await page.getByRole('button', { name: 'Save changes' }).click();
+
+		expect(activityHistoryState.events).toHaveLength(1);
+		expect(activityHistoryState.events[0]).toMatchObject({
+			kind: 'config',
+			status: 'success',
+			title: 'Settings saved',
+			detail: 'Activity history retention set to 25 events'
+		});
 	});
 });
 

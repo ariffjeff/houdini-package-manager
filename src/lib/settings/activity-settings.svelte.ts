@@ -94,3 +94,17 @@ export function recordActivitySettingsSaved(retention: number) {
 		retention
 	);
 }
+
+export function recordSettingsChangesSaved(changes: string[], retention: number) {
+	if (!browser || changes.length === 0) return;
+
+	recordActivityEvent(
+		{
+			kind: 'config',
+			status: 'success',
+			title: 'Settings saved',
+			detail: changes.join('; ')
+		},
+		retention
+	);
+}

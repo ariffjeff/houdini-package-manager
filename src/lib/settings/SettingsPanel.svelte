@@ -17,7 +17,7 @@
 		getActivityHistoryRetention,
 		initializeActivitySettings,
 		normalizeActivityHistoryRetention,
-		recordActivitySettingsSaved,
+		recordSettingsChangesSaved,
 		setActivityHistoryRetention
 	} from '#lib/settings/activity-settings.svelte.ts';
 	import {
@@ -90,15 +90,22 @@
 	}
 
 	function saveChanges() {
+		const savedChanges: string[] = [];
 		finishEditingRetention();
 		if (hasUnsavedRetentionChanges) {
 			activityHistoryRetention = setActivityHistoryRetention(Number(retentionDraft));
 			retentionDraft = String(activityHistoryRetention);
-			recordActivitySettingsSaved(activityHistoryRetention);
 			onActivitySettingsSaved?.();
+			savedChanges.push(
+				`Activity history retention set to ${activityHistoryRetention} event${activityHistoryRetention === 1 ? '' : 's'}`
+			);
+		}
+		if (libraryViewDraft !== savedLibraryView) {
+			savedChanges.push(`Default library view set to ${libraryViewDraft}`);
 		}
 		savedLibraryView = persistDefaultLibraryView(localStorage, libraryViewDraft);
 		libraryViewDraft = savedLibraryView;
+		recordSettingsChangesSaved(savedChanges, activityHistoryRetention);
 		changesSaved = true;
 	}
 
@@ -146,6 +153,9 @@
 		clearLocalDataError = '';
 		try {
 			await onClearLocalData(kind);
+			if (kind !== 'activity') {
+				recordSettingsChangesSaved([`Cleared ${label}`], getActivityHistoryRetention());
+			}
 		} catch (error) {
 			clearLocalDataError = error instanceof Error ? error.message : String(error);
 		} finally {
