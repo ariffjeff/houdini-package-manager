@@ -1692,6 +1692,10 @@
 		cursor: pointer;
 		font-size: 10px;
 		font-weight: 700;
+		transition:
+			border-color 140ms ease,
+			background 140ms ease,
+			color 140ms ease;
 	}
 
 	.enabled-filter-toggle:hover,
@@ -1702,9 +1706,17 @@
 	}
 
 	.enabled-filter-toggle.active {
-		border-color: rgba(57, 155, 130, 0.42);
-		background: rgba(57, 155, 130, 0.14);
-		color: #b1ebd6;
+		border-color: #64c6a7;
+		background: #399b82;
+		color: #f2fff9;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
+	}
+
+	.enabled-filter-toggle.active:hover,
+	.enabled-filter-toggle.active:focus-visible {
+		border-color: #b1ebd6;
+		background: #45a88e;
+		color: #ffffff;
 	}
 
 	.plugin-row {
