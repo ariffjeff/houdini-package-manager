@@ -1338,6 +1338,7 @@
 		gap: 6px;
 		overflow: auto;
 		padding-right: 2px;
+		perspective: 800px;
 	}
 
 	.install-options.guide-centered,
@@ -1495,14 +1496,16 @@
 
 	.source-plugin-card {
 		opacity: 1;
-		rotate: 0deg;
+		transform: perspective(800px) rotateX(0deg);
+		transform-origin: center bottom;
 		animation: source-card-enter 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 		animation-delay: var(--source-card-delay, 0ms);
 	}
 
 	.destination-plugin-card {
 		opacity: 1;
-		rotate: 0deg;
+		transform: perspective(800px) rotateX(0deg);
+		transform-origin: center bottom;
 		animation: destination-card-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 		animation-delay: var(--destination-card-delay, 0ms);
 	}
@@ -1510,22 +1513,22 @@
 	@keyframes source-card-enter {
 		from {
 			opacity: 0;
-			rotate: -3deg;
+			transform: perspective(800px) rotateX(140deg);
 		}
 		to {
 			opacity: 1;
-			rotate: 0deg;
+			transform: perspective(800px) rotateX(0deg);
 		}
 	}
 
 	@keyframes destination-card-enter {
 		from {
 			opacity: 0;
-			rotate: -3deg;
+			transform: perspective(800px) rotateX(140deg);
 		}
 		to {
 			opacity: 1;
-			rotate: 0deg;
+			transform: perspective(800px) rotateX(0deg);
 		}
 	}
 
@@ -1533,7 +1536,7 @@
 		.source-plugin-card,
 		.destination-plugin-card {
 			animation: none;
-			rotate: 0deg;
+			transform: none;
 		}
 	}
 
