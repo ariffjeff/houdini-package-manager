@@ -2033,10 +2033,10 @@
 
 	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
 		.plugin-setup-button {
-		border-color: var(--line-strong);
-		background: rgba(255, 255, 255, 0.045);
-		color: var(--text-muted);
-		box-shadow: none;
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.10);
+		color: #9edac5;
+		box-shadow: inset 0 0 0 1px rgba(158, 218, 197, 0.18);
 	}
 
 	.plugin-first-row:has(.plugin-card-toggle:hover) .plugin-setup-button,
