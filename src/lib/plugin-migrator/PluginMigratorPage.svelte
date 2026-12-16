@@ -1712,7 +1712,7 @@
 		background: rgba(255, 255, 255, 0.025);
 	}
 
-	.plugin-row:hover:not(.plugin-unavailable) {
+	.plugin-row:not(.plugin-first-row):hover:not(.plugin-unavailable) {
 		border-color: rgba(57, 155, 130, 0.45);
 		background: rgba(57, 155, 130, 0.08);
 	}
@@ -1752,10 +1752,6 @@
 			box-shadow 140ms ease;
 	}
 
-	.plugin-card-main:hover {
-		background: rgba(57, 155, 130, 0.06);
-	}
-
 	.plugin-card-main:focus-visible {
 		box-shadow: inset 0 0 0 2px #399b82;
 	}
@@ -1768,6 +1764,9 @@
 		border: 1px solid var(--line-strong);
 		border-radius: 4px;
 		background: rgba(8, 14, 16, 0.5);
+		transition:
+			border-color 140ms ease,
+			background 140ms ease;
 	}
 
 	.plugin-card-checkbox::after {
@@ -1790,6 +1789,12 @@
 
 	.plugin-card-main.selected .plugin-card-checkbox::after {
 		opacity: 1;
+	}
+
+	.plugin-card-main:not(.selected):hover .plugin-card-checkbox,
+	.plugin-card-main:not(.selected):focus-visible .plugin-card-checkbox {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
 	}
 
 	.plugin-card-route {
