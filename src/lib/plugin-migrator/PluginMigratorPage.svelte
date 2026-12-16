@@ -815,12 +815,6 @@
 									<span>
 										<strong>{install.label}</strong>
 										<small>{install.version} · {install.platform}</small>
-										{#if destinationHasExistingConfig(install.id)}
-											<span class="existing-config-badge">
-												<Check size={11} strokeWidth={2} aria-hidden="true" />
-												Config exists
-											</span>
-										{/if}
 									</span>
 								</label>
 							{:else}
@@ -1215,6 +1209,12 @@
 								<span>
 									<strong>{install.label}</strong>
 									<small>{install.version} · {install.platform}</small>
+									{#if destinationHasExistingConfig(install.id)}
+										<span class="existing-config-badge">
+											<Check size={11} strokeWidth={2} aria-hidden="true" />
+											Config exists
+										</span>
+									{/if}
 								</span>
 							</label>
 						{:else}
