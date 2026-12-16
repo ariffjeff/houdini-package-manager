@@ -256,6 +256,26 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 			.toHaveValue(editedManifest);
 	});
 
+	it('creates an install job and navigates to Installs from Configure mode', async () => {
+		const submitted = candidate('Demo Plugin', 'demo');
+		pluginDiscoveryState.installQueue = [submitted];
+		pluginDiscoveryState.activeInstallKey = `${submitted.repositoryUrl}::${submitted.packageFile}`;
+		pluginDiscoveryState.installCandidate = submitted;
+		pluginDiscoveryState.installDialogOpen = true;
+
+		render(PluginDiscoveryPage, { mode: 'configure' });
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await page.getByRole('button', { name: 'Install plugin' }).click();
+
+		expect(installJobsState.jobs).toHaveLength(1);
+		expect(installJobsState.jobs[0]).toMatchObject({
+			pluginName: 'Demo Plugin',
+			status: 'working'
+		});
+		expect(mocks.goto).toHaveBeenCalledWith('/installs');
+	});
+
 	it('clears only the submitted configuration, creates a job, and navigates to Installs', async () => {
 		const submitted = candidate('Demo Plugin', 'demo');
 		const staged = candidate('Staged Plugin', 'staged');

@@ -449,7 +449,7 @@
 			return;
 		}
 
-		if (mode === 'install') {
+		if (mode === 'install' || mode === 'configure') {
 			startInstallJob({
 				plugin: workflowPlugin,
 				selection,
