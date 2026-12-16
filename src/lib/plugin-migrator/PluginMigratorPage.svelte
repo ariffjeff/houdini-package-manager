@@ -870,11 +870,11 @@
 					class="enabled-filter-toggle"
 					class:active={showEnabledOnly}
 					aria-pressed={showEnabledOnly}
-					aria-label="Show only enabled plugins"
+					aria-label="Show only staged plugins"
 					onclick={() => (showEnabledOnly = !showEnabledOnly)}
 				>
 					<Filter size={12} strokeWidth={2} aria-hidden="true" />
-					Enabled
+					Staged
 				</button>
 			</div>
 			<div
