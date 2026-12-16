@@ -1417,7 +1417,7 @@
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		grid-template-rows: minmax(0, 1fr);
 		gap: 12px;
-		padding: 14px 0;
+		padding: 14px 0 0;
 		overflow-x: auto;
 		overflow-y: hidden;
 	}
@@ -2240,7 +2240,7 @@
 		flex: 0 0 10px;
 		height: 10px;
 		place-items: center;
-		margin: 2px 0;
+		margin: 0;
 		cursor: row-resize;
 		touch-action: none;
 		-webkit-user-select: none;
