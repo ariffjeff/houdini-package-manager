@@ -988,8 +988,7 @@
 							style={`--destination-card-delay: ${Math.min(index * 24, 96)}ms`}
 							class:destination-disabled={browseMode === 'plugins-first' &&
 								install.id === pluginFirstSourceId}
-							aria-disabled={browseMode === 'plugins-first' &&
-								install.id === pluginFirstSourceId}
+							aria-disabled={browseMode === 'plugins-first' && install.id === pluginFirstSourceId}
 						>
 							<input
 								type="checkbox"
@@ -1531,11 +1530,9 @@
 
 	@keyframes destination-card-enter {
 		from {
-			opacity: 0;
 			transform: perspective(800px) rotateX(-90deg);
 		}
 		to {
-			opacity: 1;
 			transform: perspective(800px) rotateX(0deg);
 		}
 	}
