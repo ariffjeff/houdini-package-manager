@@ -457,10 +457,10 @@
 							<button
 								type="button"
 								class="install-button"
-								aria-label={`Configure remote install for ${plugin.name}`}
+								aria-label={`Configure ${plugin.name} install in Configure page`}
 								disabled={installState === 'working'}
 								onclick={onOpenInstallDialog}
-								data-tooltip="Choose install options"
+								data-tooltip="Configure in Configure page"
 							>
 								<HardDriveDownload class="install-icon" />
 								<Cog class="install-icon" />

@@ -73,6 +73,11 @@
 	} from '#lib/library-state.svelte.ts';
 	import { fetchHoudiniDiscoverySnapshot, runHoudiniPluginAction } from '#lib/houdini/client.ts';
 	import { runPluginInstall } from '#lib/plugin-install/install-workflow.ts';
+	import {
+		pluginDiscoveryState,
+		resolveRepositories,
+		stageInstallCandidate
+	} from '#lib/plugin-discovery/discovery-state.svelte.ts';
 	import { HPM_STORAGE_KEYS } from '#lib/settings/local-storage.ts';
 	import Tooltip from '#lib/Tooltip.svelte';
 	import { curatedPluginCatalog } from '#lib/plugin-discovery/catalog.ts';
@@ -654,7 +659,7 @@
 		if (install) openTargetConfigDialog(install, target);
 	}
 
-	function openInstallDialog() {
+	async function openRemotePluginConfigure() {
 		const plugin = selectedPlugin;
 		if (
 			!plugin ||
@@ -665,9 +670,13 @@
 			return;
 		}
 
-		installState = 'idle';
-		installMessage = '';
-		installDialogOpen = true;
+		await resolveRepositories([plugin.repositoryUrl]);
+		const candidate = pluginDiscoveryState.results.find((result) => result.candidate)?.candidate;
+		if (!candidate) return;
+
+		stageInstallCandidate(candidate);
+		installDialogOpen = false;
+		await goto(resolve('configure'));
 	}
 
 	async function openInstallPath(path: string) {
@@ -929,7 +938,7 @@
 			onPluginAction={(request) => void runSelectedPluginAction(request)}
 			onOpenTargetConfig={openTargetConfigDialog}
 			onOpenTargetIssueDetails={openTargetIssueDetails}
-			onOpenInstallDialog={openInstallDialog}
+			onOpenInstallDialog={openRemotePluginConfigure}
 			onOpenInstallPath={openInstallPath}
 			onSelectPlugin={(pluginId) => selectNode(`plugin:${pluginId}`)}
 			onHconfigEvent={(event) => {

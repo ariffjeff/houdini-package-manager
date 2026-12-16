@@ -286,9 +286,36 @@ function stubDiscovery(
 				return new Response(
 					JSON.stringify({
 						results: request.urls.map((url) =>
-							url === pluginDiscoveryCandidate.repositoryUrl
-								? { input: url, candidate: pluginDiscoveryCandidate }
-								: { input: url, error: 'No valid Houdini package manifest was found.' }
+							url === 'https://github.com/toadstorm/MOPS'
+								? {
+										input: url,
+										candidate: {
+											...pluginDiscoveryCandidate,
+											id: 'github:toadstorm/mops',
+											name: 'MOPS',
+											repositoryUrl: url,
+											owner: 'toadstorm',
+											repository: 'MOPS',
+											versions: [
+												{ value: 'v1.10.0', kind: 'tag', isLatest: true },
+												{ value: 'v1.9.2e', kind: 'tag' }
+											],
+											packageFile: 'MOPS.json',
+											packageFiles: ['MOPS.json'],
+											manifestPreflight: {
+												'MOPS.json': {
+													content: '{"hpath":"$MOPS"}',
+													recognized: true,
+													fatal: false,
+													issues: []
+												}
+											},
+											manifestSource: 'catalog'
+										}
+									}
+								: url === pluginDiscoveryCandidate.repositoryUrl
+									? { input: url, candidate: pluginDiscoveryCandidate }
+									: { input: url, error: 'No valid Houdini package manifest was found.' }
 						)
 					}),
 					{ status: 200, headers: { 'content-type': 'application/json' } }
@@ -1331,7 +1358,7 @@ describe('activation workspace', () => {
 			.element(page.getByRole('link', { name: 'Open source' }))
 			.toHaveAttribute('href', 'https://github.com/toadstorm/MOPS');
 		await expect
-			.element(page.getByRole('button', { name: 'Configure remote install for MOPS' }))
+			.element(page.getByRole('button', { name: 'Configure MOPS install in Configure page' }))
 			.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('group', { name: 'SideFX packages, 1 package configs' }))
@@ -1621,101 +1648,27 @@ describe('activation workspace', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('cancels a remote plugin installation', async () => {
+	it('opens a remote plugin install config in the Configure page', async () => {
 		stubDiscovery();
-		holdInstall = true;
 		await render(Page);
 
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure remote install for MOPS' }).click();
-		await page.getByRole('checkbox', { name: 'Show non-tagged commits' }).click();
-		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
-		await expect
-			.element(page.getByRole('button', { name: 'Install plugin', exact: true }))
-			.not.toBeDisabled();
-		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
-		await expect.poll(() => installRequests).toHaveLength(1);
-		await expect
-			.element(page.getByRole('button', { name: 'Cancel installation', exact: true }))
-			.toBeInTheDocument();
-
-		await page.getByRole('button', { name: 'Cancel installation', exact: true }).click();
-		await expect
-			.element(page.getByRole('dialog').getByText('Installation cancelled.', { exact: true }))
-			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect
-			.element(page.getByRole('button', { name: 'Configure remote install for MOPS' }))
-			.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Configure MOPS install in Configure page' }).click();
+		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
 	});
 
-	it('installs a remote plugin for selected Houdini installs at a chosen destination', async () => {
-		const secondInstallId = 'install:houdini-22.0-100-test';
-		const multiInstallResponse = {
-			...discoveryResponse,
-			installs: [
-				...discoveryResponse.installs,
-				{
-					...discoveryResponse.installs[0],
-					id: secondInstallId,
-					label: 'Houdini 22.0',
-					version: '22.0',
-					build: '100'
-				}
-			],
-			targets: [
-				...discoveryResponse.targets,
-				{
-					...discoveryResponse.targets[0],
-					installId: secondInstallId,
-					packagePath: 'C:/Users/test/Documents/houdini22.0/packages/MOPS.json'
-				}
-			]
-		} as typeof discoveryResponse;
-		stubDiscovery(multiInstallResponse);
+	it('stages a remote plugin install config instead of opening an activation dialog', async () => {
+		stubDiscovery();
 		await render(Page);
 
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure remote install for MOPS' }).click();
-		await expect
-			.element(page.getByRole('heading', { name: 'Install MOPS', exact: true }))
-			.toBeInTheDocument();
-		await page.getByRole('checkbox', { name: 'Show non-tagged commits' }).click();
-		await page.getByRole('button', { name: 'All', exact: true }).click();
-		await expect
-			.element(page.getByRole('dialog').getByText('HPM', { exact: true }))
-			.toBeInTheDocument();
-		await expect.element(page.getByText('→', { exact: true })).toHaveLength(2);
-		await expect.element(page.getByText('c99890d', { exact: true })).toHaveLength(1);
-
-		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
-		await expect.element(page.getByText('→', { exact: true })).toHaveLength(1);
-		await page.getByRole('radio', { name: /Custom folder/ }).click();
-		const destination = 'C:/Users/test/Plugins/MOPS';
-		await page.getByRole('textbox', { name: 'Custom plugin destination' }).fill(destination);
-		await expect.element(page.getByText('1 of 2 Houdini installs')).toBeInTheDocument();
-		await expect
-			.element(page.getByRole('textbox', { name: 'Custom plugin destination' }))
-			.toHaveValue(destination);
-
-		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
-		await expect
-			.poll(() => installRequests.at(-1))
-			.toEqual({
-				pluginId: 'package:mops',
-				version: 'v1.10.0',
-				installIds: [secondInstallId],
-				destinationPath: destination,
-				generatedConfigText: '',
-				includeHpmMetadata: true
-			});
-		await expect
-			.element(page.getByText(`MOPS v1.10.0 installed at ${destination}.`, { exact: true }))
-			.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Configure MOPS install in Configure page' }).click();
+		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it('resolves multiple GitHub repositories and hands a candidate to the shared installer', async () => {

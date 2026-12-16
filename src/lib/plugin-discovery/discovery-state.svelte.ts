@@ -105,6 +105,27 @@ export function persistInstallQueue(): void {
 	} catch {}
 }
 
+export function stageInstallCandidate(candidate: PluginDiscoveryCandidate): void {
+	const key = installCandidateKey(candidate);
+	clearConfigureDraft(key);
+	const existingIndex = pluginDiscoveryState.installQueue.findIndex(
+		(queuedCandidate) => installCandidateKey(queuedCandidate) === key
+	);
+	if (existingIndex === -1) {
+		pluginDiscoveryState.installQueue = [...pluginDiscoveryState.installQueue, candidate];
+	} else {
+		pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map(
+			(queuedCandidate, index) => (index === existingIndex ? candidate : queuedCandidate)
+		);
+	}
+	pluginDiscoveryState.activeInstallKey = key;
+	pluginDiscoveryState.installCandidate = candidate;
+	pluginDiscoveryState.installState = 'idle';
+	pluginDiscoveryState.installMessage = '';
+	pluginDiscoveryState.installDialogOpen = true;
+	persistInstallQueue();
+}
+
 export function readConfigureDraft(key: string): ConfigureDialogPersistedState | null {
 	if (typeof localStorage === 'undefined') return null;
 	try {
