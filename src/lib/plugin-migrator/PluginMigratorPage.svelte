@@ -706,22 +706,7 @@
 				</div>
 			</div>
 		</div>
-		<div class="selection-summary" aria-live="polite">
-			{selectedAvailablePluginIds.length} plugin{selectedAvailablePluginIds.length === 1 ? '' : 's'}
-			<span aria-hidden="true">·</span>
-			{selectedDestinationInstallIds.length} destination{selectedDestinationInstallIds.length === 1
-				? ''
-				: 's'}
-		</div>
 		<div class="header-actions">
-			<button
-				type="button"
-				class="secondary-action"
-				disabled={migrationState === 'working'}
-				onclick={onClose}
-			>
-				Cancel
-			</button>
 			<button type="button" class="primary-action" disabled={!canMigrate} onclick={submitMigration}>
 				{#if selectedPlugins.some((plugin) => (pluginModes[plugin.id] ?? 'copy') === 'move')}
 					<MoveRight size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -1301,7 +1286,6 @@
 	}
 
 	.back-button,
-	.secondary-action,
 	.primary-action,
 	.selection-link,
 	.mode-options button {
@@ -1349,15 +1333,6 @@
 	.header-copy > div > p:last-child {
 		margin: 4px 0 0;
 		color: var(--text-muted);
-		font-size: 12px;
-	}
-
-	.selection-summary {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--text-muted);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 12px;
 	}
 
@@ -2399,7 +2374,6 @@
 		color: #ff9c88;
 	}
 
-	.secondary-action,
 	.primary-action {
 		display: inline-flex;
 		align-items: center;
@@ -2413,23 +2387,10 @@
 		font-weight: 650;
 	}
 
-	.secondary-action {
-		border: 1px solid var(--line-strong);
-		background: transparent;
-		color: var(--text-muted);
-	}
-
 	.primary-action {
 		border: 1px solid #399b82;
 		background: #2e806c;
 		color: #f1fff9;
-	}
-
-	.secondary-action:hover:not(:disabled),
-	.secondary-action:focus-visible {
-		border-color: #7dc6ae;
-		color: var(--text);
-		outline: none;
 	}
 
 	.primary-action:hover:not(:disabled),
@@ -2438,7 +2399,6 @@
 		outline: none;
 	}
 
-	.secondary-action:disabled,
 	.primary-action:disabled {
 		cursor: default;
 		opacity: 0.55;
@@ -2468,10 +2428,6 @@
 		.header-copy {
 			align-items: flex-start;
 			flex-wrap: wrap;
-		}
-
-		.selection-summary {
-			padding-left: 69px;
 		}
 
 		.flow-column {
