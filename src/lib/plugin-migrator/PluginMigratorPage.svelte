@@ -1211,7 +1211,21 @@
 									<strong>{install.label}</strong>
 									<small>{install.version} · {install.platform}</small>
 								</span>
-								{#if destinationHasExistingConfig(install.id)}
+								{#if destinationRefreshLoading}
+									<span
+										class="existing-config-indicator"
+										role="img"
+										aria-label="Refreshing destination config"
+										title="Refreshing destination config"
+									>
+										<LoaderCircle
+											class="destination-config-refresh-spinner"
+											size={16}
+											strokeWidth={1.8}
+											aria-hidden="true"
+										/>
+									</span>
+								{:else if destinationHasExistingConfig(install.id)}
 									<span
 										class="existing-config-indicator"
 										role="img"
@@ -1689,6 +1703,10 @@
 		animation: destination-refresh-spin 700ms linear infinite;
 	}
 
+	.destination-config-refresh-spinner {
+		animation: destination-refresh-spin 700ms linear infinite;
+	}
+
 	@keyframes destination-refresh-spin {
 		to {
 			transform: rotate(360deg);
@@ -1932,6 +1950,7 @@
 
 		.preview-spinner,
 		.destination-refresh-spinner,
+		.destination-config-refresh-spinner,
 		.migration-status-progress.working > span {
 			animation: none;
 		}
