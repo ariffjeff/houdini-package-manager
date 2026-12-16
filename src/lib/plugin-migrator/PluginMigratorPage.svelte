@@ -2038,6 +2038,14 @@
 		box-shadow: inset 0 0 0 1px rgba(158, 218, 197, 0.18);
 	}
 
+	.plugin-first-row:has(.plugin-card-toggle.selected):has(.plugin-card-main:hover)
+		.plugin-setup-button:not(.active) {
+		border-color: #64c6a7;
+		background: rgba(57, 155, 130, 0.18);
+		color: #d4f5e8;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.22);
+	}
+
 	.plugin-first-row:has(.plugin-card-toggle:hover) .plugin-setup-button,
 	.plugin-first-row:has(.plugin-card-toggle:focus-visible) .plugin-setup-button {
 		border-color: #64c6a7;
