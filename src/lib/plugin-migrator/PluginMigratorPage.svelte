@@ -1545,6 +1545,11 @@
 		opacity: 1;
 	}
 
+	.check-row:has(input:checked):not(.destination-disabled) {
+		border-color: #64c6a7;
+		background: rgba(57, 155, 130, 0.12);
+	}
+
 	.toggle-card:has(input:focus-visible) {
 		outline: 3px solid rgba(57, 155, 130, 0.26);
 		outline-offset: 1px;
