@@ -175,12 +175,6 @@
 		}
 	}
 
-	function deselectPluginSetup(pluginId: string) {
-		if (activePluginId !== pluginId) return;
-		activePluginId = '';
-		clearPreview();
-	}
-
 	let sourceInstallChoices = $derived(migrationInstalls);
 	let selectableSourceInstallIds = $derived(sourceInstallChoices.map((install) => install.id));
 	let activeSourceInstallFilterIds = $derived(sourceInstallFilterIds ?? selectableSourceInstallIds);
