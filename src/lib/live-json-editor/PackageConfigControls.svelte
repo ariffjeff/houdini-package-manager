@@ -143,6 +143,7 @@
 	];
 
 	const destinationKeys = ['path', 'hpath', 'HOUDINI_PATH'] as const;
+	const managedTopLevelKeys = new Set<string>(['hpm', 'version']);
 	const editableKeySet = new Set<string>(controls.map((control) => control.key));
 
 	let {
@@ -180,7 +181,8 @@
 		Object.entries(config).filter(
 			([key]) =>
 				!editableKeySet.has(key) &&
-				!destinationKeys.includes(key as (typeof destinationKeys)[number])
+				!destinationKeys.includes(key as (typeof destinationKeys)[number]) &&
+				!managedTopLevelKeys.has(key)
 		)
 	);
 
@@ -1379,7 +1381,10 @@
 		<section class="package-config-preserved" aria-labelledby="package-preserved-title">
 			<div>
 				<strong id="package-preserved-title">Preserved keys</strong>
-				<p>These top-level keys are unchanged here. Manual JSON mode is required to edit them.</p>
+				<p>
+					These top-level keys are unchanged by this control panel. Manual JSON mode is required to
+					edit them.
+				</p>
 			</div>
 			<div class="package-config-preserved-list">
 				{#each preservedEntries as [key, value] (key)}

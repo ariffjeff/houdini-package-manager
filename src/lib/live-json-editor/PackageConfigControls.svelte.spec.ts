@@ -65,6 +65,23 @@ describe('PackageConfigControls.svelte', () => {
 			.toHaveAttribute('aria-pressed', 'true');
 	});
 
+	it('excludes managed HPM and version keys from preserved keys', async () => {
+		render(PackageConfigControls, {
+			config: {
+				hpm: { managed: true },
+				version: 'v1.0.0',
+				custom_uncontrolled_key: 'unchanged'
+			},
+			pathAlias: 'hpath'
+		});
+
+		await expect
+			.element(page.getByText('custom_uncontrolled_key', { exact: true }))
+			.toBeInTheDocument();
+		await expect.element(page.getByText('hpm', { exact: true })).not.toBeInTheDocument();
+		await expect.element(page.getByText('version', { exact: true })).not.toBeInTheDocument();
+	});
+
 	it('does not show the Path card when no path key exists', async () => {
 		render(PackageConfigControls, {
 			config: { enable: true },
