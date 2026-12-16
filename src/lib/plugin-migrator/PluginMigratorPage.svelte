@@ -1709,21 +1709,11 @@
 		background: rgba(255, 255, 255, 0.025);
 	}
 
-	.plugin-row:not(.plugin-first-row):hover:not(.plugin-unavailable) {
-		border-color: rgba(57, 155, 130, 0.45);
-		background: rgba(57, 155, 130, 0.08);
-	}
-
 	.plugin-first-row {
 		display: block;
 		min-height: 56px;
 		padding: 0 34px 0 0;
 		overflow: hidden;
-	}
-
-	.plugin-first-selected-row {
-		border-color: #399b82;
-		background: rgba(57, 155, 130, 0.12);
 	}
 
 	.plugin-card-main {
