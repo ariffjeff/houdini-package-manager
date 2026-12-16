@@ -1905,13 +1905,6 @@
 		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
-	.plugin-first-selected-row:has(.plugin-card-main:hover) .plugin-setup-button.active {
-		border-color: var(--line-strong);
-		background: rgba(255, 255, 255, 0.045);
-		color: var(--text-muted);
-		box-shadow: none;
-	}
-
 	.plugin-first-selected-row:has(.plugin-setup-button:hover)
 		.plugin-card-main.selected
 		.plugin-card-checkbox {
