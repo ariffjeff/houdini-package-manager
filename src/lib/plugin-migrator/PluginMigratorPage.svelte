@@ -896,25 +896,38 @@
 						{#if browseMode === 'plugins-first'}
 							<button
 								type="button"
-								class="plugin-card-main"
+								class="plugin-card-toggle"
 								class:selected={selectedPluginIds.includes(plugin.id)}
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
-								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Toggle' : 'Select'} ${plugin.name}`}
+								aria-label={`Toggle ${plugin.name}`}
 								title="Stage"
 								disabled={migrationState === 'working' || !available}
 								onclick={() => {
-									if (selectedPluginIds.includes(plugin.id)) {
-										togglePlugin(plugin.id, false);
-										if (activePluginId === plugin.id) {
-											activePluginId = '';
-											clearPreview();
-										}
+									togglePlugin(plugin.id, false);
+									if (activePluginId === plugin.id) {
+										activePluginId = '';
+										clearPreview();
+									}
+								}}
+							>
+								<span class="plugin-card-checkbox" aria-hidden="true"></span>
+							</button>
+							<button
+								type="button"
+								class="plugin-card-main"
+								aria-pressed={activePluginId === plugin.id}
+								aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} ${plugin.name}`}
+								title="Select"
+								disabled={migrationState === 'working' || !available}
+								onclick={() => {
+									if (activePluginId === plugin.id) {
+										activePluginId = '';
+										clearPreview();
 									} else {
 										selectPluginCard(plugin.id);
 									}
 								}}
 							>
-								<span class="plugin-card-checkbox" aria-hidden="true"></span>
 								<span class="plugin-row-copy">
 									<strong>{plugin.name}</strong>
 									<small>{plugin.packageFile}</small>
@@ -1831,22 +1844,22 @@
 	.plugin-first-row {
 		display: block;
 		min-height: 56px;
-		padding: 0 34px 0 0;
+		padding: 0 50px 0 34px;
 		overflow: hidden;
 	}
 
 	.plugin-card-main {
 		position: absolute;
 		z-index: 2;
-		inset: 0 50px 0 0;
+		inset: 0 50px 0 34px;
 		display: grid;
 		width: auto;
 		height: 100%;
 		box-sizing: border-box;
-		grid-template-columns: 34px minmax(80px, 1fr) minmax(132px, auto);
+		grid-template-columns: minmax(80px, 1fr) minmax(132px, auto);
 		align-items: center;
 		gap: 8px;
-		padding: 6px;
+		padding: 6px 8px;
 		border: 0;
 		background: transparent;
 		color: var(--text);
@@ -1860,6 +1873,23 @@
 
 	.plugin-card-main:focus-visible {
 		box-shadow: inset 0 0 0 2px #399b82;
+	}
+
+	.plugin-card-toggle {
+		position: absolute;
+		z-index: 12;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		display: grid;
+		width: 34px;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		border-right: 1px solid var(--line-strong);
+		border-radius: 4px 0 0 4px;
+		background: transparent;
+		cursor: pointer;
 	}
 
 	.plugin-card-checkbox {
@@ -1888,12 +1918,12 @@
 		transform: translate(-50%, -58%) rotate(45deg);
 	}
 
-	.plugin-card-main.selected .plugin-card-checkbox {
+	.plugin-card-toggle.selected .plugin-card-checkbox {
 		border-color: #3d9b7c;
 		background: #2e8065;
 	}
 
-	.plugin-card-main.selected .plugin-card-checkbox::after {
+	.plugin-card-toggle.selected .plugin-card-checkbox::after {
 		opacity: 1;
 	}
 
@@ -1994,11 +2024,12 @@
 		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
-	.plugin-first-selected-row:has(.plugin-setup-button:hover)
-		.plugin-card-main.selected
-		.plugin-card-checkbox {
-		border-color: #3d9b7c;
-		background: #2e8065;
+	.plugin-first-row:has(.plugin-card-toggle:hover) .plugin-setup-button,
+	.plugin-first-row:has(.plugin-card-toggle:focus-visible) .plugin-setup-button {
+		border-color: #64c6a7;
+		background: #399b82;
+		color: #f2fff9;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
 	.plugin-select {
