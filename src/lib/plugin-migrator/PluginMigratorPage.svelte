@@ -903,7 +903,7 @@
 								title="Stage"
 								disabled={migrationState === 'working' || !available}
 								onclick={() => {
-									togglePlugin(plugin.id, false);
+									togglePlugin(plugin.id, !selectedPluginIds.includes(plugin.id));
 									if (activePluginId === plugin.id) {
 										activePluginId = '';
 										clearPreview();

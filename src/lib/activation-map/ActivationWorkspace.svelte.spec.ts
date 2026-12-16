@@ -541,6 +541,24 @@ it('does not select another plugin when the active plugin is untoggled', async (
 		.toBeInTheDocument();
 });
 
+it('stages and unstages a plugin from the isolated toggle rectangle', async () => {
+	stubDiscovery(discoveryResponse, discoveryResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Toggle qLib', exact: true })
+		.click();
+	expect(document.querySelector('[data-plugin-route="package:qlib"]')).not.toBeNull();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Toggle qLib', exact: true })
+		.click();
+	expect(document.querySelector('[data-plugin-route="package:qlib"]')).toBeNull();
+});
+
 it('preserves the active preview when a deselected enabled plugin is untoggled', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
