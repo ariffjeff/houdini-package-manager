@@ -974,39 +974,59 @@
 				<button
 					type="button"
 					class="selection-link"
-					disabled={migrationState === 'working' || !migrationInstalls.length}
+					disabled={migrationState === 'working' ||
+						selectedAvailablePluginIds.length === 0 ||
+						!migrationInstalls.length}
 					onclick={() => setAllDestinations(!allDestinationsSelected)}
 				>
 					{allDestinationsSelected ? 'Clear' : 'All'}
 				</button>
 			</header>
-			<div class="install-options">
-				{#key destinationAnimationKey}
-					{#each migrationInstalls as install, index (install.id)}
-						<label
-							class="check-row destination-row toggle-card destination-plugin-card"
-							style={`--destination-card-delay: ${Math.min(index * 24, 96)}ms`}
-							class:destination-disabled={browseMode === 'plugins-first' &&
-								install.id === pluginFirstSourceId}
-							aria-disabled={browseMode === 'plugins-first' && install.id === pluginFirstSourceId}
-						>
-							<input
-								type="checkbox"
-								checked={activeDestinationIds.includes(install.id)}
-								disabled={migrationState === 'working' ||
-									(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
-								onchange={(event) =>
-									toggleDestination(install.id, (event.currentTarget as HTMLInputElement).checked)}
-							/>
-							<span>
-								<strong>{install.label}</strong>
-								<small>{install.version} · {install.platform}</small>
-							</span>
-						</label>
-					{:else}
-						<p class="empty-copy">No destination installs available.</p>
-					{/each}
-				{/key}
+			<div
+				class="install-options"
+				class:guide-centered={selectedAvailablePluginIds.length === 0}
+			>
+				{#if selectedAvailablePluginIds.length === 0}
+					<div class="flow-guide flow-guide-destination" role="status">
+						<span class="flow-guide-icon" aria-hidden="true">
+							<Square size={18} strokeWidth={1.8} />
+						</span>
+						<div>
+							<strong>Toggle a plugin card</strong>
+							<p>Enable a plugin to reveal its possible destination targets.</p>
+						</div>
+					</div>
+				{:else}
+					{#key destinationAnimationKey}
+						{#each migrationInstalls as install, index (install.id)}
+							<label
+								class="check-row destination-row toggle-card destination-plugin-card"
+								style={`--destination-card-delay: ${Math.min(index * 24, 96)}ms`}
+								class:destination-disabled={browseMode === 'plugins-first' &&
+									install.id === pluginFirstSourceId}
+								aria-disabled={browseMode === 'plugins-first' && install.id === pluginFirstSourceId}
+							>
+								<input
+									type="checkbox"
+									checked={activeDestinationIds.includes(install.id)}
+									disabled={migrationState === 'working' ||
+										(browseMode === 'plugins-first' && install.id === pluginFirstSourceId)}
+									onchange={(event) =>
+										toggleDestination(
+											install.id,
+											(event.currentTarget as HTMLInputElement).checked
+										)}
+								/>
+								<span>
+									<strong>{install.label}</strong>
+									<small>{install.version} · {install.platform}</small>
+								</span>
+							</label>
+						{:else}
+							<p class="empty-copy">No destination installs available.</p>
+						{/each}
+					{/key}
+				{/if}
 			</div>
 		</section>
 	</div>
@@ -1496,7 +1516,7 @@
 		opacity: 1;
 		transform: perspective(800px) rotateX(0deg);
 		transform-origin: center top;
-		animation: source-card-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation: source-card-enter 200ms cubic-bezier(0, 0, 0.5, 1) both;
 		animation-delay: var(--source-card-delay, 0ms);
 	}
 
@@ -1504,7 +1524,7 @@
 		opacity: 1;
 		transform: perspective(800px) rotateX(0deg);
 		transform-origin: center top;
-		animation: destination-card-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		animation: destination-card-enter 200ms cubic-bezier(0, 0, 0.5, 1) both;
 		animation-delay: var(--destination-card-delay, 0ms);
 	}
 
@@ -1519,11 +1539,9 @@
 
 	@keyframes source-card-enter {
 		from {
-			opacity: 0;
 			transform: perspective(800px) rotateX(-90deg);
 		}
 		to {
-			opacity: 1;
 			transform: perspective(800px) rotateX(0deg);
 		}
 	}
@@ -1883,6 +1901,10 @@
 		border: 1px solid rgba(57, 155, 130, 0.24);
 		border-radius: 6px;
 		background: rgba(57, 155, 130, 0.06);
+	}
+
+	.flow-guide-destination {
+		top: 33%;
 	}
 
 	.flow-guide-icon {
