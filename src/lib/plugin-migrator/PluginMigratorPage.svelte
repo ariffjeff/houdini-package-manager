@@ -1199,7 +1199,9 @@
 					onclick={openPreviewConfig}
 				>
 					{#if previewOpenLoading}
-						<LoaderCircle class="preview-spinner" size={14} strokeWidth={2} aria-hidden="true" />
+						<span class="preview-spinner" aria-hidden="true">
+							<LoaderCircle size={14} strokeWidth={2} />
+						</span>
 					{:else}
 						<ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" />
 					{/if}
@@ -2388,6 +2390,10 @@
 	}
 
 	.preview-spinner {
+		display: inline-grid;
+		width: 14px;
+		height: 14px;
+		place-items: center;
 		animation: preview-spinner-spin 700ms linear infinite;
 	}
 
