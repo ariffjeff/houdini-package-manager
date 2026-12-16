@@ -1215,7 +1215,7 @@
 	.migrator-eyebrow {
 		margin: 0 0 3px;
 		color: #7dc6ae;
-		font-size: 10px;
+		font-size: 12px;
 		font-weight: 700;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -1243,7 +1243,7 @@
 		gap: 6px;
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 11px;
+		font-size: 12px;
 	}
 
 	.header-actions {
@@ -1371,7 +1371,7 @@
 		border-radius: 50%;
 		background: rgba(57, 155, 130, 0.08);
 		color: #9edac5;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 700;
 	}
 
@@ -1386,7 +1386,7 @@
 		background: transparent;
 		color: #7dc6ae;
 		cursor: pointer;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 700;
 	}
 
@@ -1485,7 +1485,7 @@
 	.plugin-row small {
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
+		font-size: 12px;
 	}
 
 	.toggle-card {
@@ -1707,7 +1707,7 @@
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
-		font-size: 10px;
+		font-size: 12px;
 		font-weight: 700;
 		transition:
 			border-color 140ms ease,
@@ -1861,7 +1861,7 @@
 		background: rgba(255, 255, 255, 0.035);
 		color: var(--text);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
+		font-size: 12px;
 		font-weight: 700;
 	}
 
@@ -1965,7 +1965,7 @@
 		background: rgba(255, 255, 255, 0.045);
 		color: var(--text-muted);
 		font: inherit;
-		font-size: 10px;
+		font-size: 12px;
 	}
 
 	.plugin-row > :global(.availability-icon) {
@@ -2018,7 +2018,7 @@
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 650;
 		transition:
 			border-color 140ms ease,
@@ -2105,7 +2105,7 @@
 	.flow-guide p {
 		margin: 0;
 		color: var(--text-muted);
-		font-size: 11px;
+		font-size: 12px;
 		line-height: 1.45;
 	}
 
@@ -2134,7 +2134,7 @@
 	.preview-eyebrow {
 		margin: 0 0 2px;
 		color: #7dc6ae;
-		font-size: 9px;
+		font-size: 12px;
 		font-weight: 700;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
@@ -2154,7 +2154,7 @@
 		background: rgba(255, 255, 255, 0.045);
 		color: var(--text);
 		font: inherit;
-		font-size: 11px;
+		font-size: 12px;
 	}
 
 	.preview-body {
@@ -2172,14 +2172,14 @@
 		padding: 6px 10px 0;
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
+		font-size: 12px;
 	}
 
 	.preview-body pre {
 		margin: 6px 10px 10px;
 		color: #bcd8cf;
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
+		font-size: 13px;
 		line-height: 1.45;
 		white-space: pre-wrap;
 	}
@@ -2204,7 +2204,7 @@
 		border-left: 2px solid #d39b38;
 		background: rgba(211, 155, 56, 0.1);
 		color: #d9b86e;
-		font-size: 11px;
+		font-size: 12px;
 		line-height: 1.4;
 	}
 
