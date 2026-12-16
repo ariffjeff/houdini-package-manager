@@ -1967,12 +1967,33 @@
 		cursor: pointer;
 		font-size: 11px;
 		font-weight: 650;
+		transition:
+			border-color 140ms ease,
+			background 140ms ease,
+			color 140ms ease;
 	}
 
 	.mode-options button.active {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.16);
 		color: #b1ebd6;
+	}
+
+	.mode-options button:hover:not(:disabled) {
+		border-color: rgba(57, 155, 130, 0.58);
+		background: rgba(57, 155, 130, 0.10);
+		color: var(--text);
+	}
+
+	.mode-options button.active:hover:not(:disabled) {
+		border-color: #64c6a7;
+		background: rgba(57, 155, 130, 0.24);
+		color: #d4f5e8;
+	}
+
+	.mode-options button:disabled {
+		cursor: default;
+		opacity: 0.55;
 	}
 
 	.mode-options button:focus-visible {
