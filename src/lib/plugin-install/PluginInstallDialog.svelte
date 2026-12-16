@@ -184,6 +184,28 @@
 	let requestedDestination = $derived(
 		draft.destinationChoice === 'custom' ? draft.customDestination.trim() : draft.destinationChoice
 	);
+	let existingPluginPathOptions = $derived.by(() =>
+		[
+			...new Set(
+				targets
+					.filter(
+						(target: ActivationTarget) =>
+							target.pluginId === plugin.id &&
+							target.status !== 'missing' &&
+							Boolean(target.sourcePaths?.length)
+					)
+					.flatMap((target: ActivationTarget) => target.sourcePaths ?? [])
+					.map((sourcePath: string) => sourcePath.trim())
+					.filter(Boolean)
+			)
+		].filter((sourcePath) => !remoteSourceOptions.includes(sourcePath))
+	);
+	function destinationChoiceForPath(destination: string): string {
+		return remoteSourceOptions.includes(destination) ||
+			existingPluginPathOptions.includes(destination)
+			? destination
+			: 'custom';
+	}
 	let customDestinationChanged = $derived(
 		draft.destinationChoice === 'custom' && draft.customDestination.trim() !== manifestDestination
 	);
@@ -743,9 +765,7 @@
 					editContext?.currentVersion ??
 					'')
 				: '';
-		const baselineDestinationChoice = remoteSourceOptions.includes(configuredDestination)
-			? configuredDestination
-			: 'custom';
+		const baselineDestinationChoice = destinationChoiceForPath(configuredDestination);
 		const baselineManifestConfig = parseManifestObject(manifestText);
 		draft = {
 			packageFile,
@@ -754,9 +774,7 @@
 					? currentVersion || visibleVersions[0]?.value || ''
 					: (visibleVersions[0]?.value ?? ''),
 			selectedInstallIds: mode === 'edit' && editContext?.installId ? [editContext.installId] : [],
-			destinationChoice: remoteSourceOptions.includes(configuredDestination)
-				? configuredDestination
-				: 'custom',
+			destinationChoice: baselineDestinationChoice,
 			customDestination: configuredDestination,
 			manifestText,
 			manifestTextInitial: manifestText,
@@ -825,9 +843,7 @@
 			packageFile,
 			manifestText,
 			manifestTextInitial: manifestText,
-			destinationChoice: remoteSourceOptions.includes(configuredDestination)
-				? configuredDestination
-				: 'custom',
+			destinationChoice: destinationChoiceForPath(configuredDestination),
 			customDestination: configuredDestination
 		};
 		manifestDestination = configuredDestination;
@@ -885,9 +901,7 @@
 
 	function resetManifestChanges() {
 		draft.manifestText = draft.manifestTextInitial;
-		draft.destinationChoice = remoteSourceOptions.includes(manifestDestination)
-			? manifestDestination
-			: 'custom';
+		draft.destinationChoice = destinationChoiceForPath(manifestDestination);
 		draft.customDestination = manifestDestination;
 		includeHpmMetadata = false;
 		hpmMetadataChanged = false;
@@ -1638,6 +1652,7 @@
 							destinationChoice={draft.destinationChoice}
 							customDestination={draft.customDestination}
 							{remoteSourceOptions}
+							{existingPluginPathOptions}
 							{hpmPluginDestination}
 							{hpmFolderActionState}
 							{hpmFolderActionMessage}

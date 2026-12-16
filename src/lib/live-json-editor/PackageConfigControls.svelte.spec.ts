@@ -75,7 +75,24 @@ describe('PackageConfigControls.svelte', () => {
 			document.querySelector('.package-config-path-card:not(.package-config-destination-fallback)')
 		).toBeNull();
 		expect(document.querySelector('.package-config-destination-fallback')).toBeNull();
-		await expect.element(page.getByText('Custom folder', { exact: true })).not.toBeInTheDocument();
+		await expect
+			.element(page.getByText('Parsed from config', { exact: true }))
+			.not.toBeInTheDocument();
+	});
+
+	it('offers existing plugin config paths in a selector', async () => {
+		let destinationChoice: string | undefined;
+		render(PackageConfigControls, {
+			config: { hpath: 'C:/plugins/current' },
+			destinationChoice: 'C:/plugins/current',
+			existingPluginPathOptions: ['C:/plugins/current', 'C:/plugins/shared'],
+			onDestinationChange: (choice) => (destinationChoice = choice)
+		});
+
+		const pathSelect = page.getByRole('combobox', { name: 'Existing plugin config path' });
+		await expect.element(pathSelect).toHaveValue('C:/plugins/current');
+		await pathSelect.selectOptions('C:/plugins/shared');
+		expect(destinationChoice).toBe('C:/plugins/shared');
 	});
 
 	it('makes the whole boolean control card toggleable', async () => {

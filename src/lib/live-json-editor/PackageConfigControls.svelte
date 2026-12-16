@@ -25,6 +25,7 @@
 		destinationChoice?: string;
 		customDestination?: string;
 		remoteSourceOptions?: readonly string[];
+		existingPluginPathOptions?: readonly string[];
 		hpmPluginDestination?: string;
 		hpmFolderActionState?: 'idle' | 'working' | 'success' | 'error';
 		hpmFolderActionMessage?: string;
@@ -152,6 +153,7 @@
 		destinationChoice = 'custom',
 		customDestination = '',
 		remoteSourceOptions = [],
+		existingPluginPathOptions = [],
 		hpmPluginDestination = '',
 		hpmFolderActionState = 'idle',
 		hpmFolderActionMessage = '',
@@ -812,6 +814,40 @@
 							</p>
 						{/if}
 					{/each}
+					{#if existingPluginPathOptions.length}
+						<label class="package-config-path-option package-config-existing-option">
+							<input
+								type="radio"
+								name="package-config-destination"
+								checked={destinationChoice !== 'custom' &&
+									!remoteSourceOptions.includes(destinationChoice) &&
+									existingPluginPathOptions.includes(destinationChoice)}
+								{disabled}
+								onchange={() =>
+									onDestinationChange?.(
+										existingPluginPathOptions.includes(destinationChoice)
+											? destinationChoice
+											: existingPluginPathOptions[0]
+									)}
+							/>
+							<span>
+								<strong>Existing config path</strong>
+								<select
+									aria-label="Existing plugin config path"
+									value={existingPluginPathOptions.includes(destinationChoice)
+										? destinationChoice
+										: existingPluginPathOptions[0]}
+									{disabled}
+									onchange={(event) =>
+										onDestinationChange?.((event.currentTarget as HTMLSelectElement).value)}
+								>
+									{#each existingPluginPathOptions as existingPath (existingPath)}
+										<option value={existingPath}>{existingPath}</option>
+									{/each}
+								</select>
+							</span>
+						</label>
+					{/if}
 					<label class="package-config-path-option package-config-custom-option">
 						<input
 							type="radio"
@@ -821,7 +857,7 @@
 							onchange={() => onDestinationChange?.('custom')}
 						/>
 						<span>
-							<strong>Custom folder</strong>
+							<strong>Parsed from config</strong>
 							<div class="package-config-path-custom-control">
 								<input
 									type="text"
@@ -1691,6 +1727,25 @@
 
 	.package-config-custom-option {
 		align-items: start;
+	}
+
+	.package-config-existing-option {
+		align-items: start;
+	}
+
+	.package-config-existing-option select {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: 30px;
+		margin-top: 4px;
+		padding: 5px 7px;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		background: var(--surface-raised);
+		color: var(--text);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 11px;
 	}
 
 	.package-config-path-custom-control {

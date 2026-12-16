@@ -217,7 +217,7 @@ describe('PluginInstallDialog.svelte', () => {
 		const firstKeyword = packageKeys?.querySelector('.package-config-keyword');
 		expect(firstKeyword?.textContent?.trim()).toBe('Path');
 		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
-		await expect.element(page.getByText('Custom folder', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('Parsed from config', { exact: true })).toBeInTheDocument();
 	});
 
 	it('keeps control options and the manifest selector after selecting invalid JSON', async () => {
