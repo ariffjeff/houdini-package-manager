@@ -1510,7 +1510,7 @@
 	@keyframes source-card-enter {
 		from {
 			opacity: 0;
-			translate: -10px 0;
+			translate: -16px 0;
 		}
 		to {
 			opacity: 1;
@@ -1521,7 +1521,7 @@
 	@keyframes destination-card-enter {
 		from {
 			opacity: 0;
-			translate: -10px 0;
+			translate: -16px 0;
 		}
 		to {
 			opacity: 1;
