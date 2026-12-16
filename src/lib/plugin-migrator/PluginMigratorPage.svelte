@@ -1206,9 +1206,11 @@
 											(event.currentTarget as HTMLInputElement).checked
 										)}
 								/>
-								<span>
-									<strong>{install.label}</strong>
-									<small>{install.version} · {install.platform}</small>
+								<span class="destination-card-content">
+									<span class="destination-card-copy">
+										<strong>{install.label}</strong>
+										<small>{install.version} · {install.platform}</small>
+									</span>
 									{#if destinationHasExistingConfig(install.id)}
 										<span class="existing-config-badge">
 											<Check size={11} strokeWidth={2} aria-hidden="true" />
@@ -1779,16 +1781,34 @@
 	.existing-config-badge {
 		display: inline-flex;
 		width: fit-content;
+		height: 20px;
+		flex: 0 0 auto;
 		align-items: center;
 		gap: 4px;
-		margin-top: 2px;
-		padding: 2px 5px;
-		border: 1px solid color-mix(in srgb, var(--accent-orange) 42%, transparent);
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--accent-orange) 10%, transparent);
+		padding: 0 6px;
+		border: 1px solid color-mix(in srgb, var(--accent-orange) 52%, transparent);
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--accent-orange) 14%, transparent);
 		color: var(--text);
-		font-size: 11px;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 10px;
 		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.destination-card-content {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.destination-card-copy {
+		display: flex;
+		min-width: 0;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 2px;
 	}
 
 	.toggle-card {
