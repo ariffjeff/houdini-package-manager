@@ -670,6 +670,17 @@
 			return;
 		}
 
+		const existingTarget = activationTargets.find(
+			(target) => target.pluginId === plugin.id && target.packagePath && target.status !== 'missing'
+		);
+		const existingInstall = existingTarget
+			? activationInstalls.find((install) => install.id === existingTarget.installId)
+			: undefined;
+		if (existingTarget && existingInstall) {
+			openTargetConfigDialog(existingInstall, existingTarget);
+			return;
+		}
+
 		await resolveRepositories([plugin.repositoryUrl]);
 		const candidate = pluginDiscoveryState.results.find((result) => result.candidate)?.candidate;
 		if (!candidate) return;

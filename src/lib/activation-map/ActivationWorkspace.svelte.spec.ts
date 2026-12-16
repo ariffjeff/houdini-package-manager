@@ -1656,7 +1656,11 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Configure MOPS install in Configure page' }).click();
-		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
+		await expect
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 	});
 
 	it('stages a remote plugin install config instead of opening an activation dialog', async () => {
@@ -1667,7 +1671,11 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Configure MOPS install in Configure page' }).click();
-		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
+		await expect
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			);
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
