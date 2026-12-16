@@ -1701,10 +1701,14 @@
 
 	.destination-refresh-spinner {
 		animation: destination-refresh-spin 700ms linear infinite;
+		transform-box: fill-box;
+		transform-origin: center;
 	}
 
 	.destination-config-refresh-spinner {
 		animation: destination-refresh-spin 700ms linear infinite;
+		transform-box: fill-box;
+		transform-origin: center;
 	}
 
 	@keyframes destination-refresh-spin {
