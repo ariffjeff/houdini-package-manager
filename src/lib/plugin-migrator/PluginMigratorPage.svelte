@@ -229,9 +229,16 @@
 			.map((pluginId) => migratablePlugins.find((plugin) => plugin.id === pluginId))
 			.filter((plugin): plugin is PluginRecord => Boolean(plugin))
 	);
+	let setupPluginId = $derived(
+		browseMode === 'plugins-first' && selectedPluginIds.includes(activePluginId)
+			? activePluginId
+			: ''
+	);
 	let actionPlugins = $derived(
 		browseMode === 'plugins-first'
-			? selectedPlugins.filter((plugin) => plugin.id === activePluginId)
+			? setupPluginId
+				? selectedPlugins.filter((plugin) => plugin.id === setupPluginId)
+				: []
 			: selectedPlugins
 	);
 	let previewPlugin = $derived(
@@ -247,7 +254,7 @@
 				: sourceInstallsForPlugin(previewPluginId)
 			: []
 	);
-	let pluginFirstPluginId = $derived(browseMode === 'plugins-first' ? activePluginId : '');
+	let pluginFirstPluginId = $derived(browseMode === 'plugins-first' ? setupPluginId : '');
 	let pluginFirstSourceOptions = $derived(
 		pluginFirstPluginId ? configuredInstallsForPlugin(pluginFirstPluginId) : []
 	);
@@ -256,17 +263,17 @@
 	);
 	let activeDestinationIds = $derived(
 		browseMode === 'plugins-first'
-			? (pluginDestinationInstallIds[activePluginId] ?? [])
+			? (pluginDestinationInstallIds[setupPluginId] ?? [])
 			: selectedDestinationInstallIds
 	);
 	let destinationAnimationKey = $derived(
 		browseMode === 'plugins-first'
-			? `plugin:${activePluginId}`
+			? `plugin:${setupPluginId}`
 			: `plugins:${selectedPluginIds.join('|')}`
 	);
 	let destinationSetupAvailable = $derived(
 		selectedAvailablePluginIds.length > 0 &&
-			(browseMode === 'sources-first' || Boolean(activePluginId))
+			(browseMode === 'sources-first' || Boolean(setupPluginId))
 	);
 	let availableDestinationInstalls = $derived(
 		migrationInstalls.filter(
@@ -606,11 +613,11 @@
 	function toggleDestination(installId: string, checked: boolean) {
 		if (browseMode === 'plugins-first' && installId === pluginFirstSourceId) return;
 		if (browseMode === 'plugins-first') {
-			if (!activePluginId) return;
-			const current = pluginDestinationInstallIds[activePluginId] ?? [];
+			if (!setupPluginId) return;
+			const current = pluginDestinationInstallIds[setupPluginId] ?? [];
 			pluginDestinationInstallIds = {
 				...pluginDestinationInstallIds,
-				[activePluginId]: checked
+				[setupPluginId]: checked
 					? [...new Set([...current, installId])]
 					: current.filter((id) => id !== installId)
 			};
@@ -626,10 +633,10 @@
 			.filter((install) => browseMode !== 'plugins-first' || install.id !== pluginFirstSourceId)
 			.map((install) => install.id);
 		if (browseMode === 'plugins-first') {
-			if (!activePluginId) return;
+			if (!setupPluginId) return;
 			pluginDestinationInstallIds = {
 				...pluginDestinationInstallIds,
-				[activePluginId]: selected ? ids : []
+				[setupPluginId]: selected ? ids : []
 			};
 		} else {
 			selectedDestinationInstallIds = selected ? ids : [];

@@ -559,6 +559,42 @@ it('stages and unstages a plugin from the isolated toggle rectangle', async () =
 	expect(document.querySelector('[data-plugin-route="package:qlib"]')).toBeNull();
 });
 
+it('syncs setup columns when a staged plugin is selected and deselected', async () => {
+	stubDiscovery(discoveryResponse, discoveryResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select qLib', exact: true })
+		.click();
+
+	await expect.element(page.getByRole('heading', { name: 'qLib' })).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('radio', { name: 'Copy', exact: true }))
+		.toBeInTheDocument();
+	await expect
+		.element(page.getByText('Select a plugin gear', { exact: true }))
+		.not.toBeInTheDocument();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Deselect qLib', exact: true })
+		.click();
+
+	await expect.element(page.getByRole('heading', { name: 'qLib' })).not.toBeInTheDocument();
+	await expect
+		.element(page.getByRole('region', { name: 'Action' }).getByText('Select a plugin gear', { exact: true }))
+		.toBeInTheDocument();
+	await expect
+		.element(
+			page
+				.getByRole('region', { name: 'Destination targets' })
+				.getByText('Select a plugin gear', { exact: true })
+		)
+		.toBeInTheDocument();
+});
+
 it('preserves the active preview when a deselected enabled plugin is untoggled', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
