@@ -6,6 +6,7 @@
 		Check,
 		Cog,
 		Copy,
+		Filter,
 		MoveRight,
 		Search,
 		Square,
@@ -786,7 +787,7 @@
 					aria-label="Show only enabled plugins"
 					onclick={() => (showEnabledOnly = !showEnabledOnly)}
 				>
-					<Check size={12} strokeWidth={2} aria-hidden="true" />
+					<Filter size={12} strokeWidth={2} aria-hidden="true" />
 					Enabled
 				</button>
 			</div>
