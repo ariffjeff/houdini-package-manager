@@ -761,7 +761,7 @@
 					</button>
 				{/if}
 			</header>
-			<div class="plugin-search">
+			<div class="plugin-search" class:filter-active={pluginQuery.trim().length > 0}>
 				<span class="sr-only">Filter plugins</span>
 				<Search size={15} strokeWidth={1.8} aria-hidden="true" />
 				<input
@@ -1643,6 +1643,18 @@
 		border-color: #399b82;
 		outline: 2px solid rgba(57, 155, 130, 0.2);
 		outline-offset: 1px;
+	}
+
+	.plugin-search.filter-active {
+		border-color: #64c6a7;
+		background: rgba(57, 155, 130, 0.12);
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.12);
+	}
+
+	.plugin-search.filter-active:focus-within {
+		border-color: #b1ebd6;
+		outline-color: rgba(57, 155, 130, 0.32);
+		background: rgba(57, 155, 130, 0.16);
 	}
 
 	.plugin-search input {
