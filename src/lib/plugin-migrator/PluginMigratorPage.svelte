@@ -55,7 +55,6 @@
 		migrateNavigationState.selectedDestinationInstallIds
 	);
 	let activePluginId = $state(migrateNavigationState.activePluginId);
-	let toggleHoverPreviewPluginId = $state('');
 	let pluginDestinationInstallIds = $state<Record<string, string[]>>(
 		migrateNavigationState.pluginDestinationInstallIds
 	);
@@ -903,16 +902,6 @@
 								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Toggle' : 'Select'} ${plugin.name}`}
 								title="Stage"
 								disabled={migrationState === 'working' || !available}
-								onpointerenter={() => {
-									if (!selectedPluginIds.includes(plugin.id)) {
-										toggleHoverPreviewPluginId = plugin.id;
-									}
-								}}
-								onpointerleave={() => {
-									if (toggleHoverPreviewPluginId === plugin.id) {
-										toggleHoverPreviewPluginId = '';
-									}
-								}}
 								onclick={() => {
 									if (selectedPluginIds.includes(plugin.id)) {
 										if (activePluginId === plugin.id) {
@@ -1003,8 +992,6 @@
 									type="button"
 									class="plugin-setup-button"
 									class:active={activePluginId === plugin.id}
-									class:toggle-hover-preview={toggleHoverPreviewPluginId === plugin.id &&
-										activePluginId !== plugin.id}
 									aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
 									title="Select"
 									disabled={migrationState === 'working'}
@@ -1911,23 +1898,6 @@
 		opacity: 1;
 	}
 
-	.plugin-card-main.selected:hover .plugin-card-checkbox,
-	.plugin-card-main.selected:focus-visible .plugin-card-checkbox {
-		border-color: #64c6a7;
-		background: #399b82;
-	}
-
-	.plugin-card-main:not(.selected):hover .plugin-card-checkbox,
-	.plugin-card-main:not(.selected):focus-visible .plugin-card-checkbox {
-		border-color: #399b82;
-		background: rgba(57, 155, 130, 0.16);
-	}
-
-	.plugin-first-row:has(.plugin-card-main:not(.selected)):hover .plugin-card-checkbox {
-		border-color: #399b82;
-		background: rgba(57, 155, 130, 0.16);
-	}
-
 	.plugin-card-route {
 		display: grid;
 		min-width: 132px;
@@ -2018,7 +1988,7 @@
 		color: #ffffff;
 	}
 
-	.plugin-setup-button.toggle-hover-preview {
+	.plugin-first-row:has(.plugin-card-main:hover) .plugin-setup-button {
 		border-color: #64c6a7;
 		background: #399b82;
 		color: #f2fff9;
@@ -2030,12 +2000,6 @@
 		.plugin-card-checkbox {
 		border-color: #3d9b7c;
 		background: #2e8065;
-	}
-
-	.plugin-first-row:has(.plugin-card-main:not(.selected)):hover .plugin-setup-button {
-		border-color: #399b82;
-		background: rgba(57, 155, 130, 0.16);
-		color: #b1ebd6;
 	}
 
 	.plugin-select {
