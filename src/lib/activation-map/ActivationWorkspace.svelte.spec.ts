@@ -541,6 +541,29 @@ it('does not select another plugin when the active plugin is untoggled', async (
 		.toBeInTheDocument();
 });
 
+it('preserves the active preview when a deselected enabled plugin is untoggled', async () => {
+	stubDiscovery(discoveryResponse, discoveryResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select qLib', exact: true })
+		.click();
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select MOPS', exact: true })
+		.click();
+	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Toggle qLib', exact: true })
+		.click();
+
+	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
+});
+
 it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => {
 	stubDiscovery(discoveryResponse, null, {
 		path: 'C:/Users/test/Documents/HPM/plugins/mops',

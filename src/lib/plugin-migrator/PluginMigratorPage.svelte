@@ -493,7 +493,9 @@
 				}
 			}
 		} else {
-			refreshPreviewFromSelection();
+			if (browseMode === 'sources-first') {
+				refreshPreviewFromSelection();
+			}
 		}
 	}
 
