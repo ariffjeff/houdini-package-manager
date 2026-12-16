@@ -52,6 +52,36 @@ At the end of every response you give to the user when you make code changes, pr
 - Prefer root-cause fixes over compensating logic, especially when a parser, library, framework feature, or existing helper already addresses the problem.
 - For non-obvious tradeoffs, explain the recommendation plainly and then proceed with the best-practice option unless the user explicitly requires the workaround.
 
+## Button Interaction State Model
+
+Define every interactive button against two independent axes:
+
+- **Selection state**: `off` or `on`
+- **Interaction state**: `rest`, `hover`, `pressed`, `focus-visible`, or `disabled`
+
+Use these baseline states:
+
+| State | Border | Background | Text/icon | Behavior |
+|---|---|---|---|---|
+| Off/rest | Neutral | Transparent or neutral surface | Muted | Default state |
+| Off/hover | Brighter neutral or green | Light surface tint | Brighter | Preview the available action |
+| Off/pressed | Stronger neutral or green | Tinted surface | Stronger contrast | Brief press feedback |
+| On/rest | Strong green | Solid selected green | Light | Persistent selected state |
+| On/hover | Brighter green | Solid or moderate green | Light | On state must remain clearly distinguishable; hover must never erase it |
+| On/pressed | Strongest green | Slightly darker selected green | Light | Brief press feedback without changing selection semantics |
+| Focus-visible | State-specific fill remains | State-specific fill remains | State-specific text/icon remains | Add a separate visible focus ring |
+| Disabled | Neutral muted | Reduced surface/opacity | Muted | Suppress hover and pressed effects |
+
+Rules:
+
+- Selection is persistent. Hover may strengthen or brighten it but must not erase or visually downgrade it.
+- Pressed is temporary. It must not change the persistent on/off state.
+- Focus is additive. It adds a ring without replacing the fill.
+- Disabled always removes hover and pressed feedback.
+- Use the same names and transition timing for every button family.
+- Prefer native buttons and native checkbox/radio semantics; style custom controls through state classes and pseudo-elements rather than nested clickable elements.
+
+
 ## Dependency Security
 
 Do not add or install dependencies unless the user explicitly requests or authorizes it. A feature request alone does not authorize adding a dependency. If a dependency appears necessary and the user has not authorized it, pause implementation and ask for confirmation before proceeding.
