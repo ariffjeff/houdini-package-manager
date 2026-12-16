@@ -12,6 +12,9 @@ describe('PackageConfigControls.svelte', () => {
 		});
 
 		await expect.element(page.getByRole('status', { name: 'Checking path' })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('status', { name: 'Checking custom plugin destination' }))
+			.toBeInTheDocument();
 	});
 
 	it('recognizes hpath in incoming configs and keeps it active while choosing HOUDINI_PATH', async () => {

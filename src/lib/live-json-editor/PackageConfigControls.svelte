@@ -834,6 +834,25 @@
 									oninput={(event) =>
 										onCustomDestinationChange?.((event.currentTarget as HTMLInputElement).value)}
 								/>
+								{#if livePathValidationState === 'validating'}
+									<span
+										class="package-config-path-custom-validation"
+										role="status"
+										aria-label="Checking custom plugin destination"
+										aria-live="polite"
+										title="Checking custom plugin destination"
+									>
+										<LoaderCircle
+											class="package-config-path-validation-spinner"
+											size={16}
+											strokeWidth={2.6}
+											aria-hidden="true"
+										/>
+									</span>
+								{:else}
+									<span class="package-config-path-custom-validation-spacer" aria-hidden="true"
+									></span>
+								{/if}
 								<button
 									type="button"
 									class="package-config-icon-button"
@@ -1570,6 +1589,22 @@
 		color: #55b79d;
 	}
 
+	.package-config-path-custom-validation,
+	.package-config-path-custom-validation-spacer {
+		display: inline-grid;
+		width: 28px;
+		height: 28px;
+		place-items: center;
+	}
+
+	.package-config-path-custom-validation {
+		border: 1px solid rgba(240, 138, 36, 0.72);
+		border-radius: 50%;
+		background: rgba(240, 138, 36, 0.16);
+		color: #ffb45b;
+		box-shadow: 0 0 0 3px rgba(240, 138, 36, 0.08);
+	}
+
 	:global(.package-config-path-validation-spinner) {
 		animation: package-config-path-validation-spin 0.8s linear infinite;
 	}
@@ -1660,7 +1695,7 @@
 
 	.package-config-path-custom-control {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 28px;
+		grid-template-columns: minmax(0, 1fr) 28px 28px;
 		gap: 6px;
 		align-items: center;
 		margin-top: 4px;
