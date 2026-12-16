@@ -353,7 +353,22 @@
 
 	function previewResizeMaxHeight() {
 		if (typeof window === 'undefined') return 520;
-		return Math.min(520, Math.max(150, window.innerHeight - 220));
+		const page = document.querySelector('.migrator-page') as HTMLElement | null;
+		const flow = document.querySelector('.migrator-flow') as HTMLElement | null;
+		const header = document.querySelector('.migrator-header') as HTMLElement | null;
+		const warning = document.querySelector('.migrator-warning') as HTMLElement | null;
+		const resizer = document.querySelector('.preview-resizer') as HTMLElement | null;
+		const fixedHeight =
+			(header?.offsetHeight ?? 86) +
+			(warning?.offsetHeight ?? 44) +
+			(resizer?.offsetHeight ?? 10) +
+			12;
+		const flowMinHeight = flow
+			? parseFloat(window.getComputedStyle(flow).minHeight) || 300
+			: 300;
+		const availableHeight =
+			(page?.clientHeight ?? window.innerHeight) - fixedHeight - flowMinHeight;
+		return Math.max(150, Math.round(availableHeight));
 	}
 
 	function clampPreviewHeight(height: number) {
@@ -2193,7 +2208,7 @@
 
 	.config-preview {
 		min-height: 150px;
-		max-height: 520px;
+		max-height: none;
 		display: flex;
 		flex: 0 0 auto;
 		flex-direction: column;
