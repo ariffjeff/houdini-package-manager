@@ -646,7 +646,7 @@ it('shows existing config badges and refreshes destination configs', async () =>
 		.getByRole('button', { name: 'Select migration setup for MOPS', exact: true })
 		.click();
 
-	expect(document.querySelectorAll('.existing-config-badge').length).toBe(1);
+	expect(document.querySelectorAll('.existing-config-indicator').length).toBe(1);
 
 	const refreshButton = page.getByRole('button', {
 		name: 'Refresh destination configs',

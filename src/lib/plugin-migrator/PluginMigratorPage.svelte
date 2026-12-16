@@ -7,6 +7,7 @@
 		Cog,
 		Copy,
 		Filter,
+		FileCheck2,
 		LoaderCircle,
 		MoveRight,
 		RefreshCw,
@@ -1206,18 +1207,20 @@
 											(event.currentTarget as HTMLInputElement).checked
 										)}
 								/>
-								<span class="destination-card-content">
-									<span class="destination-card-copy">
-										<strong>{install.label}</strong>
-										<small>{install.version} · {install.platform}</small>
-									</span>
-									{#if destinationHasExistingConfig(install.id)}
-										<span class="existing-config-badge">
-											<Check size={11} strokeWidth={2} aria-hidden="true" />
-											Config exists
-										</span>
-									{/if}
+								<span>
+									<strong>{install.label}</strong>
+									<small>{install.version} · {install.platform}</small>
 								</span>
+								{#if destinationHasExistingConfig(install.id)}
+									<span
+										class="existing-config-indicator"
+										role="img"
+										aria-label="Config exists"
+										title="Config exists"
+									>
+										<FileCheck2 size={16} strokeWidth={1.8} aria-hidden="true" />
+									</span>
+								{/if}
 							</label>
 						{:else}
 							<p class="empty-copy">No destination installs available.</p>
@@ -1778,37 +1781,20 @@
 		font-size: 12px;
 	}
 
-	.existing-config-badge {
-		display: inline-flex;
-		width: fit-content;
-		height: 20px;
-		flex: 0 0 auto;
-		align-items: center;
-		gap: 4px;
-		padding: 0 6px;
+	.existing-config-indicator {
+		position: absolute;
+		z-index: 3;
+		top: 50%;
+		right: 8px;
+		display: grid;
+		width: 24px;
+		height: 24px;
+		place-items: center;
 		border: 1px solid color-mix(in srgb, var(--accent-orange) 52%, transparent);
-		border-radius: 4px;
-		background: color-mix(in srgb, var(--accent-orange) 14%, transparent);
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--accent-orange) 12%, transparent);
 		color: var(--text);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 10px;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-
-	.destination-card-content {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-
-	.destination-card-copy {
-		display: flex;
-		min-width: 0;
-		flex: 1 1 auto;
-		flex-direction: column;
-		gap: 2px;
+		transform: translateY(-50%);
 	}
 
 	.toggle-card {
