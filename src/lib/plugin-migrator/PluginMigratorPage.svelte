@@ -1929,14 +1929,14 @@
 		opacity: 1;
 	}
 
-	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
-		.plugin-card-toggle {
+	.plugin-card-toggle:hover,
+	.plugin-card-toggle:focus-visible {
 		border-right-color: #399b82;
 		background: rgba(57, 155, 130, 0.08);
 	}
 
-	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
-		.plugin-card-checkbox {
+	.plugin-card-toggle:hover .plugin-card-checkbox,
+	.plugin-card-toggle:focus-visible .plugin-card-checkbox {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.16);
 	}
@@ -2033,21 +2033,12 @@
 
 	.plugin-first-row:has(.plugin-card-main:hover) .plugin-setup-button:not(.active) {
 		border-color: #399b82;
-		background: rgba(57, 155, 130, 0.10);
-		color: #9edac5;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
 		box-shadow: inset 0 0 0 1px rgba(158, 218, 197, 0.18);
 	}
 
-	.plugin-first-row:has(.plugin-card-toggle.selected):has(.plugin-card-main:hover)
-		.plugin-setup-button:not(.active) {
-		border-color: #64c6a7;
-		background: rgba(57, 155, 130, 0.18);
-		color: #d4f5e8;
-		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.22);
-	}
-
-	.plugin-first-row:has(.plugin-card-toggle:hover) .plugin-setup-button,
-	.plugin-first-row:has(.plugin-card-toggle:focus-visible) .plugin-setup-button {
+	.plugin-first-row:has(.plugin-card-main:hover) .plugin-setup-button.active {
 		border-color: #64c6a7;
 		background: #399b82;
 		color: #f2fff9;
