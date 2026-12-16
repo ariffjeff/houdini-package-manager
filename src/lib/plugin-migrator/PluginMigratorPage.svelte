@@ -54,6 +54,7 @@
 		migrateNavigationState.selectedDestinationInstallIds
 	);
 	let activePluginId = $state(migrateNavigationState.activePluginId);
+	let toggleHoverPreviewPluginId = $state('');
 	let pluginDestinationInstallIds = $state<Record<string, string[]>>(
 		migrateNavigationState.pluginDestinationInstallIds
 	);
@@ -831,6 +832,16 @@
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
 								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Toggle' : 'Select'} ${plugin.name}`}
 								disabled={migrationState === 'working' || !available}
+								onpointerenter={() => {
+									if (!selectedPluginIds.includes(plugin.id)) {
+										toggleHoverPreviewPluginId = plugin.id;
+									}
+								}}
+								onpointerleave={() => {
+									if (toggleHoverPreviewPluginId === plugin.id) {
+										toggleHoverPreviewPluginId = '';
+									}
+								}}
 								onclick={() => {
 									if (selectedPluginIds.includes(plugin.id)) {
 										togglePlugin(plugin.id, false);
@@ -920,6 +931,8 @@
 									type="button"
 									class="plugin-setup-button"
 									class:active={activePluginId === plugin.id}
+									class:toggle-hover-preview={toggleHoverPreviewPluginId === plugin.id &&
+										activePluginId !== plugin.id}
 									aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
 									disabled={migrationState === 'working'}
 									onclick={() => {
@@ -1883,6 +1896,13 @@
 		border-color: #b1ebd6;
 		background: #45a88e;
 		color: #ffffff;
+	}
+
+	.plugin-setup-button.toggle-hover-preview {
+		border-color: #64c6a7;
+		background: #399b82;
+		color: #f2fff9;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
 	.plugin-first-selected-row:has(.plugin-card-main:hover) .plugin-setup-button.active {
