@@ -916,6 +916,7 @@
 								class:selected={selectedPluginIds.includes(plugin.id)}
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
 								aria-label={`${selectedPluginIds.includes(plugin.id) ? 'Toggle' : 'Select'} ${plugin.name}`}
+								title="Stage"
 								disabled={migrationState === 'working' || !available}
 								onpointerenter={() => {
 									if (!selectedPluginIds.includes(plugin.id)) {
@@ -1019,6 +1020,7 @@
 									class:toggle-hover-preview={toggleHoverPreviewPluginId === plugin.id &&
 										activePluginId !== plugin.id}
 									aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
+									title="Select"
 									disabled={migrationState === 'working'}
 									onclick={() => {
 										if (activePluginId === plugin.id) {
