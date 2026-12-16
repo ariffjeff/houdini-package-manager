@@ -581,6 +581,89 @@ it('shows action and destination cards when a plugin gear is selected', async ()
 		.not.toBeInTheDocument();
 });
 
+it('keeps 20.5 then 21.0 selected for Aelib source installs', async () => {
+	const aelibInstalls = [
+		{ id: 'install:houdini-22.0-test', label: 'Houdini 22.0', version: '22.0', build: '100' },
+		{ id: 'install:houdini-21.0-test', label: 'Houdini 21.0', version: '21.0', build: '455' },
+		{ id: 'install:houdini-20.5-test', label: 'Houdini 20.5', version: '20.5', build: '550' },
+		{ id: 'install:houdini-20.0-test', label: 'Houdini 20.0', version: '20.0', build: '500' },
+		{ id: 'install:houdini-19.5-test', label: 'Houdini 19.5', version: '19.5', build: '600' }
+	].map((install) => ({
+		...discoveryResponse.installs[0],
+		...install,
+		userPreferences: `C:/Users/test/Documents/houdini${install.version}`,
+		packageDirectory: `C:/Users/test/Documents/houdini${install.version}/packages`,
+		packageRoots: [
+			{
+				path: `C:/Users/test/Documents/houdini${install.version}/packages`,
+				origin: 'user' as const
+			}
+		]
+	}));
+	const aelibResponse = {
+		...discoveryResponse,
+		installs: aelibInstalls,
+		plugins: [
+			...discoveryResponse.plugins.filter((plugin) => plugin.id !== 'package:aelib'),
+			{
+				id: 'package:aelib',
+				name: 'Aelib',
+				description: 'Discovered from a Houdini package configuration.',
+				author: 'test',
+				version: '1.0.0',
+				license: 'Not declared',
+				source: 'C:/Users/test/Documents/houdini22.0/packages/Aelib',
+				tags: ['hconfig', 'user'],
+				packageFile: 'Aelib.json',
+				packagePath: 'C:/Users/test/Documents/houdini22.0/packages/Aelib.json',
+				origin: 'user',
+				valid: true
+			}
+		],
+		targets: [
+			...discoveryResponse.targets,
+			...aelibInstalls.map((install) => ({
+				pluginId: 'package:aelib',
+				installId: install.id,
+				status: 'enabled' as const,
+				artifactVersion: '1.0.0',
+				packageFile: 'Aelib.json',
+				packagePath: `${install.packageDirectory}/Aelib.json`,
+				origin: 'user' as const,
+				note: 'Package config was discovered and is enabled by default.'
+			}))
+		]
+	} as typeof discoveryResponse;
+
+	stubDiscovery(aelibResponse, aelibResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select Aelib', exact: true })
+		.click();
+
+	const source205 = page.getByRole('radio', { name: /Houdini 20\.5/ });
+	const source210 = page.getByRole('radio', { name: /Houdini 21\.0/ });
+	const source220 = page.getByRole('radio', { name: /Houdini 22\.0/ });
+
+	await expect.element(source220).toBeChecked();
+	await page
+		.getByRole('region', { name: 'Possible source installs' })
+		.getByText('Houdini 20.5', { exact: true })
+		.click();
+	await expect.element(source205).toBeChecked();
+
+	await page
+		.getByRole('region', { name: 'Possible source installs' })
+		.getByText('Houdini 21.0', { exact: true })
+		.click();
+	await expect.element(source210).toBeChecked();
+	await expect.element(source205).not.toBeChecked();
+	await expect.element(source220).not.toBeChecked();
+});
+
 it('syncs setup columns when a staged plugin is selected and deselected', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
