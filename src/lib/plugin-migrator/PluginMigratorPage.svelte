@@ -1018,10 +1018,7 @@
 					{allDestinationsSelected ? 'Clear' : 'All'}
 				</button>
 			</header>
-			<div
-				class="install-options"
-				class:guide-centered={!destinationSetupAvailable}
-			>
+			<div class="install-options" class:guide-centered={!destinationSetupAvailable}>
 				{#if !destinationSetupAvailable}
 					<div class="flow-guide flow-guide-destination" role="status">
 						<span class="flow-guide-icon" aria-hidden="true">
@@ -1732,7 +1729,7 @@
 	.plugin-card-main {
 		position: absolute;
 		z-index: 2;
-		inset: 0 34px 0 0;
+		inset: 0 50px 0 0;
 		display: grid;
 		width: auto;
 		height: 100%;
@@ -1852,7 +1849,7 @@
 		right: 0;
 		bottom: 0;
 		display: grid;
-		width: 34px;
+		width: 50px;
 		height: auto;
 		place-items: center;
 		padding: 0;
