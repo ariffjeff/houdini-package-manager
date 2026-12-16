@@ -2049,9 +2049,9 @@
 	.plugin-setup-button.active:hover,
 	.plugin-setup-button.active:focus-visible {
 		border-color: #64c6a7;
-		background: rgba(57, 155, 130, 0.24);
-		color: #d4f5e8;
-		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.28);
+		background: #399b82;
+		color: #f2fff9;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
 

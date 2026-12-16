@@ -576,6 +576,15 @@ it('shows action and destination cards when a plugin gear is selected', async ()
 		.click();
 
 	await expect
+		.element(
+			page.getByRole('region', { name: 'Plugins' }).getByRole('button', {
+				name: 'Deselect migration setup for qLib',
+				exact: true
+			})
+		)
+		.toHaveClass(/active/);
+
+	await expect
 		.element(page.getByRole('radio', { name: 'Copy', exact: true }))
 		.toBeInTheDocument();
 	await expect
