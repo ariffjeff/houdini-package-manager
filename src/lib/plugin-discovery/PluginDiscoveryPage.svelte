@@ -31,7 +31,6 @@
 		pluginDiscoveryState,
 		persistInstallQueue,
 		persistConfigureDraft,
-		readConfigureDraft,
 		setDiscoveryInstallController
 	} from './discovery-state.svelte';
 	import type { ConfigureDialogPersistedState, PluginDiscoveryCandidate } from './types';
@@ -203,18 +202,8 @@
 			const existingIndex = pluginDiscoveryState.installQueue.findIndex(
 				(queuedCandidate) => installKey(queuedCandidate) === key
 			);
-			const existingCandidate =
-				existingIndex !== -1
-					? pluginDiscoveryState.installQueue[existingIndex]
-					: pluginDiscoveryState.installCandidate &&
-						  installKey(pluginDiscoveryState.installCandidate) === key
-						? pluginDiscoveryState.installCandidate
-						: null;
-			const persistedConfigureState =
-				readConfigureDraft(key) ?? existingCandidate?.configureState ?? null;
-			const persistedCandidate = persistedConfigureState
-				? { ...candidate, configureState: persistedConfigureState }
-				: candidate;
+			clearConfigureDraft(key);
+			const persistedCandidate = { ...candidate, configureState: undefined };
 			if (existingIndex === -1) {
 				pluginDiscoveryState.installQueue = [
 					...pluginDiscoveryState.installQueue,
@@ -257,19 +246,19 @@
 		const existingIndex = pluginDiscoveryState.installQueue.findIndex(
 			(queuedCandidate) => installKey(queuedCandidate) === key
 		);
-		const existingCandidate =
-			existingIndex !== -1 ? pluginDiscoveryState.installQueue[existingIndex] : null;
-		const persistedConfigureState =
-			readConfigureDraft(key) ?? existingCandidate?.configureState ?? null;
-		const persistedCandidate = persistedConfigureState
-			? { ...candidate, configureState: persistedConfigureState }
-			: candidate;
+		clearConfigureDraft(key);
+		const persistedCandidate =
+			candidate.mode === 'edit' ? { ...candidate, configureState: undefined } : candidate;
 		const wasAlreadyStaged = existingIndex !== -1;
 		if (existingIndex === -1) {
 			pluginDiscoveryState.installQueue = [
 				...pluginDiscoveryState.installQueue,
 				persistedCandidate
 			];
+		} else {
+			pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map(
+				(queuedCandidate, index) => (index === existingIndex ? persistedCandidate : queuedCandidate)
+			);
 		}
 		pluginDiscoveryState.activeInstallKey = key;
 		pluginDiscoveryState.installCandidate = persistedCandidate;

@@ -1,14 +1,61 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	cancelDiscoveryInstall,
+	clearConfigureDraft,
 	clearResolvedRepositories,
 	isPluginCatalogFresh,
 	pluginCatalogFreshnessMs,
+	persistConfigureDraft,
 	pluginDiscoveryState,
+	readConfigureDraft,
 	setDiscoveryInstallController
 } from './discovery-state.svelte';
 
 describe('plugin discovery state', () => {
+	it('clears stale configure drafts before loading a config afresh', () => {
+		const storage = new Map<string, string>();
+		vi.stubGlobal('localStorage', {
+			getItem: (key: string) => storage.get(key) ?? null,
+			setItem: (key: string, value: string) => storage.set(key, value),
+			removeItem: (key: string) => storage.delete(key)
+		});
+		const key = 'edit:package:demo::install:21.0::demo.json';
+		persistConfigureDraft(key, {
+			draft: {
+				packageFile: 'demo.json',
+				version: 'v1.0.0',
+				selectedInstallIds: ['install:21.0'],
+				destinationChoice: 'custom',
+				customDestination: 'C:/stale',
+				manifestText: '{"hpath":"C:/stale"}',
+				manifestTextInitial: '{"hpath":"C:/initial"}',
+				openInstalledFolder: false,
+				openInstalledConfig: false
+			},
+			manifestEditMode: 'manual',
+			includeHpmMetadata: false,
+			hpmMetadataChanged: true,
+			manifestDestination: 'C:/initial',
+			manifestFixState: {
+				applyJsonSyntaxFix: false,
+				jsonSyntaxFixText: '',
+				applyAddPathFix: false,
+				applySourcePathFix: false,
+				sourcePathFixPath: '',
+				applyPathAliasFix: false,
+				applyPathAliasLocationFix: false,
+				migrateLegacyPath: false,
+				legacyPathAlias: 'hpath'
+			}
+		});
+		expect(readConfigureDraft(key)?.draft.customDestination).toBe('C:/stale');
+
+		clearConfigureDraft(key);
+
+		expect(readConfigureDraft(key)).toBeNull();
+		vi.unstubAllGlobals();
+	});
+
 	it('treats the catalog as fresh only within the freshness window', () => {
 		const now = 10_000;
 		pluginDiscoveryState.catalogUpdatedAt = now;
