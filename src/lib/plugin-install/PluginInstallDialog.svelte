@@ -1997,7 +1997,16 @@
 									(hoveredConfigController = generatedWarningController(warning))}
 								onpointerleave={() => (hoveredConfigController = null)}
 							>
-								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								{#if /missing path/i.test(warning) && livePathValidationState === 'validating'}
+									<span
+										class="install-config-issue-spinner"
+										role="status"
+										aria-label="Checking package paths"
+										aria-live="polite"
+									></span>
+								{:else}
+									<span class="install-config-issue-mark" aria-hidden="true"></span>
+								{/if}
 								<span>
 									{#each badgeTextSegments(warning) as segment, segmentIndex (`${segmentIndex}:${segment.text}`)}
 										{#if segment.badge}<span class="install-text-badge">{segment.text}</span
@@ -2774,6 +2783,22 @@
 		flex: 0 0 auto;
 		border-radius: 50%;
 		background: #f08a24;
+	}
+
+	.install-config-issue-spinner {
+		width: 12px;
+		height: 12px;
+		flex: 0 0 12px;
+		border: 2px solid rgba(231, 214, 174, 0.28);
+		border-top-color: #f08a24;
+		border-radius: 50%;
+		animation: install-config-issue-spin 0.8s linear infinite;
+	}
+
+	@keyframes install-config-issue-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	:global(.install-config-no-issues-check) {
