@@ -1952,9 +1952,9 @@
 	.plugin-card-main:hover ~ .plugin-setup-button.active,
 	.plugin-card-main:focus-visible ~ .plugin-setup-button.active {
 		border-color: #64c6a7;
-		background: rgba(57, 155, 130, 0.16);
-		color: #b1ebd6;
-		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
+		background: rgba(57, 155, 130, 0.24);
+		color: #d4f5e8;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.28);
 	}
 
 	.plugin-card-route {
@@ -2024,12 +2024,12 @@
 			color 140ms ease;
 	}
 
-	.plugin-setup-button:hover,
-	.plugin-setup-button:focus-visible,
-	.plugin-setup-button.active {
+	.plugin-setup-button:hover:not(.active),
+	.plugin-setup-button:focus-visible:not(.active) {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.16);
 		color: #b1ebd6;
+		box-shadow: inset 0 0 0 1px rgba(158, 218, 197, 0.18);
 		outline: none;
 	}
 
@@ -2043,9 +2043,9 @@
 	.plugin-setup-button.active:hover,
 	.plugin-setup-button.active:focus-visible {
 		border-color: #64c6a7;
-		background: rgba(57, 155, 130, 0.16);
-		color: #b1ebd6;
-		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
+		background: rgba(57, 155, 130, 0.24);
+		color: #d4f5e8;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.28);
 	}
 
 
