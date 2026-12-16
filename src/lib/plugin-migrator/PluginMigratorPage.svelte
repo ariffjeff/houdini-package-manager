@@ -1846,14 +1846,14 @@
 	.plugin-first-row {
 		display: block;
 		min-height: 56px;
-		padding: 0 50px 0 34px;
+		padding: 0 50px 0 40px;
 		overflow: hidden;
 	}
 
 	.plugin-card-main {
 		position: absolute;
 		z-index: 2;
-		inset: 0 50px 0 34px;
+		inset: 0 50px 0 40px;
 		display: grid;
 		width: auto;
 		height: 100%;
@@ -1882,7 +1882,7 @@
 		z-index: 12;
 		top: 0;
 		bottom: 0;
-		left: 0;
+		left: 6px;
 		display: grid;
 		width: 34px;
 		place-items: center;
