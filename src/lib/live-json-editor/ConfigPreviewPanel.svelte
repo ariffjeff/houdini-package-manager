@@ -4,9 +4,11 @@
 		diffPreviewLines,
 		evaluateConfigVariables,
 		findConfigErrorRanges,
+		findEvaluatedVariableRanges,
 		highlightJsonTokens,
 		type ConfigErrorRange,
-		type ConfigLockedRange
+		type ConfigLockedRange,
+		type EvaluatedVariableRange
 	} from './config-editor';
 	import type { ConfigControllerId } from './highlight-controller';
 
@@ -15,6 +17,7 @@
 		className?: string;
 		lockedRange?: ConfigLockedRange;
 		errorRange?: ConfigErrorRange;
+		evaluatedRange?: EvaluatedVariableRange;
 	};
 
 	let {
@@ -71,6 +74,9 @@
 	);
 	let previewLines = $derived(diffPreviewLines(originalText, previewText));
 	let evaluatedPreviewText = $derived(evaluateConfigVariables(previewText, evaluatedVariables));
+	let evaluatedVariableRanges = $derived(
+		findEvaluatedVariableRanges(previewText, evaluatedVariables)
+	);
 	let errorRanges = $derived(
 		showHighlightErrors
 			? findConfigErrorRanges(
@@ -239,7 +245,8 @@
 	function previewTokenRuns(
 		text: string,
 		baseOffset = 0,
-		ranges: readonly ConfigErrorRange[] = errorRanges
+		ranges: readonly ConfigErrorRange[] = errorRanges,
+		evaluatedRanges: readonly EvaluatedVariableRange[] = []
 	): RenderToken[] {
 		const runs: RenderToken[] = [];
 		let offset = baseOffset;
@@ -258,6 +265,11 @@
 					range.start < tokenEnd && range.end > tokenStart
 						? [Math.max(tokenStart, range.start), Math.min(tokenEnd, range.end)]
 						: []
+				),
+				...evaluatedRanges.flatMap((range) =>
+					range.start < tokenEnd && range.end > tokenStart
+						? [Math.max(tokenStart, range.start), Math.min(tokenEnd, range.end)]
+						: []
 				)
 			].sort((left, right) => left - right);
 			for (let index = 0; index < boundaries.length - 1; index += 1) {
@@ -266,11 +278,15 @@
 				if (end <= start) continue;
 				const lockedRange = lockedRanges.find((range) => start < range.end && end > range.start);
 				const errorRange = ranges.find((range) => start < range.end && end > range.start);
+				const evaluatedRange = evaluatedRanges.find(
+					(range) => start < range.end && end > range.start
+				);
 				runs.push({
 					text: token.text.slice(start - tokenStart, end - tokenStart),
 					className: token.className,
 					...(lockedRange ? { lockedRange } : {}),
-					...(errorRange ? { errorRange } : {})
+					...(errorRange ? { errorRange } : {}),
+					...(evaluatedRange ? { evaluatedRange } : {})
 				});
 			}
 			offset = tokenEnd;
@@ -474,10 +490,11 @@
 				syncPreviewHeight(
 					node,
 					previewHeight
-				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions, missingPaths, missingPathValues) : []) as token, tokenIndex (tokenIndex)}<span
+				)}>{#each previewTokenRuns(evaluatedPreviewText || '(empty)', 0, showHighlightErrors ? findConfigErrorRanges(evaluatedPreviewText, evaluatedVariables, issueKinds, issueDescriptions, missingPaths, missingPathValues) : [], evaluatedVariableRanges) as token, tokenIndex (tokenIndex)}<span
 					class={[
 						token.className,
 						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+						token.evaluatedRange ? 'config-evaluated-value-badge' : '',
 						isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
 					]}
 					data-tooltip={token.errorRange?.description}
@@ -884,6 +901,16 @@
 		color: #ffd2c9;
 		background: transparent;
 		box-shadow: inset 0 -2px 0 #ff8069;
+	}
+
+	.config-evaluated-value-badge {
+		padding: 0 3px;
+		border-radius: 3px;
+		background: rgba(57, 155, 130, 0.14);
+		box-shadow: inset 0 0 0 1px rgba(57, 155, 130, 0.28);
+		color: #d3eee5;
+		box-decoration-break: clone;
+		-webkit-box-decoration-break: clone;
 	}
 
 	.config-error-syntax {

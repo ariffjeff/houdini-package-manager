@@ -6,6 +6,7 @@ import {
 	diffPreviewLines,
 	effectiveHpath,
 	evaluateConfigVariables,
+	findEvaluatedVariableRanges,
 	findConfigControlRanges,
 	findConfigErrorRanges,
 	highlightJsonTokens,
@@ -257,13 +258,19 @@ describe('config editor helpers', () => {
 	});
 
 	it('resolves known variables without changing unknown or cyclic references', () => {
+		const source = 'A=$ROOT; B=${CHILD}; C=$UNKNOWN; D=$CYCLE';
+		const variables = {
+			ROOT: 'C:/houdini',
+			CHILD: '$ROOT/packages',
+			CYCLE: '$CYCLE'
+		};
+		const evaluated = evaluateConfigVariables(source, variables);
+		expect(evaluated).toBe('A=C:/houdini; B=C:/houdini/packages; C=$UNKNOWN; D=$CYCLE');
 		expect(
-			evaluateConfigVariables('A=$ROOT; B=${CHILD}; C=$UNKNOWN; D=$CYCLE', {
-				ROOT: 'C:/houdini',
-				CHILD: '$ROOT/packages',
-				CYCLE: '$CYCLE'
-			})
-		).toBe('A=C:/houdini; B=C:/houdini/packages; C=$UNKNOWN; D=$CYCLE');
+			findEvaluatedVariableRanges(source, variables).map((range) =>
+				evaluated.slice(range.start, range.end)
+			)
+		).toEqual(['C:/houdini', 'C:/houdini/packages']);
 	});
 
 	it('resolves variables declared in the package env array', () => {

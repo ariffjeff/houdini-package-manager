@@ -467,7 +467,15 @@ export function effectiveHpath(
 	return hpathOverride ?? state.hpath;
 }
 
-export function evaluateConfigVariables(text: string, variables: Record<string, string>): string {
+export type EvaluatedVariableRange = {
+	start: number;
+	end: number;
+};
+
+function evaluatedConfigVariables(
+	text: string,
+	variables: Record<string, string>
+): Record<string, string> {
 	const evaluatedVariables = { ...variables };
 	try {
 		const config = JSON.parse(text) as { env?: unknown };
@@ -496,6 +504,11 @@ export function evaluateConfigVariables(text: string, variables: Record<string, 
 	} catch {
 		// Continue with external variables while the draft is temporarily invalid JSON.
 	}
+	return evaluatedVariables;
+}
+
+export function evaluateConfigVariables(text: string, variables: Record<string, string>): string {
+	const evaluatedVariables = evaluatedConfigVariables(text, variables);
 
 	function resolveValue(value: string, resolving: string[] = []): string {
 		return value.replace(
@@ -514,6 +527,56 @@ export function evaluateConfigVariables(text: string, variables: Record<string, 
 	}
 
 	return resolveValue(text);
+}
+
+export function findEvaluatedVariableRanges(
+	text: string,
+	variables: Record<string, string>
+): EvaluatedVariableRange[] {
+	const evaluatedVariables = evaluatedConfigVariables(text, variables);
+	const ranges: EvaluatedVariableRange[] = [];
+
+	function resolveValue(value: string, resolving: string[] = []): string {
+		return value.replace(
+			/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+			(match, bracedName, plainName) => {
+				const name = bracedName ?? plainName;
+				if (
+					!Object.prototype.hasOwnProperty.call(evaluatedVariables, name) ||
+					resolving.includes(name)
+				) {
+					return match;
+				}
+				return resolveValue(evaluatedVariables[name], [...resolving, name]);
+			}
+		);
+	}
+
+	let output = '';
+	let lastIndex = 0;
+	const variablePattern = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g;
+	let match: RegExpExecArray | null;
+	while ((match = variablePattern.exec(text))) {
+		const segment = text.slice(lastIndex, match.index);
+		output += segment;
+
+		const name = match[1] ?? match[2];
+		if (!Object.prototype.hasOwnProperty.call(evaluatedVariables, name)) {
+			output += match[0];
+		} else {
+			const resolvedValue = resolveValue(evaluatedVariables[name], [name]);
+			if (resolvedValue !== match[0]) {
+				ranges.push({ start: output.length, end: output.length + resolvedValue.length });
+				output += resolvedValue;
+			} else {
+				output += match[0];
+			}
+		}
+
+		lastIndex = variablePattern.lastIndex;
+	}
+
+	return ranges;
 }
 
 export function configFixPlan(
