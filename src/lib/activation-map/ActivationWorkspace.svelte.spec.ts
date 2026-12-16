@@ -557,6 +557,14 @@ it('stages and unstages a plugin from the isolated toggle rectangle', async () =
 		.getByRole('button', { name: 'Toggle qLib', exact: true })
 		.click();
 	expect(document.querySelector('[data-plugin-route="package:qlib"]')).not.toBeNull();
+	await expect
+		.element(
+			page.getByRole('region', { name: 'Plugins' }).getByRole('button', {
+				name: 'Toggle qLib',
+				exact: true
+			})
+		)
+		.toHaveClass(/selected/);
 
 	await page
 		.getByRole('region', { name: 'Plugins' })

@@ -1931,6 +1931,18 @@
 		background: rgba(57, 155, 130, 0.16);
 	}
 
+	.plugin-card-toggle.selected:hover,
+	.plugin-card-toggle.selected:focus-visible {
+		border-right-color: #64c6a7;
+		background: rgba(57, 155, 130, 0.08);
+	}
+
+	.plugin-card-toggle.selected:hover .plugin-card-checkbox,
+	.plugin-card-toggle.selected:focus-visible .plugin-card-checkbox {
+		border-color: #64c6a7;
+		background: #399b82;
+	}
+
 	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
 		.plugin-card-toggle,
 	.plugin-first-row:has(.plugin-card-main:focus-visible):has(.plugin-card-toggle:not(.selected))
