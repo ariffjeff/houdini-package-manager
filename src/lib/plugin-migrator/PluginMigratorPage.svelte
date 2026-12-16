@@ -411,6 +411,11 @@
 		persistMigratePageState();
 	}
 
+	function resetPreviewHeight() {
+		previewHeight = 190;
+		persistMigratePageState();
+	}
+
 	async function loadConfigPreview(pluginId: string, installId: string) {
 		previewController?.abort();
 		const controller = new AbortController();
@@ -1172,6 +1177,7 @@
 		onpointercancel={endPreviewResize}
 		onlostpointercapture={() => (previewResizeDragging = false)}
 		onkeydown={resizePreviewWithKeyboard}
+		ondblclick={resetPreviewHeight}
 	>
 		<span aria-hidden="true"></span>
 	</div>
