@@ -790,7 +790,21 @@
 					Enabled
 				</button>
 			</div>
-			<div class="plugin-list">
+			<div
+				class="plugin-list"
+				role="region"
+				aria-label="Plugin cards"
+				onpointerdown={(event) => {
+					if (
+						browseMode === 'plugins-first' &&
+						event.target === event.currentTarget &&
+						activePluginId
+					) {
+						activePluginId = '';
+						clearPreview();
+					}
+				}}
+			>
 				{#each visiblePlugins as plugin (plugin.id)}
 					{@const sourceOptions =
 						browseMode === 'plugins-first'
