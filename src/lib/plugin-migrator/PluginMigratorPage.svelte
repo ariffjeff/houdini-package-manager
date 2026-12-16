@@ -1947,6 +1947,22 @@
 		background: rgba(57, 155, 130, 0.16);
 	}
 
+	.plugin-first-row:has(.plugin-setup-button:hover):has(.plugin-card-toggle:not(.selected))
+		.plugin-card-toggle,
+	.plugin-first-row:has(.plugin-setup-button:focus-visible):has(.plugin-card-toggle:not(.selected))
+		.plugin-card-toggle {
+		border-right-color: #399b82;
+		background: rgba(57, 155, 130, 0.08);
+	}
+
+	.plugin-first-row:has(.plugin-setup-button:hover):has(.plugin-card-toggle:not(.selected))
+		.plugin-card-checkbox,
+	.plugin-first-row:has(.plugin-setup-button:focus-visible):has(.plugin-card-toggle:not(.selected))
+		.plugin-card-checkbox {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+	}
+
 	.plugin-card-main:hover ~ .plugin-setup-button:not(.active),
 	.plugin-card-main:focus-visible ~ .plugin-setup-button:not(.active) {
 		border-color: #399b82;
