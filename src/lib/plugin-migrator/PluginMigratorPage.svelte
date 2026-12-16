@@ -1215,8 +1215,8 @@
 									<span
 										class="existing-config-indicator"
 										role="img"
-										aria-label="Config exists"
-										title="Config exists"
+										aria-label="Config already exists"
+										title="Config already exists"
 									>
 										<FileCheck2 size={16} strokeWidth={1.8} aria-hidden="true" />
 									</span>
