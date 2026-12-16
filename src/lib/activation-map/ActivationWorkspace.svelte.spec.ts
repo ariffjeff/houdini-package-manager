@@ -38,6 +38,12 @@ let pluginActionRequests: Array<{
 	pluginIds?: string[];
 	sourcePath?: string;
 	enabled?: boolean;
+	sources?: Array<{
+		pluginId: string;
+		sourceInstallId: string;
+		mode?: 'copy' | 'move';
+		destinationInstallIds?: string[];
+	}>;
 	hpath?: string;
 	migrateLegacyPath?: boolean;
 	keepPathAlias?: 'hpath' | 'HOUDINI_PATH';
@@ -654,6 +660,14 @@ it('keeps 20.5 then 21.0 selected for Aelib source installs', async () => {
 		.getByText('Houdini 20.5', { exact: true })
 		.click();
 	await expect.element(source205).toBeChecked();
+	await page
+		.getByRole('region', { name: 'Destination targets' })
+		.getByRole('checkbox', { name: /Houdini 22\.0/ })
+		.click();
+	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
+	await expect
+		.poll(() => pluginActionRequests.at(-1)?.sources?.[0]?.sourceInstallId)
+		.toBe('install:houdini-20.5-test');
 
 	await page
 		.getByRole('region', { name: 'Possible source installs' })
@@ -662,6 +676,14 @@ it('keeps 20.5 then 21.0 selected for Aelib source installs', async () => {
 	await expect.element(source210).toBeChecked();
 	await expect.element(source205).not.toBeChecked();
 	await expect.element(source220).not.toBeChecked();
+	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
+	await expect
+		.poll(() => pluginActionRequests.at(-1)?.sources?.[0]?.sourceInstallId)
+		.toBe('install:houdini-21.0-test');
+	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
+	await expect
+		.poll(() => pluginActionRequests.at(-1)?.sources?.[0]?.sourceInstallId)
+		.toBe('install:houdini-21.0-test');
 });
 
 it('syncs setup columns when a staged plugin is selected and deselected', async () => {
