@@ -512,6 +512,31 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 		.toBeInTheDocument();
 });
 
+it('opens the selected source config with a loading spinner', async () => {
+	stubDiscovery(discoveryResponse, discoveryResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select MOPS', exact: true })
+		.click();
+
+	holdPluginAction = true;
+	const openButton = page.getByRole('button', { name: 'Open config', exact: true });
+	await openButton.click();
+	await expect.element(openButton).toBeDisabled();
+	expect(document.querySelector('.preview-spinner')).not.toBeNull();
+	await expect
+		.poll(() => pluginActionRequests.at(-1))
+		.toEqual({
+			action: 'open-config',
+			pluginId: 'package:mops',
+			installId: 'install:houdini-21.0-455-test'
+		});
+	releasePluginAction?.();
+	await expect.element(openButton).not.toBeDisabled();
+});
+
 it('does not select another plugin when the active plugin is untoggled', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
