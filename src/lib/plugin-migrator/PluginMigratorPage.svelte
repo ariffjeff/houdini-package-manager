@@ -1477,7 +1477,11 @@
 	}
 
 	.source-toggle-card::before {
+		top: 50%;
+		bottom: auto;
+		height: 22px;
 		border-radius: 50%;
+		transform: translateY(-50%);
 	}
 
 	.source-toggle-card::after {
