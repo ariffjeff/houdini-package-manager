@@ -468,10 +468,10 @@
 							<button
 								type="button"
 								class="install-button"
-								aria-label={`Configure ${plugin.name} install in Configure page`}
+								aria-label={`Install or update ${plugin.name} in Configure page`}
 								disabled={installState === 'working' || remoteConfigureOpening}
 								onclick={() => void openRemoteConfigure()}
-								data-tooltip="Configure in Configure page"
+								data-tooltip="Install or update in Configure page"
 							>
 								<HardDriveDownload class="install-icon" />
 								<Cog

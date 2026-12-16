@@ -1358,7 +1358,7 @@ describe('activation workspace', () => {
 			.element(page.getByRole('link', { name: 'Open source' }))
 			.toHaveAttribute('href', 'https://github.com/toadstorm/MOPS');
 		await expect
-			.element(page.getByRole('button', { name: 'Configure MOPS install in Configure page' }))
+			.element(page.getByRole('button', { name: 'Install or update MOPS in Configure page' }))
 			.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('group', { name: 'SideFX packages, 1 package configs' }))
@@ -1655,7 +1655,7 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure MOPS install in Configure page' }).click();
+		await page.getByRole('button', { name: 'Install or update MOPS in Configure page' }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
@@ -1670,7 +1670,7 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure MOPS install in Configure page' }).click();
+		await page.getByRole('button', { name: 'Install or update MOPS in Configure page' }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
