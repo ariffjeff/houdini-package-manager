@@ -24,6 +24,7 @@
 		migrateNavigationState,
 		persistMigrateNavigationState
 	} from '#lib/library-state.svelte.ts';
+	import { highlightJsonTokens } from '#lib/live-json-editor/config-editor.ts';
 
 	type MigrationState = 'idle' | 'working' | 'success' | 'error';
 	type MigrationMode = 'copy' | 'move';
@@ -1196,7 +1197,10 @@
 					<span>{previewInstall?.label ?? 'Selected source'}</span>
 					<span>{previewPlugin?.packageFile ?? ''}</span>
 				</div>
-				<pre>{JSON.stringify(previewConfig, null, 2)}</pre>
+				<pre class="preview-json"
+					>{#each highlightJsonTokens(JSON.stringify(previewConfig, null, 2)) as token, index (token.text + '-' + index)}<span
+							class={token.className ?? ''}>{token.text}</span>{/each}</pre
+				>
 			{:else}
 				<p class="preview-placeholder">
 					Select a plugin and source install to inspect the config before migrating.
@@ -2292,6 +2296,31 @@
 		font-size: 13px;
 		line-height: 1.45;
 		white-space: pre-wrap;
+	}
+
+	.preview-json .json-token-key {
+		color: #86c7e8;
+	}
+
+	.preview-json .json-token-string {
+		color: #c8d99b;
+	}
+
+	.preview-json .json-token-number {
+		color: #e6b878;
+	}
+
+	.preview-json .json-token-boolean {
+		color: #d9a7df;
+	}
+
+	.preview-json .json-token-null {
+		color: #a9a9b8;
+	}
+
+	.preview-json .json-token-comment {
+		color: var(--text-muted);
+		font-style: italic;
 	}
 
 	.preview-placeholder,
