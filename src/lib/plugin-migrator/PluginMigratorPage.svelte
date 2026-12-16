@@ -1797,7 +1797,7 @@
 		background: rgba(57, 155, 130, 0.16);
 	}
 
-	.plugin-first-row:not(.plugin-first-selected-row):hover .plugin-card-checkbox {
+	.plugin-first-row:has(.plugin-card-main:not(.selected)):hover .plugin-card-checkbox {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.16);
 	}
@@ -1878,7 +1878,7 @@
 		outline: none;
 	}
 
-	.plugin-first-row:not(.plugin-first-selected-row):hover .plugin-setup-button {
+	.plugin-first-row:has(.plugin-card-main:not(.selected)):hover .plugin-setup-button {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.16);
 		color: #b1ebd6;
