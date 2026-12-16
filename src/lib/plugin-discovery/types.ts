@@ -62,6 +62,13 @@ export type PluginDiscoveryCandidate = {
 	pinnedCommit?: string;
 	manifestBlobSha?: string;
 	pinnedTag?: string;
+	provenanceByVersion?: Record<
+		string,
+		{
+			commit: string;
+			manifestBlobSha?: string;
+		}
+	>;
 	name: string;
 	description: string;
 	author: string;
@@ -98,6 +105,13 @@ export type PluginCatalogEntry = {
 	pinnedCommit?: string;
 	manifestBlobSha?: string;
 	pinnedTag?: string;
+	provenanceByVersion?: Record<
+		string,
+		{
+			commit: string;
+			manifestBlobSha?: string;
+		}
+	>;
 	name: string;
 	description: string;
 	author: string;

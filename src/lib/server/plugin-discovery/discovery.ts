@@ -114,7 +114,20 @@ async function createCandidate(
 				(version, index, allVersions) =>
 					allVersions.findIndex((candidate) => candidate.value === version.value) === index
 			)
-		: snapshot.versions;
+		: catalogEntry?.provenanceByVersion
+			? [
+					...snapshot.versions,
+					...Object.keys(catalogEntry.provenanceByVersion).map((version) => ({
+						value: version,
+						kind: /^[0-9a-f]{7,40}$/i.test(version) ? ('commit' as const) : ('tag' as const),
+						isLatest: false,
+						url: `https://github.com/${snapshot.repository.owner}/${snapshot.repository.repository}/${/^[0-9a-f]{7,40}$/i.test(version) ? 'commit' : 'releases/tag'}/${encodeURIComponent(version)}`
+					}))
+				].filter(
+					(version, index, allVersions) =>
+						allVersions.findIndex((candidate) => candidate.value === version.value) === index
+				)
+			: snapshot.versions;
 	const warnings: string[] = [];
 	if (!catalogEntry && snapshot.packageFiles.length > 1) {
 		warnings.push(
@@ -144,6 +157,9 @@ async function createCandidate(
 		...(catalogEntry?.pinnedCommit ? { pinnedCommit: catalogEntry.pinnedCommit } : {}),
 		...(catalogEntry?.manifestBlobSha ? { manifestBlobSha: catalogEntry.manifestBlobSha } : {}),
 		...(catalogEntry?.pinnedTag ? { pinnedTag: catalogEntry.pinnedTag } : {}),
+		...(catalogEntry?.provenanceByVersion
+			? { provenanceByVersion: catalogEntry.provenanceByVersion }
+			: {}),
 		name: catalogEntry?.name ?? snapshot.displayName,
 		description: catalogEntry?.description ?? snapshot.description,
 		author: catalogEntry?.author ?? snapshot.author,

@@ -40,8 +40,7 @@ export async function ensureGitCheckout(
 	pinnedCommit?: string,
 	manifestBlobSha?: string,
 	packageFile?: string,
-	onProgress?: GitProgressCallback,
-	pinnedTag?: string
+	onProgress?: GitProgressCallback
 ): Promise<InstalledProvenance> {
 	throwIfAborted(signal);
 	let destinationExists = await isDirectory(destination);
@@ -100,10 +99,6 @@ export async function ensureGitCheckout(
 		if (!originsMatch(origin, repositoryUrl)) {
 			throw new Error(`Destination Git origin does not match ${repositoryUrl}.`);
 		}
-	}
-
-	if (pinnedTag && version !== pinnedCommit && version !== pinnedTag) {
-		throw new Error(`Curated plugin tag ${version} does not match approved tag ${pinnedTag}.`);
 	}
 
 	onProgress?.({ stage: 'checking-out', message: 'Checking out the selected version…' });

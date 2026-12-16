@@ -25,6 +25,13 @@ type InstallablePlugin = Pick<PluginRecord, 'id' | 'name' | 'packageFile' | 'rep
 	pinnedCommit?: string;
 	manifestBlobSha?: string;
 	pinnedTag?: string;
+	provenanceByVersion?: Record<
+		string,
+		{
+			commit: string;
+			manifestBlobSha?: string;
+		}
+	>;
 };
 
 export { expandWindowsShortPaths } from './hconfig.js';
@@ -53,16 +60,28 @@ export async function installHoudiniPlugin(
 	const installs = selectInstalls(current.installs, request);
 	if (!installs.length) throw new Error('No Houdini install matched the requested scope.');
 	const repositoryPath = path.normalize(request.destinationPath);
+	const selectedProvenance =
+		plugin.provenanceByVersion?.[request.version] ??
+		(request.version === plugin.pinnedCommit && plugin.pinnedCommit
+			? {
+					commit: plugin.pinnedCommit,
+					manifestBlobSha: plugin.manifestBlobSha
+				}
+			: request.version === plugin.pinnedTag && plugin.pinnedCommit
+				? {
+						commit: plugin.pinnedCommit,
+						manifestBlobSha: plugin.manifestBlobSha
+					}
+				: undefined);
 	const provenance = await ensureGitCheckout(
 		plugin.repositoryUrl,
 		request.version,
 		repositoryPath,
 		signal,
-		plugin.pinnedCommit,
-		plugin.manifestBlobSha,
+		selectedProvenance?.commit,
+		selectedProvenance?.manifestBlobSha,
 		plugin.packageFile,
-		onProgress,
-		plugin.pinnedTag
+		onProgress
 	);
 	const manifestText =
 		request.correctedConfigText ??
@@ -259,7 +278,8 @@ async function resolveInstallablePlugin(
 			availableVersions,
 			pinnedCommit: catalogEntry?.pinnedCommit,
 			manifestBlobSha: catalogEntry?.manifestBlobSha,
-			pinnedTag: catalogEntry?.pinnedTag
+			pinnedTag: catalogEntry?.pinnedTag,
+			provenanceByVersion: catalogEntry?.provenanceByVersion
 		};
 	}
 
@@ -276,7 +296,8 @@ async function resolveInstallablePlugin(
 		availableVersions: candidate.versions.map((version) => version.value),
 		pinnedCommit: candidate.pinnedCommit,
 		manifestBlobSha: candidate.manifestBlobSha,
-		pinnedTag: candidate.pinnedTag
+		pinnedTag: candidate.pinnedTag,
+		provenanceByVersion: candidate.provenanceByVersion
 	};
 }
 
