@@ -863,7 +863,7 @@
 				class="plugin-list"
 				role="region"
 				aria-label="Plugin cards"
-				onpointerdown={(event) => {
+				onpointerup={(event) => {
 					if (
 						browseMode === 'plugins-first' &&
 						event.target === event.currentTarget &&
