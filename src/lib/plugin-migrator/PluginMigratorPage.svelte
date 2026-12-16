@@ -1881,6 +1881,13 @@
 		outline: none;
 	}
 
+	.plugin-first-selected-row:has(.plugin-setup-button:hover)
+		.plugin-card-main.selected
+		.plugin-card-checkbox {
+		border-color: #3d9b7c;
+		background: #2e8065;
+	}
+
 	.plugin-first-row:has(.plugin-card-main:not(.selected)):hover .plugin-setup-button {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.16);
