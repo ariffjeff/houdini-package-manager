@@ -1929,6 +1929,18 @@
 		opacity: 1;
 	}
 
+	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
+		.plugin-card-toggle {
+		border-right-color: #399b82;
+		background: rgba(57, 155, 130, 0.08);
+	}
+
+	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
+		.plugin-card-checkbox {
+		border-color: #399b82;
+		background: rgba(57, 155, 130, 0.16);
+	}
+
 	.plugin-card-route {
 		display: grid;
 		min-width: 132px;
@@ -2019,11 +2031,12 @@
 		color: #ffffff;
 	}
 
-	.plugin-first-row:has(.plugin-card-main:hover) .plugin-setup-button {
-		border-color: #64c6a7;
-		background: #399b82;
-		color: #f2fff9;
-		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
+	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
+		.plugin-setup-button {
+		border-color: var(--line-strong);
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text-muted);
+		box-shadow: none;
 	}
 
 	.plugin-first-row:has(.plugin-card-toggle:hover) .plugin-setup-button,
