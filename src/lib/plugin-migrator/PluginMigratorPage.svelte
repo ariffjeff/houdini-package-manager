@@ -1495,14 +1495,14 @@
 
 	.source-plugin-card {
 		opacity: 1;
-		translate: 0 0;
-		animation: source-card-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+		rotate: 0deg;
+		animation: source-card-enter 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 		animation-delay: var(--source-card-delay, 0ms);
 	}
 
 	.destination-plugin-card {
 		opacity: 1;
-		translate: 0 0;
+		rotate: 0deg;
 		animation: destination-card-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 		animation-delay: var(--destination-card-delay, 0ms);
 	}
@@ -1510,22 +1510,22 @@
 	@keyframes source-card-enter {
 		from {
 			opacity: 0;
-			translate: -16px 0;
+			rotate: -3deg;
 		}
 		to {
 			opacity: 1;
-			translate: 0 0;
+			rotate: 0deg;
 		}
 	}
 
 	@keyframes destination-card-enter {
 		from {
 			opacity: 0;
-			translate: -16px 0;
+			rotate: -3deg;
 		}
 		to {
 			opacity: 1;
-			translate: 0 0;
+			rotate: 0deg;
 		}
 	}
 
@@ -1533,7 +1533,7 @@
 		.source-plugin-card,
 		.destination-plugin-card {
 			animation: none;
-			translate: none;
+			rotate: 0deg;
 		}
 	}
 
