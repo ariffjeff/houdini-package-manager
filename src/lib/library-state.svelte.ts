@@ -25,6 +25,7 @@ type MigrateNavigationState = {
 	showEnabledOnly: boolean;
 	previewPluginId: string;
 	previewInstallId: string;
+	previewHeight: number;
 	migrationState: 'idle' | 'working' | 'success' | 'error';
 	migrationMessage: string;
 };
@@ -45,6 +46,7 @@ function defaultMigrateNavigationState(): MigrateNavigationState {
 		showEnabledOnly: false,
 		previewPluginId: '',
 		previewInstallId: '',
+		previewHeight: 190,
 		migrationState: 'idle',
 		migrationMessage: ''
 	};
@@ -90,6 +92,7 @@ export function resetMigrateNavigationState(): void {
 	migrateNavigationState.showEnabledOnly = false;
 	migrateNavigationState.previewPluginId = '';
 	migrateNavigationState.previewInstallId = '';
+	migrateNavigationState.previewHeight = 190;
 	migrateNavigationState.migrationState = 'idle';
 	migrateNavigationState.migrationMessage = '';
 	if (typeof window !== 'undefined') {

@@ -67,10 +67,14 @@
 	let browseMode = $state<'sources-first' | 'plugins-first'>(migrateNavigationState.browseMode);
 	let previewPluginId = $state(migrateNavigationState.previewPluginId);
 	let previewInstallId = $state(migrateNavigationState.previewInstallId);
+	let previewHeight = $state(migrateNavigationState.previewHeight);
 	let previewConfig = $state<Record<string, unknown> | null>(null);
 	let previewLoading = $state(false);
 	let previewError = $state('');
 	let previewController: AbortController | null = null;
+	let previewResizeDragging = $state(false);
+	let previewResizeStartY = 0;
+	let previewResizeStartHeight = 190;
 
 	function persistMigratePageState() {
 		migrateNavigationState.browseMode = browseMode;
@@ -92,6 +96,7 @@
 		migrateNavigationState.showEnabledOnly = showEnabledOnly;
 		migrateNavigationState.previewPluginId = previewPluginId;
 		migrateNavigationState.previewInstallId = previewInstallId;
+		migrateNavigationState.previewHeight = previewHeight;
 	}
 
 	$effect(() => {
@@ -112,6 +117,7 @@
 			showEnabledOnly,
 			previewPluginId,
 			previewInstallId,
+			previewHeight,
 			migrationState: migrateNavigationState.migrationState,
 			migrationMessage: migrateNavigationState.migrationMessage
 		});
@@ -342,6 +348,51 @@
 		previewConfig = null;
 		previewLoading = false;
 		previewError = '';
+	}
+
+	function previewResizeMaxHeight() {
+		if (typeof window === 'undefined') return 520;
+		return Math.min(520, Math.max(150, window.innerHeight - 220));
+	}
+
+	function clampPreviewHeight(height: number) {
+		return Math.min(previewResizeMaxHeight(), Math.max(150, Math.round(height)));
+	}
+
+	function beginPreviewResize(event: PointerEvent) {
+		if (event.button !== 0) return;
+		previewResizeDragging = true;
+		previewResizeStartY = event.clientY;
+		previewResizeStartHeight = previewHeight;
+		(event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId);
+	}
+
+	function movePreviewResize(event: PointerEvent) {
+		if (!previewResizeDragging) return;
+		previewHeight = clampPreviewHeight(
+			previewResizeStartHeight + (event.clientY - previewResizeStartY)
+		);
+	}
+
+	function endPreviewResize(event: PointerEvent) {
+		previewResizeDragging = false;
+		const handle = event.currentTarget as HTMLDivElement;
+		if (handle.hasPointerCapture(event.pointerId)) {
+			handle.releasePointerCapture(event.pointerId);
+		}
+		persistMigratePageState();
+	}
+
+	function resizePreviewWithKeyboard(event: KeyboardEvent) {
+		let nextHeight = previewHeight;
+		if (event.key === 'ArrowUp') nextHeight -= 12;
+		else if (event.key === 'ArrowDown') nextHeight += 12;
+		else if (event.key === 'Home') nextHeight = 150;
+		else if (event.key === 'End') nextHeight = previewResizeMaxHeight();
+		else return;
+		event.preventDefault();
+		previewHeight = clampPreviewHeight(nextHeight);
+		persistMigratePageState();
 	}
 
 	async function loadConfigPreview(pluginId: string, installId: string) {
@@ -1086,7 +1137,32 @@
 		</section>
 	</div>
 
-	<section class="config-preview" aria-labelledby="config-preview-heading">
+	<div
+		class="preview-resizer"
+		class:dragging={previewResizeDragging}
+		role="slider"
+		aria-label="Resize config preview"
+		aria-orientation="vertical"
+		aria-valuemin="150"
+		aria-valuemax={previewResizeMaxHeight()}
+		aria-valuenow={previewHeight}
+		aria-valuetext={`${previewHeight} pixels tall`}
+		tabindex="0"
+		onpointerdown={beginPreviewResize}
+		onpointermove={movePreviewResize}
+		onpointerup={endPreviewResize}
+		onpointercancel={endPreviewResize}
+		onlostpointercapture={() => (previewResizeDragging = false)}
+		onkeydown={resizePreviewWithKeyboard}
+	>
+		<span aria-hidden="true"></span>
+	</div>
+
+	<section
+		class="config-preview"
+		aria-labelledby="config-preview-heading"
+		style={`height: ${previewHeight}px`}
+	>
 		<header class="preview-header">
 			<div>
 				<p class="preview-eyebrow">Source config preview</p>
@@ -2111,14 +2187,48 @@
 
 	.config-preview {
 		min-height: 150px;
-		max-height: 190px;
+		max-height: 520px;
 		display: flex;
+		flex: 0 0 auto;
 		flex-direction: column;
-		margin-top: 8px;
+		margin-top: 0;
 		border: 1px solid var(--line);
 		border-radius: 7px;
 		background: rgba(10, 16, 17, 0.52);
 		overflow: hidden;
+	}
+
+	.preview-resizer {
+		display: grid;
+		flex: 0 0 10px;
+		height: 10px;
+		place-items: center;
+		margin: 2px 0;
+		cursor: row-resize;
+		touch-action: none;
+		-webkit-user-select: none;
+		user-select: none;
+		outline: none;
+	}
+
+	.preview-resizer span {
+		width: 64px;
+		height: 4px;
+		border: 1px solid var(--line-strong);
+		border-radius: 999px;
+		background: rgba(211, 232, 225, 0.12);
+		transition:
+			width 140ms ease,
+			border-color 140ms ease,
+			background 140ms ease;
+	}
+
+	.preview-resizer:hover span,
+	.preview-resizer:focus-visible span,
+	.preview-resizer.dragging span {
+		width: 84px;
+		border-color: #64c6a7;
+		background: #399b82;
 	}
 
 	.preview-header {
