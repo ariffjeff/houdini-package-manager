@@ -1702,7 +1702,7 @@
 		align-items: center;
 		gap: 5px;
 		padding: 0 7px;
-		border: 1px solid transparent;
+		border: 1px solid var(--line-strong);
 		border-radius: 4px;
 		background: transparent;
 		color: var(--text-muted);
