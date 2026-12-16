@@ -1598,11 +1598,11 @@
 	}
 
 	.package-config-path-custom-validation {
-		border: 1px solid rgba(240, 138, 36, 0.72);
-		border-radius: 50%;
-		background: rgba(240, 138, 36, 0.16);
-		color: #ffb45b;
-		box-shadow: 0 0 0 3px rgba(240, 138, 36, 0.08);
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		color: #55b79d;
+		box-shadow: none;
 	}
 
 	:global(.package-config-path-validation-spinner) {
