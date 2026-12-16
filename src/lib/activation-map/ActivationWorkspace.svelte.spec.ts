@@ -9,6 +9,7 @@ import {
 import { activityHistoryState } from '../activity/activity-history.svelte';
 import { updatePreferenceKey } from './update-checker';
 import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
+import { pluginDiscoveryState } from '../plugin-discovery/discovery-state.svelte';
 import Page from '../../routes/+page.svelte';
 import DiscoverPage from '../../routes/discover/+page.svelte';
 import MigratePage from '../../routes/migrate/+page.svelte';
@@ -1656,11 +1657,8 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Install or update MOPS in Configure page' }).click();
-		await expect
-			.poll(() => navigationMocks.goto)
-			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
-			);
+		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
+		expect(pluginDiscoveryState.installCandidate?.mode).toBe('install');
 	});
 
 	it('stages a remote plugin install config instead of opening an activation dialog', async () => {
@@ -1671,11 +1669,7 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Install or update MOPS in Configure page' }).click();
-		await expect
-			.poll(() => navigationMocks.goto)
-			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
-			);
+		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
