@@ -76,6 +76,7 @@
 	let previewResizeDragging = $state(false);
 	let previewResizeStartY = 0;
 	let previewResizeStartHeight = 190;
+	let previewResizeLastPointerDownAt = 0;
 
 	function persistMigratePageState() {
 		migrateNavigationState.browseMode = browseMode;
@@ -377,6 +378,16 @@
 
 	function beginPreviewResize(event: PointerEvent) {
 		if (event.button !== 0) return;
+		const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+		if (
+			previewResizeLastPointerDownAt > 0 &&
+			now - previewResizeLastPointerDownAt <= 450
+		) {
+			resetPreviewHeight();
+			previewResizeLastPointerDownAt = 0;
+		} else {
+			previewResizeLastPointerDownAt = now;
+		}
 		previewResizeDragging = true;
 		previewResizeStartY = event.clientY;
 		previewResizeStartHeight = previewHeight;
@@ -1177,7 +1188,6 @@
 		onpointercancel={endPreviewResize}
 		onlostpointercapture={() => (previewResizeDragging = false)}
 		onkeydown={resizePreviewWithKeyboard}
-		ondblclick={resetPreviewHeight}
 	>
 		<span aria-hidden="true"></span>
 	</div>
