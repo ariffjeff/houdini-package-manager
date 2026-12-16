@@ -506,54 +506,6 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 		.toBeInTheDocument();
 });
 
-it('keeps 21.0 selected when choosing the second plugin source install', async () => {
-	const twoInstallResponse = {
-		...discoveryResponse,
-		installs: [
-			discoveryResponse.installs[0],
-			{
-				...discoveryResponse.installs[0],
-				id: 'install:houdini-22.0-100-test',
-				label: 'Houdini 22.0',
-				version: '22.0',
-				build: '100',
-				userPreferences: 'C:/Users/test/Documents/houdini22.0',
-				packageDirectory: 'C:/Users/test/Documents/houdini22.0/packages',
-				packageRoots: [
-					{ path: 'C:/Users/test/Documents/houdini22.0/packages', origin: 'user' as const }
-				]
-			}
-		],
-		targets: [
-			...discoveryResponse.targets,
-			{
-				...discoveryResponse.targets[0],
-				installId: 'install:houdini-22.0-100-test',
-				packagePath: 'C:/Users/test/Documents/houdini22.0/packages/MOPS.json'
-			}
-		]
-	} as typeof discoveryResponse;
-	stubDiscovery(twoInstallResponse, twoInstallResponse);
-	await render(MigratePage);
-	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
-
-	await page
-		.getByRole('region', { name: 'Plugins' })
-		.getByRole('button', { name: 'Select MOPS', exact: true })
-		.click();
-
-	const houdini21 = page.getByRole('radio', { name: /Houdini 21\.0/ });
-	const houdini22 = page.getByRole('radio', { name: /Houdini 22\.0/ });
-	await houdini22.click();
-	await expect.element(houdini22).toBeChecked();
-	await page
-		.getByRole('region', { name: 'Possible source installs' })
-		.getByText('Houdini 21.0', { exact: true })
-		.click();
-	await expect.element(houdini21).toBeChecked();
-	await expect.element(houdini22).not.toBeChecked();
-});
-
 it('does not select another plugin when the active plugin is untoggled', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);

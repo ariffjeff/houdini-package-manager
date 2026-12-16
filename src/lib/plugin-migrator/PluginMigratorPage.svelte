@@ -774,21 +774,22 @@
 					{#if pluginFirstPluginId}
 						{#key pluginFirstPluginId}
 							{#each pluginFirstSourceOptions as install, index (install.id)}
-								<button
-									type="button"
+								<label
 									class="check-row toggle-card source-toggle-card source-plugin-card"
-									class:selected={sourceInstallForPlugin(pluginFirstPluginId) === install.id}
 									style={`--source-card-delay: ${Math.min(index * 24, 96)}ms`}
-									role="radio"
-									aria-checked={sourceInstallForPlugin(pluginFirstPluginId) === install.id}
-									disabled={migrationState === 'working'}
-									onclick={() => selectPluginFirstSource(pluginFirstPluginId, install.id)}
 								>
+									<input
+										type="radio"
+										name="plugin-first-source"
+										checked={sourceInstallForPlugin(pluginFirstPluginId) === install.id}
+										disabled={migrationState === 'working'}
+										onchange={() => selectPluginFirstSource(pluginFirstPluginId, install.id)}
+									/>
 									<span>
 										<strong>{install.label}</strong>
 										<small>{install.version} · {install.platform}</small>
 									</span>
-								</button>
+								</label>
 							{:else}
 								<p class="empty-copy">This plugin has no source config in the scanned installs.</p>
 							{/each}
@@ -1679,15 +1680,6 @@
 		border-radius: 50%;
 		background: #f2fff9;
 		transform: translate(-50%, -50%);
-	}
-
-	.source-toggle-card.selected::before {
-		border-color: #64c6a7;
-		background: #399b82;
-	}
-
-	.source-toggle-card.selected::after {
-		opacity: 1;
 	}
 
 	.source-plugin-card {
