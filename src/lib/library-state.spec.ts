@@ -83,6 +83,7 @@ describe('migrate navigation persistence', () => {
 		migrateNavigationState.selectedPluginIds = ['package:mops'];
 		migrateNavigationState.activePluginId = 'package:mops';
 		migrateNavigationState.pluginQuery = 'MOPS';
+		migrateNavigationState.showEnabledOnly = true;
 		let stored = '';
 		persistMigrateNavigationState(undefined, {
 			setItem: (_key, value) => {
@@ -95,7 +96,8 @@ describe('migrate navigation persistence', () => {
 			browseMode: 'plugins-first',
 			selectedPluginIds: ['package:mops'],
 			activePluginId: 'package:mops',
-			pluginQuery: 'MOPS'
+			pluginQuery: 'MOPS',
+			showEnabledOnly: true
 		});
 	});
 });

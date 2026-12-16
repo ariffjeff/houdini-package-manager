@@ -22,6 +22,7 @@ type MigrateNavigationState = {
 	pluginModes: Record<string, 'copy' | 'move'>;
 	sourceInstallFilterIds: string[] | null;
 	pluginQuery: string;
+	showEnabledOnly: boolean;
 	previewPluginId: string;
 	previewInstallId: string;
 	migrationState: 'idle' | 'working' | 'success' | 'error';
@@ -41,6 +42,7 @@ function defaultMigrateNavigationState(): MigrateNavigationState {
 		pluginModes: {},
 		sourceInstallFilterIds: null,
 		pluginQuery: '',
+		showEnabledOnly: false,
 		previewPluginId: '',
 		previewInstallId: '',
 		migrationState: 'idle',
@@ -85,6 +87,7 @@ export function resetMigrateNavigationState(): void {
 	migrateNavigationState.pluginModes = {};
 	migrateNavigationState.sourceInstallFilterIds = null;
 	migrateNavigationState.pluginQuery = '';
+	migrateNavigationState.showEnabledOnly = false;
 	migrateNavigationState.previewPluginId = '';
 	migrateNavigationState.previewInstallId = '';
 	migrateNavigationState.migrationState = 'idle';

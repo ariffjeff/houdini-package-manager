@@ -61,6 +61,7 @@
 		migrateNavigationState.sourceInstallFilterIds
 	);
 	let pluginQuery = $state(migrateNavigationState.pluginQuery);
+	let showEnabledOnly = $state(migrateNavigationState.showEnabledOnly);
 	let browseMode = $state<'sources-first' | 'plugins-first'>(migrateNavigationState.browseMode);
 	let previewPluginId = $state(migrateNavigationState.previewPluginId);
 	let previewInstallId = $state(migrateNavigationState.previewInstallId);
@@ -86,6 +87,7 @@
 			? [...sourceInstallFilterIds]
 			: null;
 		migrateNavigationState.pluginQuery = pluginQuery;
+		migrateNavigationState.showEnabledOnly = showEnabledOnly;
 		migrateNavigationState.previewPluginId = previewPluginId;
 		migrateNavigationState.previewInstallId = previewInstallId;
 	}
@@ -105,6 +107,7 @@
 			pluginModes: { ...pluginModes },
 			sourceInstallFilterIds: sourceInstallFilterIds ? [...sourceInstallFilterIds] : null,
 			pluginQuery,
+			showEnabledOnly,
 			previewPluginId,
 			previewInstallId,
 			migrationState: migrateNavigationState.migrationState,
@@ -185,13 +188,16 @@
 	);
 	let visiblePlugins = $derived.by(() => {
 		const query = pluginQuery.trim().toLowerCase();
+		let filteredPlugins = showEnabledOnly
+			? migratablePlugins.filter((plugin: PluginRecord) => selectedPluginIds.includes(plugin.id))
+			: migratablePlugins;
 		return query
-			? migratablePlugins.filter((plugin: PluginRecord) =>
+			? filteredPlugins.filter((plugin: PluginRecord) =>
 					[plugin.name, plugin.id, plugin.packageFile].some((value) =>
 						value.toLowerCase().includes(query)
 					)
 				)
-			: migratablePlugins;
+			: filteredPlugins;
 	});
 	let allSourceInstallsSelected = $derived(
 		selectableSourceInstallIds.length > 0 &&
@@ -772,6 +778,17 @@
 						<X size={14} strokeWidth={2} aria-hidden="true" />
 					</button>
 				{/if}
+				<button
+					type="button"
+					class="enabled-filter-toggle"
+					class:active={showEnabledOnly}
+					aria-pressed={showEnabledOnly}
+					aria-label="Show only enabled plugins"
+					onclick={() => (showEnabledOnly = !showEnabledOnly)}
+				>
+					<Check size={12} strokeWidth={2} aria-hidden="true" />
+					Enabled
+				</button>
 			</div>
 			<div class="plugin-list">
 				{#each visiblePlugins as plugin (plugin.id)}
@@ -1600,6 +1617,8 @@
 
 	.plugin-search input {
 		width: auto;
+		min-width: 0;
+		flex: 1;
 		height: 18px;
 		border: 0;
 		outline: 0;
@@ -1632,6 +1651,35 @@
 		background: rgba(255, 255, 255, 0.08);
 		color: var(--text);
 		outline: none;
+	}
+
+	.enabled-filter-toggle {
+		display: inline-flex;
+		height: 24px;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: 5px;
+		padding: 0 7px;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+		font-size: 10px;
+		font-weight: 700;
+	}
+
+	.enabled-filter-toggle:hover,
+	.enabled-filter-toggle:focus-visible {
+		border-color: rgba(57, 155, 130, 0.38);
+		color: var(--text);
+		outline: none;
+	}
+
+	.enabled-filter-toggle.active {
+		border-color: rgba(57, 155, 130, 0.42);
+		background: rgba(57, 155, 130, 0.14);
+		color: #b1ebd6;
 	}
 
 	.plugin-row {
