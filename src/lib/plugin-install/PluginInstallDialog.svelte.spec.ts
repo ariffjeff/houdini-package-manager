@@ -509,6 +509,33 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeInTheDocument();
 	});
 
+	it('shows HPM metadata controls for incoming edit configs and can remove it', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content:
+						'{"hpath":"C:/plugins/ajtools","hpm":{"managed":true,"repository":"https://github.com/example/houdini-tools"}}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		const hpmToggle = page.getByRole('checkbox', { name: 'Apply HPM Metadata' });
+		await expect.element(hpmToggle).toBeChecked();
+		await hpmToggle.click();
+		await expect.element(hpmToggle).not.toBeChecked();
+		expect(document.body.textContent).not.toContain('"hpm"');
+	});
+
 	it('preselects the current Houdini target and version in edit mode', async () => {
 		renderDialog(vi.fn(), {
 			mode: 'edit',

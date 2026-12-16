@@ -22,7 +22,8 @@
 	import {
 		fixBasicJsonSyntax,
 		inspectPackageConfig,
-		mergeHpmMetadataPreviewText
+		mergeHpmMetadataPreviewText,
+		removeHpmMetadataPreviewText
 	} from '#lib/houdini/package-ingester.ts';
 	import { isHoudiniPredefinedVariable } from '#lib/houdini/predefined-variables.ts';
 	import {
@@ -119,6 +120,12 @@
 	let effectiveManifestConfig = $derived.by(() =>
 		parseManifestObject(effectiveManifestInspectionText)
 	);
+	let incomingHasHpmMetadata = $derived.by(() => {
+		const config = manifestConfig;
+		return Boolean(
+			config && typeof config.hpm === 'object' && config.hpm !== null && !Array.isArray(config.hpm)
+		);
+	});
 	let manifestEditMode = $state<ManifestEditMode>('controls');
 	let manifestDestination = $state('');
 	let manifestFixState = $state<ConfigFixState>(createConfigFixState({}, { defaultHpath: '' }));
@@ -462,7 +469,7 @@
 				: manifestEditMode === 'controls' && manifestConfig
 					? manifestPreviewText
 					: draft.manifestText;
-		if (!includeHpmMetadata) return sourceText;
+		if (!includeHpmMetadata) return removeHpmMetadataPreviewText(sourceText);
 		return mergeHpmMetadataPreviewText(sourceText, {
 			managed: true,
 			repository: plugin.repositoryUrl ?? '',
@@ -788,7 +795,10 @@
 			draft = { ...initialConfigureState.draft };
 		}
 		if (mode === 'edit') {
-			includeHpmMetadata = false;
+			includeHpmMetadata =
+				typeof baselineManifestConfig?.hpm === 'object' &&
+				baselineManifestConfig.hpm !== null &&
+				!Array.isArray(baselineManifestConfig.hpm);
 			hpmMetadataChanged = false;
 		}
 		manifestDestination = initialConfigureState?.manifestDestination ?? configuredDestination;
@@ -823,7 +833,12 @@
 			mode === 'edit' && editContext?.installId ? [editContext.installId] : [];
 		initialDestinationChoice = baselineDestinationChoice;
 		initialCustomDestination = configuredDestination;
-		initialIncludeHpmMetadata = mode === 'edit' ? false : true;
+		initialIncludeHpmMetadata =
+			mode === 'edit'
+				? typeof baselineManifestConfig?.hpm === 'object' &&
+					baselineManifestConfig.hpm !== null &&
+					!Array.isArray(baselineManifestConfig.hpm)
+				: true;
 		initialManifestConfig = baselineManifestConfig
 			? (JSON.parse(JSON.stringify(baselineManifestConfig)) as Record<string, unknown>)
 			: null;
@@ -906,7 +921,13 @@
 		draft.manifestText = draft.manifestTextInitial;
 		draft.destinationChoice = destinationChoiceForPath(manifestDestination);
 		draft.customDestination = manifestDestination;
-		includeHpmMetadata = false;
+		const initialConfig = parseManifestObject(draft.manifestTextInitial);
+		includeHpmMetadata =
+			mode === 'edit'
+				? typeof initialConfig?.hpm === 'object' &&
+					initialConfig.hpm !== null &&
+					!Array.isArray(initialConfig.hpm)
+				: true;
 		hpmMetadataChanged = false;
 		resetManifestCorrection(draft.manifestTextInitial, requestedDestination);
 		resetManifestEditMode(draft.manifestTextInitial);
@@ -1226,7 +1247,7 @@
 		const installIds = installs
 			.filter((install: HoudiniInstall) => draft.selectedInstallIds.includes(install.id))
 			.map((install: HoudiniInstall) => install.id);
-		const correctedText =
+		const correctedTextBase =
 			manifestEditMode === 'controls'
 				? manifestFixState.applyJsonSyntaxFix
 					? effectiveManifestInspectionText
@@ -1234,6 +1255,15 @@
 						? manifestPreviewText
 						: draft.manifestText
 				: draft.manifestText;
+		const correctedText = includeHpmMetadata
+			? mergeHpmMetadataPreviewText(correctedTextBase, {
+					managed: true,
+					repository: plugin.repositoryUrl ?? '',
+					version: requestedVersion,
+					...(plugin.pinnedCommit ? { approvedCommit: plugin.pinnedCommit } : {}),
+					...(plugin.manifestBlobSha ? { approvedManifestBlobSha: plugin.manifestBlobSha } : {})
+				})
+			: removeHpmMetadataPreviewText(correctedTextBase);
 		const hasCorrectedManifest =
 			draft.manifestText !== draft.manifestTextInitial ||
 			(manifestEditMode === 'controls' && Boolean(correctedText !== draft.manifestText));
@@ -1615,7 +1645,7 @@
 						No JSON package files were found in this repository. Installation is unavailable.
 					</p>
 				{:else}
-					{#if manifestEditMode === 'controls' && mode === 'install'}
+					{#if manifestEditMode === 'controls' && (mode === 'install' || incomingHasHpmMetadata)}
 						<label
 							class={[
 								'install-hpm-metadata-section',
@@ -1633,7 +1663,7 @@
 									disabled={installState === 'working'}
 									onchange={(event) => {
 										includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
-										hpmMetadataChanged = includeHpmMetadata !== true;
+										hpmMetadataChanged = includeHpmMetadata !== initialIncludeHpmMetadata;
 									}}
 								/>
 								<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>

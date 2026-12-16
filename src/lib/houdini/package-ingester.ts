@@ -89,7 +89,9 @@ export function fixBasicJsonSyntax(rawText: string): { text: string; fixed: bool
 		break;
 	}
 
-	return isJsonObject(working) && working !== rawText ? { text: working, fixed: true } : { text: rawText, fixed: false };
+	return isJsonObject(working) && working !== rawText
+		? { text: working, fixed: true }
+		: { text: rawText, fixed: false };
 }
 
 function isJsonObject(text: string): boolean {
@@ -182,10 +184,7 @@ export function inspectPackageConfig(rawText: string): PackageConfigInspection {
 	return { rawText, config: value, recognized, fatal: false, issues };
 }
 
-export function mergeHpmMetadataPreviewText(
-	rawText: string,
-	hpm: Record<string, unknown>
-): string {
+export function mergeHpmMetadataPreviewText(rawText: string, hpm: Record<string, unknown>): string {
 	try {
 		const value = JSON.parse(rawText) as unknown;
 		if (isRecord(value)) {
@@ -226,6 +225,18 @@ export function mergeHpmMetadataPreviewText(
 	const separator = trimmedPrefix.endsWith(',') ? '' : ',';
 	const hpmJson = JSON.stringify(hpm, null, indent.length).split('\n').join(`\n${indent}`);
 	return `${trimmedPrefix}${separator}\n${indent}"hpm": ${hpmJson}\n}${suffix.slice(1)}`;
+}
+
+export function removeHpmMetadataPreviewText(rawText: string): string {
+	try {
+		const value = JSON.parse(rawText) as unknown;
+		if (!isRecord(value) || !Object.prototype.hasOwnProperty.call(value, 'hpm')) return rawText;
+
+		const formattingOptions = detectFormattingOptions(rawText);
+		return applyEdits(rawText, modify(rawText, ['hpm'], undefined, { formattingOptions }));
+	} catch {
+		return rawText;
+	}
 }
 
 export function ingestPackageConfig(
