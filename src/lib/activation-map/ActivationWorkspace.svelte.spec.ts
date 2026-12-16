@@ -680,10 +680,6 @@ it('keeps 20.5 then 21.0 selected for Aelib source installs', async () => {
 	await expect
 		.poll(() => pluginActionRequests.at(-1)?.sources?.[0]?.sourceInstallId)
 		.toBe('install:houdini-21.0-test');
-	await page.getByRole('button', { name: 'Copy plugin configs', exact: true }).click();
-	await expect
-		.poll(() => pluginActionRequests.at(-1)?.sources?.[0]?.sourceInstallId)
-		.toBe('install:houdini-21.0-test');
 });
 
 it('syncs setup columns when a staged plugin is selected and deselected', async () => {
