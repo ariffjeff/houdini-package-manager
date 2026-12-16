@@ -64,11 +64,11 @@ Use these baseline states:
 | State | Border | Background | Text/icon | Behavior |
 |---|---|---|---|---|
 | Off/rest | Neutral | Transparent or neutral surface | Muted | Default state |
-| Off/hover | Brighter neutral or green | Light surface tint | Brighter | Preview the available action |
-| Off/pressed | Stronger neutral or green | Tinted surface | Stronger contrast | Brief press feedback |
-| On/rest | Strong green | Solid selected green | Light | Persistent selected state |
-| On/hover | Brighter green | Solid or moderate green | Light | On state must remain clearly distinguishable; hover must never erase it |
-| On/pressed | Strongest green | Slightly darker selected green | Light | Brief press feedback without changing selection semantics |
+| Off/hover | Brighter neutral or primary color | Primary-tinted surface | Brighter | Preview the available action |
+| Off/pressed | Stronger neutral or primary color | Primary-tinted surface | Stronger contrast | Brief press feedback |
+| On/rest | Strong primary color | Solid primary-app fill | High-contrast light text | Persistent selected state |
+| On/hover | Brighter primary color | Solid or moderate primary-app fill | High-contrast light text | On state must remain clearly distinguishable; hover must never erase it |
+| On/pressed | Strongest primary-color variant | Slightly darker primary-app fill | High-contrast light text | Brief press feedback without changing selection semantics |
 | Focus-visible | State-specific fill remains | State-specific fill remains | State-specific text/icon remains | Add a separate visible focus ring |
 | Disabled | Neutral muted | Reduced surface/opacity | Muted | Suppress hover and pressed effects |
 
@@ -80,6 +80,7 @@ Rules:
 - Disabled always removes hover and pressed feedback.
 - Use the same names and transition timing for every button family.
 - Prefer native buttons and native checkbox/radio semantics; style custom controls through state classes and pseudo-elements rather than nested clickable elements.
+- Resolve primary button colors through the app's primary style tokens (currently `--accent-orange` from the app theme), never by hard-coded green or any other specific color.
 
 
 ## Dependency Security
