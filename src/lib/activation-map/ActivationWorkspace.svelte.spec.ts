@@ -305,6 +305,18 @@ function stubDiscovery(
 					{ status: 200, headers: { 'content-type': 'application/json' } }
 				);
 			}
+			if (requestPath === '/__hpm/houdini/clear-cache') {
+				return new Response(JSON.stringify({ cleared: true }), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				});
+			}
+			if (requestPath === '/__hpm/houdini/installs') {
+				return new Response(JSON.stringify(response), {
+					status: 200,
+					headers: { 'content-type': 'application/json' }
+				});
+			}
 			if (requestPath === '/__hpm/houdini/plugin-action') {
 				const request = JSON.parse(String(init?.body)) as {
 					action: string;
@@ -622,6 +634,27 @@ it('shows migration status for staged plugin configs', async () => {
 	await expect
 		.element(page.getByRole('progressbar', { name: 'qLib migration progress' }))
 		.toHaveAttribute('aria-valuenow', '0');
+});
+
+it('shows existing config badges and refreshes destination configs', async () => {
+	stubDiscovery(discoveryResponse, discoveryResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select migration setup for MOPS', exact: true })
+		.click();
+
+	expect(document.querySelectorAll('.existing-config-badge').length).toBe(1);
+
+	const refreshButton = page.getByRole('button', {
+		name: 'Refresh destination configs',
+		exact: true
+	});
+	await expect.element(refreshButton).toBeInTheDocument();
+	await refreshButton.click();
+	await expect.element(refreshButton).not.toBeDisabled();
 });
 
 it('shows action and destination cards when a plugin gear is selected', async () => {

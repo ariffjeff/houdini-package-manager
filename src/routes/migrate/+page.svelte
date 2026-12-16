@@ -13,6 +13,7 @@
 		HoudiniPluginMigrationRequest
 	} from '#lib/houdini/types.ts';
 	import {
+		clearHoudiniDiscoveryCache,
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
 		runHoudiniPluginAction
@@ -62,6 +63,19 @@
 				error instanceof Error ? error.message : 'Unable to load Houdini plugin configuration.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function refreshDiscovery() {
+		loadError = '';
+		try {
+			await clearHoudiniDiscoveryCache();
+			const next = await fetchHoudiniDiscovery();
+			discovery = next;
+			setLibraryDiscoveryCache(next);
+		} catch (error) {
+			loadError =
+				error instanceof Error ? error.message : 'Unable to refresh Houdini plugin configuration.';
 		}
 	}
 
@@ -134,6 +148,7 @@
 				message={migrationMessage}
 				onClose={closeMigrator}
 				onMigrate={(request) => void migratePlugins(request)}
+				onRefresh={refreshDiscovery}
 			/>
 		{:else}
 			<div class="error-state" role="alert">

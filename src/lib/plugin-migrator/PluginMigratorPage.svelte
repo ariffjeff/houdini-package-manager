@@ -9,6 +9,7 @@
 		Filter,
 		LoaderCircle,
 		MoveRight,
+		RefreshCw,
 		Search,
 		Square,
 		X
@@ -37,7 +38,8 @@
 		migrationState,
 		message,
 		onClose,
-		onMigrate
+		onMigrate,
+		onRefresh
 	}: {
 		plugins: PluginRecord[];
 		installs: HoudiniInstall[];
@@ -46,6 +48,7 @@
 		message: string;
 		onClose: () => void;
 		onMigrate: (request: HoudiniPluginMigrationRequest) => void;
+		onRefresh: () => void | Promise<void>;
 	} = $props();
 
 	let selectedPluginIds = $state<string[]>(migrateNavigationState.selectedPluginIds);
@@ -73,6 +76,7 @@
 	let previewLoading = $state(false);
 	let previewError = $state('');
 	let previewOpenLoading = $state(false);
+	let destinationRefreshLoading = $state(false);
 	let previewController: AbortController | null = null;
 	let previewResizeDragging = $state(false);
 	let previewResizeStartY = 0;
@@ -478,6 +482,27 @@
 		}
 	}
 
+	async function refreshDestinationTargets() {
+		if (destinationRefreshLoading) return;
+		destinationRefreshLoading = true;
+		try {
+			await onRefresh();
+		} finally {
+			destinationRefreshLoading = false;
+		}
+	}
+
+	function destinationHasExistingConfig(installId: string) {
+		return selectedAvailablePluginIds.some((pluginId) =>
+			targets.some(
+				(target) =>
+					target.pluginId === pluginId &&
+					target.installId === installId &&
+					target.status !== 'missing'
+			)
+		);
+	}
+
 	function toggleSourceInstall(installId: string, checked: boolean) {
 		const next = new SvelteSet(activeSourceInstallFilterIds);
 		if (checked) next.add(installId);
@@ -790,6 +815,12 @@
 									<span>
 										<strong>{install.label}</strong>
 										<small>{install.version} · {install.platform}</small>
+										{#if destinationHasExistingConfig(install.id)}
+											<span class="existing-config-badge">
+												<Check size={11} strokeWidth={2} aria-hidden="true" />
+												Config exists
+											</span>
+										{/if}
 									</span>
 								</label>
 							{:else}
@@ -1112,16 +1143,33 @@
 					<span class="step-number">4</span>
 					<h2 id="destination-installs-heading">Destination targets</h2>
 				</div>
-				<button
-					type="button"
-					class="selection-link"
-					disabled={migrationState === 'working' ||
-						!destinationSetupAvailable ||
-						!migrationInstalls.length}
-					onclick={() => setAllDestinations(!allDestinationsSelected)}
-				>
-					{allDestinationsSelected ? 'Clear' : 'All'}
-				</button>
+				<div class="destination-header-actions">
+					<button
+						type="button"
+						class="destination-refresh-button"
+						aria-label="Refresh destination configs"
+						title="Refresh destination configs"
+						disabled={destinationRefreshLoading || migrationState === 'working'}
+						onclick={() => void refreshDestinationTargets()}
+					>
+						<RefreshCw
+							class={destinationRefreshLoading ? 'destination-refresh-spinner' : ''}
+							size={14}
+							strokeWidth={1.8}
+							aria-hidden="true"
+						/>
+					</button>
+					<button
+						type="button"
+						class="selection-link"
+						disabled={migrationState === 'working' ||
+							!destinationSetupAvailable ||
+							!migrationInstalls.length}
+						onclick={() => setAllDestinations(!allDestinationsSelected)}
+					>
+						{allDestinationsSelected ? 'Clear' : 'All'}
+					</button>
+				</div>
 			</header>
 			<div class="install-options" class:guide-centered={!destinationSetupAvailable}>
 				{#if !destinationSetupAvailable}
@@ -1596,6 +1644,52 @@
 		opacity: 0.45;
 	}
 
+	.destination-header-actions {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.destination-refresh-button {
+		display: grid;
+		width: 28px;
+		height: 28px;
+		place-items: center;
+		padding: 0;
+		border: 1px solid var(--line-strong);
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.035);
+		color: var(--text-muted);
+		cursor: pointer;
+		transition:
+			border-color 140ms ease,
+			background 140ms ease,
+			color 140ms ease;
+	}
+
+	.destination-refresh-button:hover:not(:disabled),
+	.destination-refresh-button:focus-visible:not(:disabled) {
+		border-color: var(--accent-orange);
+		background: color-mix(in srgb, var(--accent-orange) 14%, transparent);
+		color: var(--text);
+		outline: none;
+	}
+
+	.destination-refresh-button:disabled {
+		cursor: wait;
+		opacity: 0.55;
+	}
+
+	.destination-refresh-spinner {
+		animation: destination-refresh-spin 700ms linear infinite;
+	}
+
+	@keyframes destination-refresh-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
 	.install-options,
 	.plugin-list,
 	.action-list {
@@ -1680,6 +1774,21 @@
 		color: var(--text-muted);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 		font-size: 12px;
+	}
+
+	.existing-config-badge {
+		display: inline-flex;
+		width: fit-content;
+		align-items: center;
+		gap: 4px;
+		margin-top: 2px;
+		padding: 2px 5px;
+		border: 1px solid color-mix(in srgb, var(--accent-orange) 42%, transparent);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--accent-orange) 10%, transparent);
+		color: var(--text);
+		font-size: 11px;
+		font-weight: 700;
 	}
 
 	.toggle-card {
@@ -1819,6 +1928,7 @@
 		}
 
 		.preview-spinner,
+		.destination-refresh-spinner,
 		.migration-status-progress.working > span {
 			animation: none;
 		}
