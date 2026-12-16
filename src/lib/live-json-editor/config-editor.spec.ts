@@ -10,6 +10,7 @@ import {
 	findConfigControlRanges,
 	findConfigErrorRanges,
 	highlightJsonTokens,
+	normalizeConfigPathValue,
 	updatePackageConfigText
 } from './config-editor';
 
@@ -255,6 +256,17 @@ describe('config editor helpers', () => {
 			{ text: '  "path": "old"', kind: 'removed', changed: false },
 			{ text: '}', kind: 'unchanged', changed: false }
 		]);
+	});
+
+	it('normalizes path separators in evaluated config values', () => {
+		expect(normalizeConfigPathValue('C:\\Users\\test\\plugins\\demo')).toBe(
+			'C:/Users/test/plugins/demo'
+		);
+		expect(
+			evaluateConfigVariables('"$ROOT"', {
+				ROOT: 'C:\\Users\\test\\plugins\\demo'
+			})
+		).toBe('"C:/Users/test/plugins/demo"');
 	});
 
 	it('resolves known variables without changing unknown or cyclic references', () => {

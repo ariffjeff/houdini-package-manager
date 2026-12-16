@@ -195,10 +195,13 @@
 							Boolean(target.sourcePaths?.length)
 					)
 					.flatMap((target: ActivationTarget) => target.sourcePaths ?? [])
-					.map((sourcePath: string) => sourcePath.trim())
+					.map((sourcePath: string) => sourcePath.trim().replace(/\\/g, '/'))
 					.filter(Boolean)
 			)
-		].filter((sourcePath) => !remoteSourceOptions.includes(sourcePath))
+		].filter(
+			(sourcePath) =>
+				!remoteSourceOptions.some((remoteSource) => remoteSource.replace(/\\/g, '/') === sourcePath)
+		)
 	);
 	function destinationChoiceForPath(destination: string): string {
 		return remoteSourceOptions.includes(destination) ||

@@ -472,33 +472,41 @@ export type EvaluatedVariableRange = {
 	end: number;
 };
 
+export function normalizeConfigPathValue(value: string): string {
+	return value.replace(/\\/g, '/');
+}
+
 function evaluatedConfigVariables(
 	text: string,
 	variables: Record<string, string>
 ): Record<string, string> {
-	const evaluatedVariables = { ...variables };
+	const evaluatedVariables = Object.fromEntries(
+		Object.entries(variables).map(([name, value]) => [name, normalizeConfigPathValue(value)])
+	);
 	try {
 		const config = JSON.parse(text) as { env?: unknown };
 		const addEnvEntry = (entry: unknown): void => {
 			if (!isJsonRecord(entry)) return;
 			if (typeof entry.var === 'string') {
-				if (typeof entry.value === 'string') evaluatedVariables[entry.var] = entry.value;
+				if (typeof entry.value === 'string')
+					evaluatedVariables[entry.var] = normalizeConfigPathValue(entry.value);
 				else if (Array.isArray(entry.value)) {
 					evaluatedVariables[entry.var] = entry.value
 						.filter((value): value is string => typeof value === 'string')
+						.map(normalizeConfigPathValue)
 						.join(';');
 				}
 			}
 			for (const [name, value] of Object.entries(entry)) {
 				if (name !== 'var' && name !== 'value' && name !== 'method' && typeof value === 'string') {
-					evaluatedVariables[name] = value;
+					evaluatedVariables[name] = normalizeConfigPathValue(value);
 				}
 			}
 		};
 		if (Array.isArray(config.env)) config.env.forEach(addEnvEntry);
 		else if (isJsonRecord(config.env)) {
 			for (const [name, value] of Object.entries(config.env)) {
-				if (typeof value === 'string') evaluatedVariables[name] = value;
+				if (typeof value === 'string') evaluatedVariables[name] = normalizeConfigPathValue(value);
 			}
 		}
 	} catch {
