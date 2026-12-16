@@ -598,6 +598,32 @@ it('stages and unstages a plugin from the isolated toggle rectangle', async () =
 	expect(document.querySelector('[data-plugin-route="package:qlib"]')).toBeNull();
 });
 
+it('shows migration status for staged plugin configs', async () => {
+	stubDiscovery(discoveryResponse, discoveryResponse);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select migration setup for qLib', exact: true })
+		.click();
+
+	await expect
+		.element(page.getByRole('complementary', { name: 'Migration status' }))
+		.toBeInTheDocument();
+	await expect
+		.element(
+			page
+				.getByRole('complementary', { name: 'Migration status' })
+				.getByText('qLib', { exact: true })
+		)
+		.toBeInTheDocument();
+	await expect.element(page.getByText('1 config', { exact: true })).toBeInTheDocument();
+	await expect
+		.element(page.getByRole('progressbar', { name: 'qLib migration progress' }))
+		.toHaveAttribute('aria-valuenow', '0');
+});
+
 it('shows action and destination cards when a plugin gear is selected', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);

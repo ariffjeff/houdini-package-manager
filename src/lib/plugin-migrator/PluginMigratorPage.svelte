@@ -219,6 +219,20 @@
 			.map((pluginId) => migratablePlugins.find((plugin) => plugin.id === pluginId))
 			.filter((plugin): plugin is PluginRecord => Boolean(plugin))
 	);
+	let migrationStatusItems = $derived(
+		selectedPlugins.map((plugin) => {
+			const sourceInstallId = sourceInstallForPlugin(plugin.id);
+			const destinationIds =
+				browseMode === 'plugins-first'
+					? (pluginDestinationInstallIds[plugin.id] ?? [])
+					: selectedDestinationInstallIds;
+			return {
+				plugin,
+				sourceInstallId,
+				destinationIds
+			};
+		})
+	);
 	let setupPluginId = $derived(
 		browseMode === 'plugins-first' && selectedPluginIds.includes(activePluginId)
 			? activePluginId
@@ -1230,25 +1244,92 @@
 				</label>
 			{/if}
 		</header>
-		<div class="preview-body" aria-live="polite">
-			{#if previewLoading}
-				<p class="preview-placeholder">Loading package config...</p>
-			{:else if previewError}
-				<p class="preview-error" role="alert">{previewError}</p>
-			{:else if previewConfig}
-				<div class="preview-meta">
-					<span>{previewInstall?.label ?? 'Selected source'}</span>
-					<span>{previewPlugin?.packageFile ?? ''}</span>
+		<div class="preview-layout">
+			<div class="preview-body" aria-live="polite">
+				{#if previewLoading}
+					<p class="preview-placeholder">Loading package config...</p>
+				{:else if previewError}
+					<p class="preview-error" role="alert">{previewError}</p>
+				{:else if previewConfig}
+					<div class="preview-meta">
+						<span>{previewInstall?.label ?? 'Selected source'}</span>
+						<span>{previewPlugin?.packageFile ?? ''}</span>
+					</div>
+					<pre class="preview-json"
+						>{#each highlightJsonTokens(JSON.stringify(previewConfig, null, 2)) as token, index (token.text + '-' + index)}<span
+								class={token.className ?? ''}>{token.text}</span>{/each}</pre
+					>
+				{:else}
+					<p class="preview-placeholder">
+						Select a plugin and source install to inspect the config before migrating.
+					</p>
+				{/if}
+			</div>
+			<aside class="migration-status-pane" aria-label="Migration status">
+				<header class="migration-status-header">
+					<p class="preview-eyebrow">Migration status</p>
+					<span>{migrationStatusItems.length} config{migrationStatusItems.length === 1 ? '' : 's'}</span>
+				</header>
+				<div class="migration-status-list">
+					{#each migrationStatusItems as item (item.plugin.id)}
+						<div class="migration-status-row">
+							<div class="migration-status-row-header">
+								<div>
+									<strong>{item.plugin.name}</strong>
+									<small>{item.plugin.packageFile}</small>
+								</div>
+								<span class="migration-status-icon" aria-live="polite">
+									{#if migrationState === 'working'}
+										<LoaderCircle class="preview-spinner" size={16} strokeWidth={2} />
+									{:else if migrationState === 'success'}
+										<Check size={16} strokeWidth={2} />
+									{:else if migrationState === 'error'}
+										<X size={16} strokeWidth={2} />
+									{:else}
+										<span class="status-pending-dot" aria-hidden="true"></span>
+									{/if}
+								</span>
+							</div>
+							<div class="migration-status-route">
+								<span>{shortHoudiniVersion(item.sourceInstallId) || 'Source'}</span>
+								<span aria-hidden="true">→</span>
+								<span>{item.destinationIds.map((id) => shortHoudiniVersion(id)).filter(Boolean).join(', ') || 'Destination'}</span>
+							</div>
+							<div
+								class="migration-status-progress"
+								class:working={migrationState === 'working'}
+								class:success={migrationState === 'success'}
+								class:error={migrationState === 'error'}
+								role="progressbar"
+								aria-label={`${item.plugin.name} migration progress`}
+								aria-valuemin="0"
+								aria-valuemax="100"
+								aria-valuenow={migrationState === 'success'
+									? 100
+									: migrationState === 'working'
+										? 50
+										: migrationState === 'error'
+											? 100
+											: 0}
+							>
+								<span
+									style={`width: ${
+										migrationState === 'success'
+											? 100
+											: migrationState === 'working'
+												? 50
+												: migrationState === 'error'
+													? 100
+													: 0
+									}%`}
+								></span>
+							</div>
+						</div>
+					{:else}
+						<p class="preview-placeholder status-empty">No staged configs.</p>
+					{/each}
 				</div>
-				<pre class="preview-json"
-					>{#each highlightJsonTokens(JSON.stringify(previewConfig, null, 2)) as token, index (token.text + '-' + index)}<span
-							class={token.className ?? ''}>{token.text}</span>{/each}</pre
-				>
-			{:else}
-				<p class="preview-placeholder">
-					Select a plugin and source install to inspect the config before migrating.
-				</p>
-			{/if}
+			</aside>
 		</div>
 	</section>
 
@@ -1735,6 +1816,11 @@
 		.destination-plugin-card {
 			animation: none;
 			transform: none;
+		}
+
+		.preview-spinner,
+		.migration-status-progress.working > span {
+			animation: none;
 		}
 	}
 
@@ -2420,6 +2506,157 @@
 		flex: 1 1 auto;
 		flex-direction: column;
 		overflow: auto;
+	}
+
+	.preview-layout {
+		display: grid;
+		min-height: 0;
+		flex: 1 1 auto;
+		grid-template-columns: minmax(0, 1fr) 260px;
+		gap: 8px;
+		padding: 0 10px 10px;
+	}
+
+	.preview-layout .preview-body {
+		min-width: 0;
+		border-right: 1px solid var(--line);
+	}
+
+	.migration-status-pane {
+		display: flex;
+		min-width: 0;
+		min-height: 0;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.migration-status-header {
+		display: flex;
+		min-height: 30px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.migration-status-header .preview-eyebrow {
+		margin: 0;
+	}
+
+	.migration-status-header > span {
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+
+	.migration-status-list {
+		display: flex;
+		min-height: 0;
+		flex-direction: column;
+		gap: 6px;
+		padding-top: 8px;
+		overflow: auto;
+	}
+
+	.migration-status-row {
+		padding: 7px 8px;
+		border: 1px solid rgba(211, 232, 225, 0.08);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.025);
+	}
+
+	.migration-status-row-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.migration-status-row-header > div {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.migration-status-row-header strong {
+		font-size: 12px;
+	}
+
+	.migration-status-row-header small,
+	.migration-status-route,
+	.status-empty {
+		color: var(--text-muted);
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 11px;
+	}
+
+	.migration-status-icon {
+		display: grid;
+		width: 24px;
+		height: 24px;
+		flex: 0 0 24px;
+		place-items: center;
+		border: 1px solid var(--line);
+		border-radius: 50%;
+		color: var(--text-muted);
+	}
+
+	.status-pending-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--text-dim);
+	}
+
+	.migration-status-route {
+		display: flex;
+		margin-top: 5px;
+		gap: 5px;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	.migration-status-progress {
+		height: 4px;
+		margin-top: 7px;
+		border-radius: 999px;
+		background: rgba(211, 232, 225, 0.08);
+		overflow: hidden;
+	}
+
+	.migration-status-progress > span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--text-dim);
+		transition: width 180ms ease;
+	}
+
+	.migration-status-progress.working > span {
+		background: var(--accent-orange);
+		animation: migration-progress-pulse 900ms ease-in-out infinite alternate;
+	}
+
+	.migration-status-progress.success > span {
+		background: #64c6a7;
+	}
+
+	.migration-status-progress.error > span {
+		background: #e07967;
+	}
+
+	.status-empty {
+		margin: 10px 0;
+		text-align: center;
+	}
+
+	@keyframes migration-progress-pulse {
+		from {
+			opacity: 0.55;
+		}
+		to {
+			opacity: 1;
+		}
 	}
 
 	.preview-meta {
