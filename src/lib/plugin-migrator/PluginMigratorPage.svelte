@@ -315,7 +315,10 @@
 	}
 
 	function sourceInstallForPlugin(pluginId: string) {
-		const sourceOptions = sourceInstallsForPlugin(pluginId);
+		const sourceOptions =
+			browseMode === 'plugins-first'
+				? configuredInstallsForPlugin(pluginId)
+				: sourceInstallsForPlugin(pluginId);
 		return (
 			sourceOptions.find((install) => install.id === selectedSourceInstallIds[pluginId])?.id ??
 			sourceOptions[0]?.id
