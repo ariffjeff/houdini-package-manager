@@ -2031,8 +2031,7 @@
 		color: #ffffff;
 	}
 
-	.plugin-first-row:has(.plugin-card-main:hover):has(.plugin-card-toggle:not(.selected))
-		.plugin-setup-button {
+	.plugin-first-row:has(.plugin-card-main:hover) .plugin-setup-button:not(.active) {
 		border-color: #399b82;
 		background: rgba(57, 155, 130, 0.10);
 		color: #9edac5;
