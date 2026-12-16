@@ -7,6 +7,7 @@
 		Cog,
 		Copy,
 		Filter,
+		LoaderCircle,
 		MoveRight,
 		Search,
 		Square,
@@ -71,6 +72,7 @@
 	let previewConfig = $state<Record<string, unknown> | null>(null);
 	let previewLoading = $state(false);
 	let previewError = $state('');
+	let previewOpenLoading = $state(false);
 	let previewController: AbortController | null = null;
 	let previewResizeDragging = $state(false);
 	let previewResizeStartY = 0;
@@ -445,6 +447,20 @@
 			previewError = error instanceof Error ? error.message : 'Unable to load this package config.';
 		} finally {
 			if (!controller.signal.aborted) previewLoading = false;
+		}
+	}
+
+	async function openPreviewConfig() {
+		if (!previewPlugin || !previewInstallId || previewOpenLoading) return;
+		previewOpenLoading = true;
+		try {
+			await runHoudiniPluginAction({
+				action: 'open-config',
+				pluginId: previewPlugin.id,
+				installId: previewInstallId
+			});
+		} finally {
+			previewOpenLoading = false;
 		}
 	}
 
@@ -1175,7 +1191,22 @@
 		style={`height: ${previewHeight}px`}
 	>
 		<header class="preview-header">
-			<div>
+			{#if previewPlugin}
+				<button
+					type="button"
+					class="preview-open-button"
+					disabled={previewOpenLoading || !previewInstallId}
+					onclick={openPreviewConfig}
+				>
+					{#if previewOpenLoading}
+						<LoaderCircle class="preview-spinner" size={14} strokeWidth={2} aria-hidden="true" />
+					{:else}
+						<ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" />
+					{/if}
+					Open config
+				</button>
+			{/if}
+			<div class="preview-context">
 				<p class="preview-eyebrow">Source config preview</p>
 				<h2 id="config-preview-heading">
 					{previewPlugin?.name ?? 'No plugin selected'}
@@ -2295,10 +2326,17 @@
 		display: flex;
 		min-height: 48px;
 		align-items: center;
-		justify-content: space-between;
 		gap: 12px;
 		padding: 8px 10px;
 		border-bottom: 1px solid var(--line);
+	}
+
+	.preview-context {
+		display: flex;
+		min-width: 0;
+		align-items: baseline;
+		gap: 8px;
+		margin-right: auto;
 	}
 
 	.preview-eyebrow {
@@ -2314,6 +2352,49 @@
 		margin: 0;
 		font-size: 12px;
 		font-weight: 650;
+	}
+
+	.preview-open-button {
+		display: inline-flex;
+		height: 34px;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: 7px;
+		padding: 0 9px;
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		background: rgba(255, 255, 255, 0.045);
+		color: var(--text-muted);
+		cursor: pointer;
+		font-size: 12px;
+		font-weight: 650;
+		transition:
+			border-color 140ms ease,
+			background 140ms ease,
+			color 140ms ease;
+	}
+
+	.preview-open-button:hover:not(:disabled),
+	.preview-open-button:focus-visible:not(:disabled) {
+		border-color: var(--accent-orange);
+		background: color-mix(in srgb, var(--accent-orange) 14%, transparent);
+		color: var(--text);
+		outline: none;
+	}
+
+	.preview-open-button:disabled {
+		cursor: default;
+		opacity: 0.55;
+	}
+
+	.preview-spinner {
+		animation: preview-spinner-spin 700ms linear infinite;
+	}
+
+	@keyframes preview-spinner-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.preview-source select {
