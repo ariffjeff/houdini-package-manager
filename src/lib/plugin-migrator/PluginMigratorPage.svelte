@@ -1952,8 +1952,8 @@
 	.plugin-card-main:hover ~ .plugin-setup-button.active,
 	.plugin-card-main:focus-visible ~ .plugin-setup-button.active {
 		border-color: #64c6a7;
-		background: #399b82;
-		color: #f2fff9;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
 		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
@@ -2042,9 +2042,10 @@
 
 	.plugin-setup-button.active:hover,
 	.plugin-setup-button.active:focus-visible {
-		border-color: #b1ebd6;
-		background: #45a88e;
-		color: #ffffff;
+		border-color: #64c6a7;
+		background: rgba(57, 155, 130, 0.16);
+		color: #b1ebd6;
+		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
 
