@@ -2,6 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { applyPackageConfigFixes, findPathAliasLocationIssue } from './package-config-fixes';
 
 describe('package config fixes', () => {
+	it('updates a defined path variable instead of replacing the variable call', () => {
+		expect(
+			applyPackageConfigFixes(
+				{
+					hpath: '$PLUGIN_ROOT',
+					env: [{ var: 'PLUGIN_ROOT', value: 'C:/old/plugins/demo' }]
+				},
+				{ hpath: 'C:/new/plugins/demo' }
+			)
+		).toEqual({
+			hpath: '$PLUGIN_ROOT',
+			env: [{ var: 'PLUGIN_ROOT', value: 'C:/new/plugins/demo' }]
+		});
+	});
+
 	it('detects aliases outside their canonical JSON locations', () => {
 		expect(
 			findPathAliasLocationIssue({

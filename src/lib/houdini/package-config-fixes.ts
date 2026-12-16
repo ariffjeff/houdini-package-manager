@@ -74,7 +74,15 @@ export function applyPackageConfigFixes(
 		plan.destinationOverride !== undefined &&
 		Object.prototype.hasOwnProperty.call(packageValue, 'path') &&
 		plan.migrateLegacyPath !== true;
-	if (preserveLegacyPath) packageValue.path = plan.destinationOverride;
+	if (preserveLegacyPath) {
+		const currentPath = packageValue.path;
+		if (
+			typeof currentPath !== 'string' ||
+			!replaceExactPathVariableDefinition(packageValue, currentPath, plan.destinationOverride)
+		) {
+			packageValue.path = plan.destinationOverride;
+		}
+	}
 
 	if (plan.migrateLegacyPath !== false) {
 		rewritePackageVariableReferences(packageValue, 'path', targetAlias);
@@ -109,6 +117,48 @@ function oppositePathAlias(alias: PackagePathAlias): PackagePathAlias {
 	return alias === 'hpath' ? 'HOUDINI_PATH' : 'hpath';
 }
 
+function replaceExactPathVariableDefinition(
+	packageValue: Record<string, unknown>,
+	pathValue: string,
+	replacement: string | undefined
+): boolean {
+	if (typeof replacement !== 'string') return false;
+	const variableMatch = pathValue.match(
+		/^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})$/
+	);
+	const variableName = variableMatch?.[1] ?? variableMatch?.[2];
+	if (!variableName) return false;
+
+	const normalizedReplacement = replacement.replace(/\\/g, '/');
+	let replaced = false;
+
+	if (Object.prototype.hasOwnProperty.call(packageValue, variableName)) {
+		packageValue[variableName] = normalizedReplacement;
+		replaced = true;
+	}
+
+	if (Array.isArray(packageValue.env)) {
+		for (const entry of packageValue.env) {
+			if (!isRecord(entry)) continue;
+			if (entry.var === variableName && 'value' in entry) {
+				entry.value = normalizedReplacement;
+				replaced = true;
+			}
+			if (Object.prototype.hasOwnProperty.call(entry, variableName)) {
+				entry[variableName] = normalizedReplacement;
+				replaced = true;
+			}
+		}
+	} else if (isRecord(packageValue.env)) {
+		if (Object.prototype.hasOwnProperty.call(packageValue.env, variableName)) {
+			packageValue.env[variableName] = normalizedReplacement;
+			replaced = true;
+		}
+	}
+
+	return replaced;
+}
+
 function setPathAlias(
 	packageValue: Record<string, unknown>,
 	alias: PackagePathAlias,
@@ -116,6 +166,14 @@ function setPathAlias(
 ): void {
 	const value = typeof hpath === 'string' ? hpath.trim() : findJsonString(packageValue, alias);
 	if (!value) return;
+	const currentValue = findJsonString(packageValue, alias);
+	if (
+		typeof hpath === 'string' &&
+		typeof currentValue === 'string' &&
+		replaceExactPathVariableDefinition(packageValue, currentValue, hpath)
+	) {
+		return;
+	}
 	if (alias === 'HOUDINI_PATH') {
 		removeJsonKey(packageValue, alias);
 		const env = Array.isArray(packageValue.env)
