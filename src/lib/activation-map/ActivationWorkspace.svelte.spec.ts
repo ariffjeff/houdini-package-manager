@@ -506,7 +506,7 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 		.toBeInTheDocument();
 });
 
-it('does not select another plugin when the active plugin is untoggled', async () => {
+it('deselects setup without untoggling the active plugin card', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
 	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
@@ -525,7 +525,7 @@ it('does not select another plugin when the active plugin is untoggled', async (
 		.getByRole('region', { name: 'Plugins' })
 		.getByRole('button', { name: 'Toggle MOPS', exact: true })
 		.click();
-	expect(document.querySelector('[data-plugin-route="package:mops"]')).toBeNull();
+	expect(document.querySelector('[data-plugin-route="package:mops"]')).not.toBeNull();
 
 	await expect
 		.element(
@@ -534,14 +534,14 @@ it('does not select another plugin when the active plugin is untoggled', async (
 		.toBeInTheDocument();
 	await expect.element(page.getByRole('heading', { name: 'MOPS' })).not.toBeInTheDocument();
 	await expect
-		.element(page.getByRole('button', { name: 'Select MOPS', exact: true }))
+		.element(page.getByRole('button', { name: 'Toggle qLib', exact: true }))
 		.toBeInTheDocument();
 	await expect
-		.element(page.getByRole('button', { name: 'Toggle qLib', exact: true }))
+		.element(page.getByRole('button', { name: 'Toggle MOPS', exact: true }))
 		.toBeInTheDocument();
 });
 
-it('preserves the active preview when a deselected enabled plugin is untoggled', async () => {
+it('selects a deselected enabled plugin from its toggle area', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
 	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
@@ -561,7 +561,7 @@ it('preserves the active preview when a deselected enabled plugin is untoggled',
 		.getByRole('button', { name: 'Toggle qLib', exact: true })
 		.click();
 
-	await expect.element(page.getByRole('heading', { name: 'MOPS' })).toBeInTheDocument();
+	await expect.element(page.getByRole('heading', { name: 'qLib' })).toBeInTheDocument();
 });
 
 it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => {

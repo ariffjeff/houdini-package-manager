@@ -915,10 +915,11 @@
 								}}
 								onclick={() => {
 									if (selectedPluginIds.includes(plugin.id)) {
-										togglePlugin(plugin.id, false);
 										if (activePluginId === plugin.id) {
 											activePluginId = '';
 											clearPreview();
+										} else {
+											selectPluginCard(plugin.id);
 										}
 									} else {
 										selectPluginCard(plugin.id);
