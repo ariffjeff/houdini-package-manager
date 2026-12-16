@@ -187,6 +187,25 @@
 		}
 	}
 
+	function selectPluginSetup(pluginId: string) {
+		if (browseMode !== 'plugins-first') return;
+		const sourceInstall = configuredInstallsForPlugin(pluginId)[0];
+		if (!sourceInstall) return;
+		if (!selectedPluginIds.includes(pluginId)) {
+			togglePlugin(pluginId, true);
+		}
+		activePluginId = pluginId;
+		const sourceInstallId = selectedSourceInstallIds[pluginId] ?? sourceInstall.id;
+		selectedSourceInstallIds = { ...selectedSourceInstallIds, [pluginId]: sourceInstallId };
+		void loadConfigPreview(pluginId, sourceInstallId);
+	}
+
+	function deselectPluginSetup(pluginId: string) {
+		if (setupPluginId !== pluginId) return;
+		activePluginId = '';
+		clearPreview();
+	}
+
 	let sourceInstallChoices = $derived(migrationInstalls);
 	let selectableSourceInstallIds = $derived(sourceInstallChoices.map((install) => install.id));
 	let activeSourceInstallFilterIds = $derived(sourceInstallFilterIds ?? selectableSourceInstallIds);
@@ -896,7 +915,7 @@
 						class:plugin-unavailable={!available}
 						class:plugin-first-row={browseMode === 'plugins-first'}
 						class:plugin-first-selected-row={browseMode === 'plugins-first' &&
-							activePluginId === plugin.id}
+							setupPluginId === plugin.id}
 						class="plugin-row"
 						role="presentation"
 					>
@@ -922,17 +941,13 @@
 							<button
 								type="button"
 								class="plugin-card-main"
-								aria-pressed={activePluginId === plugin.id}
-								aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} ${plugin.name}`}
+								aria-pressed={setupPluginId === plugin.id}
+								aria-label={`${setupPluginId === plugin.id ? 'Deselect' : 'Select'} ${plugin.name}`}
 								title="Select"
 								disabled={migrationState === 'working' || !available}
 								onclick={() => {
-									if (activePluginId === plugin.id) {
-										activePluginId = '';
-										clearPreview();
-									} else {
-										selectPluginCard(plugin.id);
-									}
+									if (setupPluginId === plugin.id) deselectPluginSetup(plugin.id);
+									else selectPluginSetup(plugin.id);
 								}}
 							>
 								<span class="plugin-row-copy">
@@ -1010,17 +1025,13 @@
 								<button
 									type="button"
 									class="plugin-setup-button"
-									class:active={activePluginId === plugin.id}
-									aria-label={`${activePluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
+									class:active={setupPluginId === plugin.id}
+									aria-label={`${setupPluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
 									title="Select"
 									disabled={migrationState === 'working'}
 									onclick={() => {
-										if (activePluginId === plugin.id) {
-											activePluginId = '';
-											clearPreview();
-										} else {
-											selectPluginCard(plugin.id);
-										}
+										if (setupPluginId === plugin.id) deselectPluginSetup(plugin.id);
+										else selectPluginSetup(plugin.id);
 									}}
 								>
 									<Cog size={16} strokeWidth={1.8} aria-hidden="true" />
