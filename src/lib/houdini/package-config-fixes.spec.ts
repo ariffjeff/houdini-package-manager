@@ -15,6 +15,18 @@ describe('package config fixes', () => {
 			hpath: '$PLUGIN_ROOT',
 			env: [{ var: 'PLUGIN_ROOT', value: 'C:/new/plugins/demo' }]
 		});
+		expect(
+			applyPackageConfigFixes(
+				{
+					env: [{ MOPS: 'D:/Projects/VFX/MOPs' }],
+					hpath: ['$MOPS']
+				},
+				{ hpath: 'C:/new/path' }
+			)
+		).toEqual({
+			env: [{ MOPS: 'C:/new/path' }],
+			hpath: ['$MOPS']
+		});
 	});
 
 	it('detects aliases outside their canonical JSON locations', () => {

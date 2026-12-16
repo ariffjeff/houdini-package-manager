@@ -119,11 +119,17 @@ function oppositePathAlias(alias: PackagePathAlias): PackagePathAlias {
 
 function replaceExactPathVariableDefinition(
 	packageValue: Record<string, unknown>,
-	pathValue: string,
+	pathValue: unknown,
 	replacement: string | undefined
 ): boolean {
 	if (typeof replacement !== 'string') return false;
-	const variableMatch = pathValue.match(
+	const exactPathValue =
+		typeof pathValue === 'string'
+			? pathValue
+			: Array.isArray(pathValue) && pathValue.length === 1 && typeof pathValue[0] === 'string'
+				? pathValue[0]
+				: '';
+	const variableMatch = exactPathValue.match(
 		/^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})$/
 	);
 	const variableName = variableMatch?.[1] ?? variableMatch?.[2];
@@ -159,6 +165,28 @@ function replaceExactPathVariableDefinition(
 	return replaced;
 }
 
+function findPathAliasValue(
+	packageValue: Record<string, unknown>,
+	alias: PackagePathAlias
+): unknown {
+	if (Object.prototype.hasOwnProperty.call(packageValue, alias)) {
+		return packageValue[alias];
+	}
+	if (Array.isArray(packageValue.env)) {
+		for (const entry of packageValue.env) {
+			if (isRecord(entry) && Object.prototype.hasOwnProperty.call(entry, alias)) {
+				return entry[alias];
+			}
+		}
+	} else if (
+		isRecord(packageValue.env) &&
+		Object.prototype.hasOwnProperty.call(packageValue.env, alias)
+	) {
+		return packageValue.env[alias];
+	}
+	return findJsonString(packageValue, alias);
+}
+
 function setPathAlias(
 	packageValue: Record<string, unknown>,
 	alias: PackagePathAlias,
@@ -166,10 +194,9 @@ function setPathAlias(
 ): void {
 	const value = typeof hpath === 'string' ? hpath.trim() : findJsonString(packageValue, alias);
 	if (!value) return;
-	const currentValue = findJsonString(packageValue, alias);
+	const currentValue = findPathAliasValue(packageValue, alias);
 	if (
 		typeof hpath === 'string' &&
-		typeof currentValue === 'string' &&
 		replaceExactPathVariableDefinition(packageValue, currentValue, hpath)
 	) {
 		return;
