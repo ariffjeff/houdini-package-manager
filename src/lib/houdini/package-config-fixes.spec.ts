@@ -2,6 +2,41 @@ import { describe, expect, it } from 'vitest';
 import { applyPackageConfigFixes, findPathAliasLocationIssue } from './package-config-fixes';
 
 describe('package config fixes', () => {
+	it('preserves a path variable definition during legacy path migration', () => {
+		expect(
+			applyPackageConfigFixes(
+				{
+					path: '$QLIB',
+					load_package_once: true,
+					recommends: "houdini_version >= '17.5.321'",
+					env: [
+						{ QLIB: '$HOUDINI_USER_PREF_DIR/qLib-master' },
+						{ QOTL: '$QLIB/otls' },
+						{
+							var: 'HOUDINI_OTLSCAN_PATH',
+							value: ['$QOTL/base', '$QOTL/future', '$QOTL/experimental'],
+							method: 'append'
+						}
+					]
+				},
+				{ hpath: '$QLIB', migrateLegacyPath: true }
+			)
+		).toEqual({
+			hpath: '$QLIB',
+			load_package_once: true,
+			recommends: "houdini_version >= '17.5.321'",
+			env: [
+				{ QLIB: '$HOUDINI_USER_PREF_DIR/qLib-master' },
+				{ QOTL: '$QLIB/otls' },
+				{
+					var: 'HOUDINI_OTLSCAN_PATH',
+					value: ['$QOTL/base', '$QOTL/future', '$QOTL/experimental'],
+					method: 'append'
+				}
+			]
+		});
+	});
+
 	it('updates a defined path variable instead of replacing the variable call', () => {
 		expect(
 			applyPackageConfigFixes(

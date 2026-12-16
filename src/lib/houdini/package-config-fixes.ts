@@ -136,6 +136,7 @@ function replaceExactPathVariableDefinition(
 	if (!variableName) return false;
 
 	const normalizedReplacement = replacement.replace(/\\/g, '/');
+	if (normalizedReplacement === exactPathValue) return false;
 	let replaced = false;
 
 	if (Object.prototype.hasOwnProperty.call(packageValue, variableName)) {
