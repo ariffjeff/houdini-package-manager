@@ -1648,12 +1648,14 @@
 	.source-toggle-card::before {
 		top: 50%;
 		bottom: auto;
+		left: 8px;
 		height: 22px;
 		border-radius: 50%;
 		transform: translateY(-50%);
 	}
 
 	.source-toggle-card::after {
+		left: 19px;
 		width: 10px;
 		height: 10px;
 		border: 0;
