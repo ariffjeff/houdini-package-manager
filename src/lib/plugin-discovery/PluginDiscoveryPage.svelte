@@ -301,6 +301,40 @@
 		persistInstallQueue();
 	}
 
+	function changeInstallCandidateMode(nextMode: 'install' | 'edit') {
+		const candidate = pluginDiscoveryState.installCandidate;
+		if (!candidate) return;
+		if (candidate.mode === nextMode) return;
+
+		const updatedCandidate: PluginDiscoveryCandidate = {
+			...candidate,
+			mode: nextMode
+		};
+		const previousKey = installKey(candidate);
+		const nextKey = installKey(updatedCandidate);
+		pluginDiscoveryState.installCandidate = updatedCandidate;
+		pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.map((queuedCandidate) =>
+			installKey(queuedCandidate) === previousKey ? updatedCandidate : queuedCandidate
+		);
+		pluginDiscoveryState.activeInstallKey = nextKey;
+		pluginDiscoveryState.installState = 'idle';
+		pluginDiscoveryState.installMessage = '';
+		persistInstallQueue();
+
+		if (mode === 'configure') {
+			if (nextMode === 'edit' && updatedCandidate.editContext) {
+				const params = new URLSearchParams({
+					pluginId: updatedCandidate.editContext.pluginId,
+					installId: updatedCandidate.editContext.installId,
+					packageFile: updatedCandidate.editContext.packageFile
+				});
+				void goto(resolve('configure') + `?${params.toString()}`, { replace: true });
+			} else {
+				void goto(resolve('configure'), { replace: true });
+			}
+		}
+	}
+
 	function removeInstallCandidate(candidate: PluginDiscoveryCandidate) {
 		if (pluginDiscoveryState.installState === 'working') return;
 		const key = installKey(candidate);
@@ -623,6 +657,7 @@
 			onCancel={cancelInstall}
 			onInstall={installCandidate}
 			onConfigureStateChange={persistConfigureState}
+			onModeChange={changeInstallCandidateMode}
 		/>
 	{/key}
 {/if}

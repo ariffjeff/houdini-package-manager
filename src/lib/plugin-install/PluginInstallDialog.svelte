@@ -84,13 +84,14 @@
 		installState,
 		message,
 		presentation = 'dialog',
-		mode = 'install',
+		mode: propMode = 'install',
 		editContext,
 		initialConfigureState,
 		onClose,
 		onCancel,
 		onInstall,
-		onConfigureStateChange
+		onConfigureStateChange,
+		onModeChange
 	}: {
 		plugin: InstallDialogPlugin;
 		versions: InstallVersionOption[];
@@ -111,7 +112,10 @@
 			options: InstallDialogOptions
 		) => void | Promise<void>;
 		onConfigureStateChange?: (state: ConfigureDialogPersistedState) => void;
+		onModeChange?: (mode: ConfigureDialogMode) => void;
 	} = $props();
+
+	let mode = $state<ConfigureDialogMode>('install');
 
 	let draft = $state<InstallDraft>({
 		packageFile: '',
@@ -679,6 +683,7 @@
 	}
 
 	onMount(() => {
+		mode = propMode;
 		resetDraft();
 		const persistOnPageExit = () => {
 			const snapshot = configureStateSnapshot();
@@ -1170,11 +1175,22 @@
 		) {
 			draft.version =
 				versions.find((version: InstallVersionOption) => version.kind === 'tag')?.value ?? '';
+			if (mode === 'edit' && editContext?.currentVersion !== draft.version) {
+				mode = 'install';
+				onModeChange?.('install');
+			}
 		}
 	}
 
 	function selectVersion(version: string) {
 		draft.version = version;
+		if (mode === 'edit' && editContext?.currentVersion !== version) {
+			mode = 'install';
+			onModeChange?.('install');
+		} else if (mode === 'install' && editContext?.currentVersion === version) {
+			mode = 'edit';
+			onModeChange?.('edit');
+		}
 	}
 
 	function closeDialog() {

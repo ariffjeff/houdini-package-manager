@@ -63,6 +63,7 @@ function renderDialog(
 		variables?: Record<string, string>;
 		initialConfigureState?: ConfigureDialogPersistedState;
 		onConfigureStateChange?: (state: ConfigureDialogPersistedState) => void;
+		onModeChange?: (mode: 'install' | 'edit') => void;
 		editContext?: {
 			pluginId: string;
 			installId: string;
@@ -94,11 +95,44 @@ function renderDialog(
 		onClose: vi.fn(),
 		onCancel: vi.fn(),
 		onInstall,
-		onConfigureStateChange: options.onConfigureStateChange
+		onConfigureStateChange: options.onConfigureStateChange,
+		onModeChange: options.onModeChange
 	});
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('switches from edit to install for a different version and back for the loaded version', async () => {
+		const onModeChange = vi.fn();
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			onModeChange,
+			editContext: {
+				pluginId: 'package:mops',
+				installId: install.id,
+				packageFile: 'MOPS.json',
+				currentVersion: 'v1.9.0'
+			},
+			versions: [
+				{ value: 'v1.9.0', kind: 'tag', isInstalled: true },
+				{ value: 'v1.12', kind: 'tag', isInstalled: false }
+			],
+			manifestPreflight: {
+				'MOPS.json': {
+					content: '{"hpath":"C:/plugins/MOPS","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('option', { name: /^v1\.12/ }).click();
+		expect(onModeChange).toHaveBeenCalledWith('install');
+
+		await page.getByRole('option', { name: /^v1\.9\.0/ }).click();
+		expect(onModeChange).toHaveBeenLastCalledWith('edit');
+	});
+
 	it('shows stale HPM metadata as an explicit refresh fix', async () => {
 		renderDialog(vi.fn(), {
 			mode: 'edit',
