@@ -331,6 +331,60 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect.element(hpmToggle).not.toBeChecked();
 	});
 
+	it('uses the standard HPM plugins folder for install mode and the current source in edit mode', async () => {
+		const onInstall = vi.fn();
+		renderDialog(onInstall, {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await expect
+			.element(page.getByRole('radio', { name: `HPM ${hpmDestination}`, exact: true }))
+			.toBeChecked();
+		await expect.element(page.getByRole('radio', { name: /Discovered source/ })).not.toBeChecked();
+
+		cleanup();
+		renderDialog(onInstall, {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					sourcePaths: ['C:/Users/test/Desktop/plugins/ajtools'],
+					origin: 'user',
+					note: ''
+				}
+			],
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await expect.element(page.getByRole('radio', { name: /Discovered source/ })).toBeChecked();
+		await expect.element(page.getByRole('radio', { name: /HPM/ })).not.toBeChecked();
+	});
+
 	it('shows Path first and groups HPM and custom destination options', async () => {
 		renderDialog(vi.fn(), {
 			manifestPreflight: {
@@ -1019,10 +1073,13 @@ describe('PluginInstallDialog.svelte', () => {
 		});
 
 		const discoveredRadio = page.getByRole('radio', { name: /Discovered source/ });
-		const hpmRadio = page.getByRole('radio', { name: /HPM/ });
+		const hpmRadio = page.getByRole('radio', {
+			name: `HPM ${hpmDestination}`,
+			exact: true
+		});
 		const openButton = page.getByRole('button', { name: 'Open HPM plugin folder' });
-		await expect.element(discoveredRadio).toBeChecked();
-		await expect.element(hpmRadio).not.toBeChecked();
+		await expect.element(discoveredRadio).not.toBeChecked();
+		await expect.element(hpmRadio).toBeChecked();
 		await expect.element(openButton).toHaveAttribute('type', 'button');
 
 		await openButton.click();
@@ -1032,8 +1089,8 @@ describe('PluginInstallDialog.svelte', () => {
 			pluginId: 'github:example/houdini-tools',
 			installId: install.id
 		});
-		await expect.element(discoveredRadio).toBeChecked();
-		await expect.element(hpmRadio).not.toBeChecked();
+		await expect.element(discoveredRadio).not.toBeChecked();
+		await expect.element(hpmRadio).toBeChecked();
 		await expect
 			.element(page.getByText('Opened HPM plugin folder.', { exact: true }))
 			.not.toBeInTheDocument();

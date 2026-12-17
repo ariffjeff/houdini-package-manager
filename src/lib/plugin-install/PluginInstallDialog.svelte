@@ -849,17 +849,28 @@
 	}
 
 	function resetDraft() {
-		const existingSource = remoteSourceOptions[0] ?? hpmPluginDestination;
+		const existingSource =
+			mode === 'edit'
+				? editContext
+					? (targets.find(
+							(target: ActivationTarget) =>
+								target.pluginId === plugin.id &&
+								target.installId === editContext?.installId &&
+								target.packageFile === (editContext?.packageFile ?? draft.packageFile)
+						)?.sourcePaths?.[0] ??
+						existingPluginPathOptions[0] ??
+						hpmPluginDestination)
+					: hpmPluginDestination
+				: hpmPluginDestination;
 		const packageFile =
 			mode === 'edit'
 				? (editContext?.packageFile ?? plugin.packageFile ?? packageFiles[0] ?? '')
 				: (plugin.packageFile ?? packageFiles[0] ?? '');
 		const manifestText = plugin.manifestPreflight?.[packageFile]?.content ?? '';
-		const configuredDestination = configuredPluginDestination(
-			manifestText,
-			evaluatedVariables,
-			existingSource ?? ''
-		);
+		const configuredDestination =
+			mode === 'install'
+				? hpmPluginDestination
+				: configuredPluginDestination(manifestText, evaluatedVariables, existingSource ?? '');
 		if (mode === 'edit') {
 			const editVersion = versions.find((version) => version.value === editContext?.currentVersion);
 			showNonTaggedCommits = editVersion?.kind === 'commit';

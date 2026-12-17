@@ -75,15 +75,6 @@
 	let hpmPluginDestination = $derived.by(() => {
 		if (!pluginDiscoveryState.installCandidate) return '';
 		const candidate = pluginDiscoveryState.installCandidate;
-		if (candidate.mode === 'edit') {
-			const target = targets.find(
-				(item) =>
-					item.pluginId === candidate.editContext?.pluginId &&
-					item.installId === candidate.editContext?.installId &&
-					item.packageFile === candidate.editContext?.packageFile
-			);
-			return target?.sourcePaths?.[0] ?? candidate.editContext?.packageFile ?? '';
-		}
 		const userPreferences = installs[0]?.userPreferences;
 		const pluginSlug = pluginDiscoveryState.installCandidate.repository
 			.toLowerCase()

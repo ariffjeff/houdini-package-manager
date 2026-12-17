@@ -251,12 +251,6 @@
 	let hpmPluginDestination = $derived.by(() => {
 		const plugin = selectedPlugin;
 		if (!plugin) return '';
-
-		const staleHpmPath = plugin.stalePaths?.find((sourcePath) =>
-			/[\\/]hpm[\\/]plugins[\\/]/i.test(sourcePath)
-		);
-		if (staleHpmPath) return staleHpmPath;
-
 		const userPreferences = activationInstalls[0]?.userPreferences;
 		const pluginSlug = plugin.id.split(':').at(-1)?.trim();
 		if (!userPreferences || !pluginSlug) return '';
