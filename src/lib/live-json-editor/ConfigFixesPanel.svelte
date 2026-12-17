@@ -70,7 +70,7 @@
 		>
 			<div class="config-final-preview-heading">
 				<div>
-					<strong id={`${idPrefix}-final-config-title`}>Apply HPM Metadata</strong>
+					<strong id={`${idPrefix}-final-config-title`}>HPM Metadata</strong>
 					<p>Adds repository and version details so HPM can identify and track this plugin.</p>
 				</div>
 				<label class="config-final-preview-toggle">
@@ -188,7 +188,7 @@
 		</div>
 
 		<div class="config-fix-controls">
-			{#if state.sourcePathFixCandidates.length || state.pathAliasConflict || state.pathAliasLocationIssue || state.config.path !== undefined}
+			{#if state.staleHpmMetadata || state.sourcePathFixCandidates.length || state.pathAliasConflict || state.pathAliasLocationIssue || state.config.path !== undefined}
 				<div class="config-fixes-section" aria-labelledby={`${idPrefix}-config-fixes-title`}>
 					<div class="config-fixes-heading">
 						<div>
@@ -196,6 +196,37 @@
 							<p>Choose which detected fixes to apply when saving.</p>
 						</div>
 					</div>
+					{#if state.staleHpmMetadata}
+						<div
+							class="config-fix-option"
+							role="button"
+							tabindex="0"
+							aria-pressed={state.applyHpmMetadataRefresh}
+							onclick={(event) =>
+								toggleFixCard(
+									event,
+									() => (state.applyHpmMetadataRefresh = !state.applyHpmMetadataRefresh)
+								)}
+							onkeydown={(event) =>
+								toggleFixCard(
+									event,
+									() => (state.applyHpmMetadataRefresh = !state.applyHpmMetadataRefresh)
+								)}
+						>
+							<label class="config-fix-toggle">
+								<input
+									type="checkbox"
+									bind:checked={state.applyHpmMetadataRefresh}
+									disabled={fixesDisabled}
+								/>
+								<span>Refresh HPM metadata</span>
+							</label>
+							<p class="config-fix-description">
+								Replace stale repository, version, commit, and resolved path fields with the live
+								Git checkout values.
+							</p>
+						</div>
+					{/if}
 					{#if state.pathAliasLocationIssue}
 						<div
 							class:hpm-controller-highlight={highlightedControllerId === 'path-alias-location'}

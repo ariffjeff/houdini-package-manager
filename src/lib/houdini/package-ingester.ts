@@ -227,6 +227,49 @@ export function mergeHpmMetadataPreviewText(rawText: string, hpm: Record<string,
 	return `${trimmedPrefix}${separator}\n${indent}"hpm": ${hpmJson}\n}${suffix.slice(1)}`;
 }
 
+export function refreshHpmMetadataPreviewText(
+	rawText: string,
+	hpm: Record<string, unknown>
+): string {
+	try {
+		const value = JSON.parse(rawText) as unknown;
+		if (!isRecord(value)) return mergeHpmMetadataPreviewText(rawText, hpm);
+
+		const existing = isRecord(value.hpm) ? value.hpm : {};
+		const refreshed: Record<string, unknown> = {
+			managed: hpm.managed,
+			repository: hpm.repository,
+			version: hpm.version,
+			...(hpm.resolvedCommit ? { resolvedCommit: hpm.resolvedCommit } : {}),
+			...(hpm.resolvedPath ? { resolvedPath: hpm.resolvedPath } : {})
+		};
+		for (const [key, value] of Object.entries(existing)) {
+			if (
+				key !== 'managed' &&
+				key !== 'repository' &&
+				key !== 'version' &&
+				key !== 'resolvedCommit' &&
+				key !== 'resolvedPath' &&
+				key !== 'commit' &&
+				key !== 'manifestBlobSha' &&
+				key !== 'approvedCommit' &&
+				key !== 'approvedManifestBlobSha' &&
+				key !== 'contentSource' &&
+				key !== 'derived' &&
+				key !== 'blobVerified' &&
+				key !== 'verified'
+			) {
+				refreshed[key] = value;
+			}
+		}
+		const formattingOptions = detectFormattingOptions(rawText);
+		const text = applyEdits(rawText, modify(rawText, ['hpm'], refreshed, { formattingOptions }));
+		return text;
+	} catch {
+		return mergeHpmMetadataPreviewText(rawText, hpm);
+	}
+}
+
 export function removeHpmMetadataPreviewText(rawText: string): string {
 	try {
 		const value = JSON.parse(rawText) as unknown;

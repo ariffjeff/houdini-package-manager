@@ -99,6 +99,55 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('shows stale HPM metadata as an explicit refresh fix', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.9.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content:
+						'{"hpath":"C:/plugins/houdini-tools","hpm":{"managed":true,"repository":"https://github.com/example/houdini-tools","version":"v1.9.0","resolvedCommit":"1111111"}}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.9.0',
+					resolvedVersion: 'v1.12',
+					resolvedCommit: 'a1b2c3d4e5f6',
+					payloadPath: 'C:/plugins/houdini-tools/versions/a1b2c3d-v1.12',
+					hpmMetadataStale: true,
+					hpmMetadataSource: 'git',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					origin: 'user',
+					note: ''
+				}
+			]
+		});
+
+		const autofixes = document.querySelector<HTMLElement>('.config-fixes-section');
+		expect(autofixes).not.toBeNull();
+		expect(autofixes!.textContent).toContain('Refresh HPM metadata');
+		const refreshToggle = autofixes!.querySelector<HTMLInputElement>('input[type="checkbox"]');
+		expect(refreshToggle).not.toBeNull();
+		await expect
+			.element(page.getByRole('checkbox', { name: 'HPM Metadata', exact: true }))
+			.toBeChecked();
+		await refreshToggle!.click();
+		await expect.element(refreshToggle!).toBeChecked();
+	});
+
 	it('sorts edit-mode tags numerically and marks the highest tag latest', async () => {
 		renderDialog(vi.fn(), {
 			mode: 'edit',
@@ -229,7 +278,7 @@ describe('PluginInstallDialog.svelte', () => {
 	it('makes the entire HPM metadata card toggleable', async () => {
 		renderDialog();
 
-		const hpmToggle = page.getByRole('checkbox', { name: 'Apply HPM Metadata' });
+		const hpmToggle = page.getByRole('checkbox', { name: 'HPM Metadata' });
 		await expect.element(hpmToggle).toBeChecked();
 		const hpmCard = hpmToggle.element().closest('label');
 		hpmCard!.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
@@ -238,7 +287,7 @@ describe('PluginInstallDialog.svelte', () => {
 		);
 		expect(getComputedStyle(hpmCard!).backgroundColor).toBe('rgba(57, 155, 130, 0.12)');
 		hpmCard!.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
-		const cardTitle = page.getByText('Apply HPM Metadata', { exact: true }).element();
+		const cardTitle = page.getByText('HPM Metadata', { exact: true }).element();
 		cardTitle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		await expect.element(hpmToggle).not.toBeChecked();
 	});
@@ -297,7 +346,7 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
 			.toBeInTheDocument();
-		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('HPM Metadata', { exact: true })).toBeVisible();
 		expect(document.body.textContent).toContain('"hpm"');
 
 		await page.getByRole('checkbox', { name: 'Insert missing comma separators' }).click();
@@ -324,7 +373,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.not.toBeInTheDocument();
 		expect(document.body.textContent).toContain('"1200": [120, 180],');
 
-		const hpmMetadataToggle = page.getByRole('checkbox', { name: /Apply HPM Metadata/ });
+		const hpmMetadataToggle = page.getByRole('checkbox', { name: /HPM Metadata/ });
 		await hpmMetadataToggle.click();
 		await expect.element(hpmMetadataToggle).not.toBeChecked();
 		expect(document.body.textContent).not.toContain('"hpm"');
@@ -571,7 +620,7 @@ describe('PluginInstallDialog.svelte', () => {
 			}
 		});
 
-		const hpmToggle = page.getByRole('checkbox', { name: 'Apply HPM Metadata' });
+		const hpmToggle = page.getByRole('checkbox', { name: 'HPM Metadata' });
 		await expect.element(hpmToggle).toBeChecked();
 		await hpmToggle.click();
 		await expect.element(hpmToggle).not.toBeChecked();
@@ -873,7 +922,7 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))
 			.toBeInTheDocument();
-		await expect.element(page.getByText('Apply HPM Metadata', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('HPM Metadata', { exact: true })).toBeVisible();
 
 		await page.getByRole('radio', { name: 'Manual edit' }).click();
 
@@ -883,9 +932,7 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByText('Plugin destination', { exact: true }))
 			.not.toBeInTheDocument();
-		await expect
-			.element(page.getByText('Apply HPM Metadata', { exact: true }))
-			.not.toBeInTheDocument();
+		await expect.element(page.getByText('HPM Metadata', { exact: true })).not.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('table', { name: 'Manifest issues and fixes' }))
 			.not.toBeInTheDocument();

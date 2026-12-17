@@ -64,6 +64,26 @@
 			</tr>
 		</thead>
 		<tbody>
+			{#if state.staleHpmMetadata}
+				<tr>
+					<td>
+						<div class="config-table-issue">
+							{#if state.applyHpmMetadataRefresh}
+								<Check class="config-applied-check" size={16} strokeWidth={2} aria-hidden="true" />
+							{:else}
+								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+							{/if}
+							<span>HPM metadata differs from the live Git checkout.</span>
+						</div>
+					</td>
+					<td>
+						<label class="config-fix-toggle">
+							<input type="checkbox" bind:checked={state.applyHpmMetadataRefresh} {disabled} />
+							<span>Refresh HPM metadata</span>
+						</label>
+					</td>
+				</tr>
+			{/if}
 			{#if state.jsonSyntaxFixText}
 				<tr class:hpm-controller-highlight={highlightedControllerId === 'manifest-draft-error'}>
 					<td class:has-fatal={!state.applyJsonSyntaxFix}>

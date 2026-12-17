@@ -3,7 +3,8 @@ import {
 	fixBasicJsonSyntax,
 	ingestPackageConfig,
 	inspectPackageConfig,
-	mergeHpmMetadataPreviewText
+	mergeHpmMetadataPreviewText,
+	refreshHpmMetadataPreviewText
 } from './package-ingester';
 
 const ingestionOptions = {
@@ -16,9 +17,42 @@ const ingestionOptions = {
 };
 
 describe('package config ingester', () => {
+	it('refreshes stale HPM provenance without auto-merging in preview', () => {
+		const source = JSON.stringify({
+			hpath: '$PLUGIN',
+			hpm: {
+				managed: true,
+				repository: 'https://github.com/example/plugin',
+				version: 'v1.9.0',
+				resolvedCommit: '1111111111111111111111111111111111111111',
+				resolvedPath: 'C:/old/path',
+				verified: true
+			}
+		});
+
+		const preview = refreshHpmMetadataPreviewText(source, {
+			managed: true,
+			repository: 'https://github.com/example/plugin',
+			version: 'v1.12',
+			resolvedCommit: 'a1b2c3d4e5f6',
+			resolvedPath: 'C:/new/path'
+		});
+		const parsed = JSON.parse(preview) as {
+			hpm: Record<string, unknown>;
+		};
+
+		expect(parsed.hpm).toEqual({
+			managed: true,
+			repository: 'https://github.com/example/plugin',
+			version: 'v1.12',
+			resolvedCommit: 'a1b2c3d4e5f6',
+			resolvedPath: 'C:/new/path'
+		});
+		expect(parsed.hpm).not.toHaveProperty('verified');
+	});
+
 	it('fixes missing commas between object properties', () => {
-		const source =
-			'{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}';
+		const source = '{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}';
 		const result = fixBasicJsonSyntax(source);
 
 		expect(result.fixed).toBe(true);
@@ -29,8 +63,7 @@ describe('package config ingester', () => {
 	});
 
 	it('adds HPM preview metadata without suppressing invalid JSON', () => {
-		const source =
-			'{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}';
+		const source = '{\n    "1000": [10, 80],\n    "1200": [120, 180]\n    "1100": [24, 96],\n}';
 		const preview = mergeHpmMetadataPreviewText(source, {
 			managed: true,
 			repository: 'https://github.com/example/plugin',

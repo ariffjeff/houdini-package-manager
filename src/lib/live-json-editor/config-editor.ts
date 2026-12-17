@@ -45,6 +45,8 @@ export type ConfigFixState = {
 	jsonSyntaxFixText: string;
 	jsonSyntaxFixIssueText: string;
 	applyAddPathFix: boolean;
+	staleHpmMetadata: boolean;
+	applyHpmMetadataRefresh: boolean;
 };
 
 export type ConfigFixStateContext = {
@@ -56,6 +58,7 @@ export type ConfigFixStateContext = {
 	migrateLegacyPath?: boolean;
 	jsonSyntaxFixText?: string;
 	jsonSyntaxFixIssueText?: string;
+	staleHpmMetadata?: boolean;
 };
 
 export type PreviewLine = {
@@ -410,7 +413,9 @@ export function createConfigFixState(
 		applyJsonSyntaxFix: false,
 		jsonSyntaxFixText: context.jsonSyntaxFixText ?? '',
 		jsonSyntaxFixIssueText: context.jsonSyntaxFixIssueText ?? '',
-		applyAddPathFix: false
+		applyAddPathFix: false,
+		staleHpmMetadata: context.staleHpmMetadata ?? false,
+		applyHpmMetadataRefresh: false
 	};
 }
 

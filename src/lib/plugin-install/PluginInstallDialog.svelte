@@ -30,6 +30,7 @@
 		fixBasicJsonSyntax,
 		inspectPackageConfig,
 		mergeHpmMetadataPreviewText,
+		refreshHpmMetadataPreviewText,
 		removeHpmMetadataPreviewText
 	} from '#lib/houdini/package-ingester.ts';
 	import { isHoudiniPredefinedVariable } from '#lib/houdini/predefined-variables.ts';
@@ -366,6 +367,13 @@
 				kind: 'changed'
 			});
 		}
+		if (manifestFixState.applyHpmMetadataRefresh) {
+			changes.push({
+				label: 'Refresh HPM metadata',
+				controllerId: 'hpm-metadata',
+				kind: 'changed'
+			});
+		}
 		if (
 			(mode === 'install' && includeHpmMetadata) ||
 			(mode === 'edit' && (includeHpmMetadata !== initialIncludeHpmMetadata || hpmMetadataChanged))
@@ -493,6 +501,22 @@
 					? manifestPreviewText
 					: draft.manifestText;
 		if (!includeHpmMetadata) return removeHpmMetadataPreviewText(sourceText);
+		if (
+			mode === 'edit' &&
+			manifestFixState.staleHpmMetadata &&
+			manifestFixState.applyHpmMetadataRefresh
+		) {
+			const existingTarget = targetForInstall(editContext?.installId ?? '');
+			return refreshHpmMetadataPreviewText(sourceText, {
+				managed: true,
+				repository: plugin.repositoryUrl ?? '',
+				version: existingTarget?.resolvedVersion ?? editContext?.currentVersion ?? requestedVersion,
+				...(existingTarget?.resolvedCommit
+					? { resolvedCommit: existingTarget.resolvedCommit }
+					: {}),
+				...(existingTarget?.payloadPath ? { resolvedPath: existingTarget.payloadPath } : {})
+			});
+		}
 		return mergeHpmMetadataPreviewText(sourceText, {
 			managed: true,
 			repository: plugin.repositoryUrl ?? '',
@@ -614,6 +638,7 @@
 			unresolvedConfigIssueCount > 0 ||
 			generatedConfigWarnings.length > 0 ||
 			liveMissingPaths.length > 0 ||
+			(manifestFixState.staleHpmMetadata && !manifestFixState.applyHpmMetadataRefresh) ||
 			selectedInstallCount === 0
 	);
 
@@ -1013,8 +1038,10 @@
 		const previousState = preserveFixChoices ? manifestFixState : null;
 		const jsonSyntaxFix = fixBasicJsonSyntax(manifestText);
 		manifestConfig = parsedConfig;
+		const correctionContext = manifestCorrectionContext(draft.packageFile);
 		manifestFixState = createConfigFixState(parsedConfig ?? {}, {
 			defaultHpath,
+			...correctionContext,
 			jsonSyntaxFixText: jsonSyntaxFix.fixed ? jsonSyntaxFix.text : '',
 			jsonSyntaxFixIssueText: jsonSyntaxFix.fixed
 				? 'The corrected manifest is not valid JSON.'
@@ -1022,6 +1049,8 @@
 			...manifestCorrectionContext(draft.packageFile)
 		});
 		if (!previousState) return;
+		manifestFixState.applyHpmMetadataRefresh =
+			previousState.applyHpmMetadataRefresh && manifestFixState.staleHpmMetadata;
 		manifestFixState.applySourcePathFix =
 			previousState.applySourcePathFix && manifestFixState.sourcePathFixCandidates.length > 0;
 		manifestFixState.sourcePathFixPath = manifestFixState.sourcePathFixCandidates.includes(
@@ -1102,6 +1131,9 @@
 				)
 			)
 		];
+		const staleHpmMetadata = relevantTargets.some(
+			(target: ActivationTarget) => target.hpmMetadataStale
+		);
 		const sourcePathFixCandidates = [
 			...new Set(
 				targets
@@ -1120,6 +1152,7 @@
 			pathAliasConflict,
 			pathAliasLocationIssue,
 			undefinedVariableReferences,
+			staleHpmMetadata,
 			sourcePathFixCandidates,
 			migrateLegacyPath:
 				relevantTargets.some((target: ActivationTarget) => target.usesLegacyPath) || undefined
@@ -1339,13 +1372,32 @@
 						: draft.manifestText
 				: draft.manifestText;
 		const correctedText = includeHpmMetadata
-			? mergeHpmMetadataPreviewText(correctedTextBase, {
-					managed: true,
-					repository: plugin.repositoryUrl ?? '',
-					version: requestedVersion,
-					...(plugin.pinnedCommit ? { approvedCommit: plugin.pinnedCommit } : {}),
-					...(plugin.manifestBlobSha ? { approvedManifestBlobSha: plugin.manifestBlobSha } : {})
-				})
+			? manifestFixState.applyHpmMetadataRefresh && mode === 'edit'
+				? refreshHpmMetadataPreviewText(correctedTextBase, {
+						managed: true,
+						repository: plugin.repositoryUrl ?? '',
+						version:
+							targetForInstall(editContext?.installId ?? '')?.resolvedVersion ??
+							editContext?.currentVersion ??
+							requestedVersion,
+						...(targetForInstall(editContext?.installId ?? '')?.resolvedCommit
+							? {
+									resolvedCommit: targetForInstall(editContext?.installId ?? '')?.resolvedCommit
+								}
+							: {}),
+						...(targetForInstall(editContext?.installId ?? '')?.payloadPath
+							? {
+									resolvedPath: targetForInstall(editContext?.installId ?? '')?.payloadPath
+								}
+							: {})
+					})
+				: mergeHpmMetadataPreviewText(correctedTextBase, {
+						managed: true,
+						repository: plugin.repositoryUrl ?? '',
+						version: requestedVersion,
+						...(plugin.pinnedCommit ? { approvedCommit: plugin.pinnedCommit } : {}),
+						...(plugin.manifestBlobSha ? { approvedManifestBlobSha: plugin.manifestBlobSha } : {})
+					})
 			: removeHpmMetadataPreviewText(correctedTextBase);
 		const hasCorrectedManifest =
 			draft.manifestText !== draft.manifestTextInitial ||
@@ -1765,7 +1817,7 @@
 							<span class="install-manifest-control-rail">
 								<input
 									type="checkbox"
-									aria-label="Apply HPM Metadata"
+									aria-label="HPM Metadata"
 									checked={includeHpmMetadata}
 									disabled={installState === 'working'}
 									onchange={(event) => {
@@ -1776,7 +1828,7 @@
 								<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>
 							</span>
 							<div>
-								<strong id="install-hpm-metadata-title">Apply HPM Metadata</strong>
+								<strong id="install-hpm-metadata-title">HPM Metadata</strong>
 								<p>
 									Adds repository and version details so HPM can identify and track this plugin.
 								</p>
