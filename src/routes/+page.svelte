@@ -16,10 +16,10 @@
 	} from '#lib/activation-map/model.ts';
 	import {
 		availablePluginUpdates,
-		compareVersionLabels,
 		createPluginTargetGroups,
 		gitCommitOption,
 		isGitTagVersion,
+		sortAndMarkLatestVersionOptions,
 		type PluginDetailAction,
 		type PluginDetailActionState
 	} from '#lib/activation-map/plugin-detail.ts';
@@ -215,7 +215,7 @@
 		selectedPlugin && !selectedPluginCatalogEntry ? gitCommitOption(selectedPlugin) : null
 	);
 	let selectedPluginVersionOptions = $derived<InstallVersionOption[]>(
-		[
+		sortAndMarkLatestVersionOptions([
 			...(selectedPluginCommitOption ? [selectedPluginCommitOption] : []),
 			...selectedPluginVersions.map<InstallVersionOption>((version) => ({
 				value: version,
@@ -230,11 +230,7 @@
 							? `${selectedPlugin.repositoryUrl}/commit/${encodeURIComponent(version)}`
 							: undefined
 			}))
-		]
-			.sort((left, right) =>
-				compareVersionLabels(right.label ?? right.value, left.label ?? left.value)
-			)
-			.map((option, index) => ({ ...option, isLatest: index === 0 }))
+		])
 	);
 	let selectedPluginUpdates = $derived(
 		selectedPlugin

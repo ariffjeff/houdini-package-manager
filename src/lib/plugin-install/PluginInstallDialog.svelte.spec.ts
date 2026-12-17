@@ -4,6 +4,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import type { ActivationTarget } from '#lib/activation-map/types.ts';
 import type { HoudiniInstall, PackageManifestPreflight } from '#lib/houdini/types.ts';
 import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.ts';
+import type { InstallVersionOption } from './types';
 import PluginInstallDialog from './PluginInstallDialog.svelte';
 
 const clientMocks = vi.hoisted(() => ({
@@ -58,6 +59,7 @@ function renderDialog(
 		versionDate?: string;
 		packageFiles?: string[];
 		packageFile?: string;
+		versions?: InstallVersionOption[];
 		variables?: Record<string, string>;
 		initialConfigureState?: ConfigureDialogPersistedState;
 		onConfigureStateChange?: (state: ConfigureDialogPersistedState) => void;
@@ -78,7 +80,7 @@ function renderDialog(
 			packageFiles: options.packageFiles,
 			manifestPreflight: options.manifestPreflight
 		},
-		versions: [{ value: 'v1.0.0', kind: 'tag', date: options.versionDate }],
+		versions: options.versions ?? [{ value: 'v1.0.0', kind: 'tag', date: options.versionDate }],
 		installs: [{ ...install, variables: options.variables ?? {} }],
 		targets: options.targets ?? [],
 		remoteSourceOptions: [discoveredSource, hpmDestination],
@@ -97,6 +99,37 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('sorts edit-mode tags numerically and marks the highest tag latest', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'package:mops',
+				installId: install.id,
+				packageFile: 'MOPS.json',
+				currentVersion: 'v1.9.0'
+			},
+			versions: [
+				{ value: 'v1.9.0', kind: 'tag', isLatest: true },
+				{ value: 'v1.12', kind: 'tag', isLatest: false }
+			],
+			manifestPreflight: {
+				'MOPS.json': {
+					content: '{"hpath":"C:/plugins/MOPS","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		const versionRows = document.querySelectorAll('.version-select-row');
+		expect(versionRows).toHaveLength(2);
+		expect(versionRows[0].textContent).toContain('v1.12');
+		expect(versionRows[0].textContent).toContain('Latest');
+		expect(versionRows[1].textContent).toContain('v1.9.0');
+		expect(versionRows[1].textContent).not.toContain('Latest');
+	});
+
 	it('does not restart path validation when only the alias changes', async () => {
 		const validateMock = vi.fn(async () => ({
 			message: 'All package paths exist.',
@@ -584,7 +617,7 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeEnabled();
 		await expect.element(page.getByRole('checkbox', { name: /Houdini 21\.0/ })).toBeChecked();
 		await expect
-			.element(page.getByRole('option', { name: 'v1.0.0', exact: true }))
+			.element(page.getByRole('option', { name: /^v1\.0\.0/ }))
 			.toHaveAttribute('aria-selected', 'true');
 		await expect
 			.element(page.getByRole('combobox', { name: 'Houdini package manifest' }))

@@ -3,6 +3,7 @@
 	import GithubLogo from '#lib/assets/GithubLogo.svelte';
 	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
 	import { compareVersionLabels } from '#lib/activation-map/plugin-detail.ts';
+	import { sortAndMarkLatestVersionOptions } from '#lib/activation-map/plugin-detail.ts';
 	import {
 		Check,
 		Download,
@@ -171,9 +172,11 @@
 	);
 
 	let visibleVersions = $derived(
-		showNonTaggedCommits
-			? versions
-			: versions.filter((version: InstallVersionOption) => version.kind === 'tag')
+		sortAndMarkLatestVersionOptions(
+			showNonTaggedCommits
+				? versions
+				: versions.filter((version: InstallVersionOption) => version.kind === 'tag')
+		)
 	);
 	let requestedVersion = $derived(
 		visibleVersions.some((version: InstallVersionOption) => version.value === draft.version)

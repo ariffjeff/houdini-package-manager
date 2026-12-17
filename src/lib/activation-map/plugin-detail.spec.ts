@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { availablePluginUpdates, isGitTagVersion } from './plugin-detail';
+import {
+	availablePluginUpdates,
+	isGitTagVersion,
+	sortAndMarkLatestVersionOptions
+} from './plugin-detail';
+
+describe('sortAndMarkLatestVersionOptions', () => {
+	it('sorts numeric tags descending and marks only the actual highest tag latest', () => {
+		const sorted = sortAndMarkLatestVersionOptions([
+			{ value: 'v1.9.0', kind: 'tag' as const, isLatest: true },
+			{ value: 'v1.12', kind: 'tag' as const, isLatest: false }
+		]);
+
+		expect(sorted).toEqual([
+			{ value: 'v1.12', kind: 'tag', isLatest: true },
+			{ value: 'v1.9.0', kind: 'tag', isLatest: false }
+		]);
+	});
+
+	it('marks a commit latest only when no tagged versions exist', () => {
+		const sorted = sortAndMarkLatestVersionOptions([
+			{ value: 'main', kind: 'commit' as const, isLatest: false },
+			{ value: 'dc60096', kind: 'commit' as const, isLatest: false }
+		]);
+		expect(sorted.filter((option) => option.isLatest)).toHaveLength(1);
+	});
+});
 
 describe('isGitTagVersion', () => {
 	it('distinguishes tags from commit descriptions and hashes', () => {

@@ -128,6 +128,35 @@ export function compareVersionLabels(left: string, right: string): number {
 	return 0;
 }
 
+export function sortAndMarkLatestVersionOptions<
+	T extends {
+		value: string;
+		label?: string;
+		kind: 'tag' | 'commit';
+		isLatest?: boolean;
+	}
+>(options: T[]): T[] {
+	const tags = options
+		.filter((option) => option.kind === 'tag')
+		.sort((left, right) =>
+			compareVersionLabels(right.label ?? right.value, left.label ?? left.value)
+		);
+	const commits = options
+		.filter((option) => option.kind === 'commit')
+		.sort((left, right) => {
+			const leftDefault = /^(main|master)$/i.test(left.value);
+			const rightDefault = /^(main|master)$/i.test(right.value);
+			if (leftDefault !== rightDefault) return leftDefault ? -1 : 1;
+			return compareVersionLabels(right.label ?? right.value, left.label ?? left.value);
+		});
+	const ordered = tags.length ? [...tags, ...commits] : commits;
+
+	return ordered.map((option, index) => ({
+		...option,
+		isLatest: tags.length ? index === 0 : commits.length > 0 && index === 0
+	}));
+}
+
 export function sourceTargets(
 	plugin: PluginRecord | undefined,
 	groups: PluginTargetGroup[],

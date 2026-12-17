@@ -19,6 +19,7 @@
 		InstallDialogSelection,
 		InstallVersionOption
 	} from '#lib/plugin-install/types.ts';
+	import { sortAndMarkLatestVersionOptions } from '#lib/activation-map/plugin-detail.ts';
 	import {
 		runPluginInstall,
 		type InstallWorkflowCallbacks
@@ -69,7 +70,7 @@
 		const candidate = pluginDiscoveryState.installCandidate;
 		if (!candidate) return [];
 
-		return candidate.versions;
+		return sortAndMarkLatestVersionOptions(candidate.versions);
 	});
 	let hpmPluginDestination = $derived.by(() => {
 		if (!pluginDiscoveryState.installCandidate) return '';
@@ -178,11 +179,13 @@
 				owner: ownerRepository?.[1] ?? '',
 				repository: ownerRepository?.[2] ?? plugin.name,
 				defaultBranch: 'main',
-				versions: versionValues.map((value) => ({
-					value,
-					kind: /^[0-9a-f]{7,40}$/i.test(value) ? ('commit' as const) : ('tag' as const),
-					isLatest: value === currentVersion
-				})),
+				versions: sortAndMarkLatestVersionOptions(
+					versionValues.map((value) => ({
+						value,
+						kind: /^[0-9a-f]{7,40}$/i.test(value) ? ('commit' as const) : ('tag' as const),
+						isLatest: false
+					}))
+				),
 				packageFile,
 				packageFiles: [packageFile],
 				manifestPreflight: {
