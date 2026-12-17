@@ -7,13 +7,15 @@ import DeveloperPage from './DeveloperPage.svelte';
 const mocks = vi.hoisted(() => ({
 	fetchHoudiniDiscovery: vi.fn(),
 	fetchHoudiniDiscoverySnapshot: vi.fn(),
-	runHoudiniPluginAction: vi.fn()
+	runHoudiniPluginAction: vi.fn(),
+	preflightPluginDestination: vi.fn()
 }));
 
 vi.mock('#lib/houdini/client.ts', () => ({
 	fetchHoudiniDiscovery: mocks.fetchHoudiniDiscovery,
 	fetchHoudiniDiscoverySnapshot: mocks.fetchHoudiniDiscoverySnapshot,
-	runHoudiniPluginAction: mocks.runHoudiniPluginAction
+	runHoudiniPluginAction: mocks.runHoudiniPluginAction,
+	preflightPluginDestination: mocks.preflightPluginDestination
 }));
 
 const install: HoudiniInstall = {

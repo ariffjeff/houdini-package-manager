@@ -37,6 +37,8 @@ export class InstallJob {
 	version: string;
 	resolvedCommit?: string;
 	resolvedPath?: string;
+	archivePath?: string;
+	adoptedCommit?: string;
 	installIds: string[];
 	destinationPath: string;
 	installLabels: string[];
@@ -58,6 +60,8 @@ export class InstallJob {
 		this.version = job.version;
 		this.resolvedCommit = job.resolvedCommit;
 		this.resolvedPath = job.resolvedPath;
+		this.archivePath = job.archivePath;
+		this.adoptedCommit = job.adoptedCommit;
 		this.installIds = job.installIds;
 		this.destinationPath = job.destinationPath;
 		this.installLabels = job.installLabels;
@@ -148,7 +152,9 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		onResult: (result) => {
 			updateJob({
 				resolvedCommit: result.resolvedCommit,
-				resolvedPath: result.resolvedPath
+				resolvedPath: result.resolvedPath,
+				archivePath: result.archivePath,
+				adoptedCommit: result.adoptedCommit
 			});
 			const storedRecipe = jobRecipes.get(id);
 			if (storedRecipe) {

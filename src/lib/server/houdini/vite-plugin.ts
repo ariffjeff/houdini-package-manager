@@ -4,7 +4,8 @@ import { readJsonObject, sendJson } from '../http-json.js';
 import type {
 	HoudiniPluginAction,
 	HoudiniScanRequest,
-	InstallPluginRequest
+	InstallPluginRequest,
+	PluginDestinationPreflightRequest
 } from '../../houdini/types.js';
 import {
 	clearHoudiniDiscoveryCache,
@@ -13,6 +14,7 @@ import {
 	scanHoudiniWorkspace
 } from './discovery.js';
 import { installHoudiniPlugin, runHoudiniPluginAction } from './installer.js';
+import { preflightPluginDestination } from './destination-preflight.js';
 import type { InstallProgress } from '../../houdini/types.js';
 
 const endpoint = '/__hpm/houdini/installs';
@@ -21,6 +23,7 @@ const clearCacheEndpoint = '/__hpm/houdini/clear-cache';
 const scanEndpoint = '/__hpm/houdini/scan';
 const installEndpoint = '/__hpm/houdini/install';
 const installProgressEndpoint = '/__hpm/houdini/install-progress';
+const destinationPreflightEndpoint = '/__hpm/houdini/destination-preflight';
 const pluginActionEndpoint = '/__hpm/houdini/plugin-action';
 
 export function houdiniDiscoveryPlugin(): Plugin {
@@ -40,6 +43,8 @@ export function houdiniDiscoveryPlugin(): Plugin {
 		const isClearCacheRequest = request.method === 'POST' && url.pathname === clearCacheEndpoint;
 		const isScanRequest = request.method === 'POST' && url.pathname === scanEndpoint;
 		const isInstallRequest = request.method === 'POST' && url.pathname === installEndpoint;
+		const isDestinationPreflightRequest =
+			request.method === 'POST' && url.pathname === destinationPreflightEndpoint;
 		const isPluginActionRequest =
 			request.method === 'POST' && url.pathname === pluginActionEndpoint;
 		if (
@@ -48,6 +53,7 @@ export function houdiniDiscoveryPlugin(): Plugin {
 			!isClearCacheRequest &&
 			!isScanRequest &&
 			!isInstallRequest &&
+			!isDestinationPreflightRequest &&
 			!isPluginActionRequest
 		) {
 			next();
@@ -76,10 +82,17 @@ export function houdiniDiscoveryPlugin(): Plugin {
 										await readJsonObject<InstallPluginRequest>(request, 'Install'),
 										abortController.signal
 									)
-								: await runHoudiniPluginAction(
-										await readJsonObject<HoudiniPluginAction>(request, 'Install'),
-										abortController.signal
-									);
+								: isDestinationPreflightRequest
+									? await preflightPluginDestination(
+											await readJsonObject<PluginDestinationPreflightRequest>(
+												request,
+												'Destination preflight'
+											)
+										)
+									: await runHoudiniPluginAction(
+											await readJsonObject<HoudiniPluginAction>(request, 'Install'),
+											abortController.signal
+										);
 			if (isSnapshotRequest && !result) {
 				sendJson(response, 404, { error: 'No saved Houdini discovery snapshot exists.' });
 				return;

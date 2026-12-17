@@ -49,6 +49,13 @@ export function createInstallPluginRequest(
 		...identity,
 		version: selection.version,
 		...(selection.resolvedCommit ? { resolvedCommit: selection.resolvedCommit } : {}),
+		...(selection.existingContentsAction
+			? { existingContentsAction: selection.existingContentsAction }
+			: {}),
+		...(selection.destinationFingerprint
+			? { destinationFingerprint: selection.destinationFingerprint }
+			: {}),
+		...(selection.archiveId ? { archiveId: selection.archiveId } : {}),
 		installIds: selection.installIds,
 		destinationPath: selection.destinationPath,
 		includeHpmMetadata: selection.includeHpmMetadata,

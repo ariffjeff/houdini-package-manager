@@ -407,6 +407,21 @@ function stubDiscovery(
 					{ status: 200, headers: { 'content-type': 'application/json' } }
 				);
 			}
+			if (requestPath === '/__hpm/houdini/destination-preflight') {
+				const request = JSON.parse(String(init?.body)) as {
+					destinationPath: string;
+				};
+				return new Response(
+					JSON.stringify({
+						destinationPath: request.destinationPath,
+						fingerprint: '0'.repeat(64),
+						state: 'empty',
+						entries: [],
+						unsafeEntries: []
+					}),
+					{ status: 200, headers: { 'content-type': 'application/json' } }
+				);
+			}
 			if (
 				requestPath === '/__hpm/houdini/install' ||
 				requestPath === '/__hpm/houdini/install-progress'

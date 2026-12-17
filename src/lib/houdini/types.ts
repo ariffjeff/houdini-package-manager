@@ -177,8 +177,44 @@ export type InstallPluginRequest = InstallPluginIdentity & {
 	pluginName?: string;
 	version: string;
 	resolvedCommit?: string;
+	existingContentsAction?: 'adopt-known-git' | 'archive';
+	destinationFingerprint?: string;
+	archiveId?: string;
 	installIds: string[];
 	destinationPath: string;
+};
+
+export type PluginDestinationPreflightRequest = {
+	destinationPath: string;
+	repositoryUrl: string;
+	packageFile: string;
+};
+
+export type PluginDestinationEntry = {
+	name: string;
+	kind: 'file' | 'directory' | 'symlink' | 'other';
+	size?: number;
+};
+
+export type PluginDestinationGitInfo = {
+	origin?: string;
+	commit?: string;
+	dirty?: boolean;
+	manifestMatchesHead?: boolean;
+	originMatches?: boolean;
+};
+
+export type PluginDestinationPreflight = {
+	destinationPath: string;
+	fingerprint: string;
+	state: 'empty' | 'hpm-managed' | 'known-git' | 'unknown' | 'collection-root';
+	entries: PluginDestinationEntry[];
+	git?: PluginDestinationGitInfo;
+	unsafeEntries: string[];
+	archivePlan?: {
+		archiveId: string;
+		proposedPath: string;
+	};
 };
 
 export type InstallPluginResponse = {
@@ -187,6 +223,8 @@ export type InstallPluginResponse = {
 	resolvedVersion: string;
 	resolvedCommit: string;
 	resolvedPath: string;
+	archivePath?: string;
+	adoptedCommit?: string;
 	payloads: Array<{
 		installId: string;
 		packagePath: string;

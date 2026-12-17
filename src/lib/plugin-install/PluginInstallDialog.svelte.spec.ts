@@ -7,7 +7,8 @@ import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.
 import PluginInstallDialog from './PluginInstallDialog.svelte';
 
 const clientMocks = vi.hoisted(() => ({
-	runHoudiniPluginAction: vi.fn()
+	runHoudiniPluginAction: vi.fn(),
+	preflightPluginDestination: vi.fn()
 }));
 
 vi.mock('#lib/houdini/client.ts', () => clientMocks);
@@ -40,6 +41,13 @@ const install: HoudiniInstall = {
 };
 const discoveredSource = 'C:/Users/test/Desktop/plugins/ajtools';
 const hpmDestination = 'C:/Users/test/Documents/HPM/plugins/houdini-tools';
+clientMocks.preflightPluginDestination.mockResolvedValue({
+	destinationPath: hpmDestination,
+	fingerprint: '0'.repeat(64),
+	state: 'empty',
+	entries: [],
+	unsafeEntries: []
+});
 
 function renderDialog(
 	onInstall = vi.fn(),
@@ -1120,6 +1128,61 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Apply config', exact: true }))
 			.toHaveStyle({ backgroundColor: 'rgb(184, 111, 37)' });
+	});
+
+	it('requires archive approval for unknown existing destination contents', async () => {
+		const onInstall = vi.fn();
+		clientMocks.preflightPluginDestination.mockResolvedValue({
+			destinationPath: hpmDestination,
+			fingerprint: '1'.repeat(64),
+			state: 'unknown',
+			entries: [
+				{ name: 'bin', kind: 'directory' },
+				{ name: 'Package.json', kind: 'file', size: 120 }
+			],
+			unsafeEntries: [],
+			archivePlan: {
+				archiveId: 'legacy-test',
+				proposedPath: `${hpmDestination}/archives/legacy-test`
+			}
+		});
+		renderDialog(onInstall, {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Documents/HPM/plugins/houdini-tools","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await vi.waitFor(() =>
+			expect(clientMocks.preflightPluginDestination).toHaveBeenCalledWith(
+				expect.objectContaining({
+					destinationPath: hpmDestination,
+					repositoryUrl: 'https://github.com/example/houdini-tools',
+					packageFile: 'houdini-tools.json'
+				})
+			)
+		);
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
+			.toBeVisible();
+		await expect.element(page.getByText(/archive approval is required/i)).toBeVisible();
+		await page
+			.getByRole('button', { name: 'Archive existing contents and install', exact: true })
+			.click();
+
+		await expect.poll(() => onInstall).toHaveBeenCalled();
+		expect(onInstall.mock.calls.at(-1)?.[0]).toMatchObject({
+			destinationPath: hpmDestination,
+			existingContentsAction: 'archive',
+			destinationFingerprint: '1'.repeat(64),
+			archiveId: 'legacy-test'
+		});
 	});
 
 	it('revalidates whenever the Custom folder text changes', async () => {

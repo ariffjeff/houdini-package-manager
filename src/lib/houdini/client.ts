@@ -5,13 +5,16 @@ import type {
 	InstallPluginResponse,
 	InstallProgress,
 	HoudiniPluginAction,
-	HoudiniPluginActionResponse
+	HoudiniPluginActionResponse,
+	PluginDestinationPreflight,
+	PluginDestinationPreflightRequest
 } from './types';
 
 const discoveryEndpoint = '/__hpm/houdini/installs';
 const snapshotEndpoint = '/__hpm/houdini/snapshot';
 const clearCacheEndpoint = '/__hpm/houdini/clear-cache';
 const scanEndpoint = '/__hpm/houdini/scan';
+const destinationPreflightEndpoint = '/__hpm/houdini/destination-preflight';
 
 export async function fetchHoudiniDiscovery(): Promise<HoudiniDiscoveryResponse> {
 	const response = await fetch(discoveryEndpoint, { cache: 'no-store' });
@@ -83,6 +86,28 @@ export async function scanHoudiniWorkspace(
 	}
 
 	return (await response.json()) as HoudiniDiscoveryResponse;
+}
+
+export async function preflightPluginDestination(
+	request: PluginDestinationPreflightRequest,
+	signal?: AbortSignal
+): Promise<PluginDestinationPreflight> {
+	const response = await fetch(destinationPreflightEndpoint, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify(request),
+		cache: 'no-store',
+		signal
+	});
+	if (!response.ok) {
+		let message = `Plugin destination preflight failed with HTTP ${response.status}.`;
+		try {
+			const body = (await response.json()) as { error?: string };
+			if (body.error) message = body.error;
+		} catch {}
+		throw new Error(message);
+	}
+	return (await response.json()) as PluginDestinationPreflight;
 }
 
 export async function installHoudiniPlugin(

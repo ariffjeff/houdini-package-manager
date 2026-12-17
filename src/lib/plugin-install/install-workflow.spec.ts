@@ -6,7 +6,8 @@ import { runPluginInstall, type InstallWorkflowCallbacks } from './install-workf
 
 vi.mock('#lib/houdini/client.ts', () => ({
 	installHoudiniPlugin: vi.fn(),
-	runHoudiniPluginAction: vi.fn()
+	runHoudiniPluginAction: vi.fn(),
+	preflightPluginDestination: vi.fn()
 }));
 
 const mockedInstall = vi.mocked(installHoudiniPlugin);

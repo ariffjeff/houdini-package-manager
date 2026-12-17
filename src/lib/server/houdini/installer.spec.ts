@@ -28,6 +28,7 @@ import {
 	runHoudiniPluginAction,
 	validateInstallPluginRequest
 } from './installer.js';
+import { preflightPluginDestination } from './destination-preflight.js';
 
 const temporaryDirectories: string[] = [];
 
@@ -852,9 +853,13 @@ describe('Houdini plugin actions', () => {
 		discoveryMocks.discoverHoudiniWorkspace.mockResolvedValue(discovery);
 
 		const firstCommit = '1111111111111111111111111111111111111111';
-		mockGitCheckout('MOPS.json', { hpath: '$MOPS', version: '1.0.0' }, {
-			commit: firstCommit
-		});
+		mockGitCheckout(
+			'MOPS.json',
+			{ hpath: '$MOPS', version: '1.0.0' },
+			{
+				commit: firstCommit
+			}
+		);
 		await installHoudiniPlugin({
 			pluginId: 'package:mops',
 			version: 'v1.0.0',
@@ -863,9 +868,13 @@ describe('Houdini plugin actions', () => {
 		});
 
 		const secondCommit = '2222222222222222222222222222222222222222';
-		mockGitCheckout('MOPS.json', { hpath: '$MOPS', version: '2.0.0' }, {
-			commit: secondCommit
-		});
+		mockGitCheckout(
+			'MOPS.json',
+			{ hpath: '$MOPS', version: '2.0.0' },
+			{
+				commit: secondCommit
+			}
+		);
 		await installHoudiniPlugin({
 			pluginId: 'package:mops',
 			version: 'v2.0.0',
@@ -886,6 +895,70 @@ describe('Houdini plugin actions', () => {
 		expect((firstConfig.hpm as Record<string, unknown>).resolvedCommit).toBe(firstCommit);
 		expect((secondConfig.hpm as Record<string, unknown>).resolvedCommit).toBe(secondCommit);
 		expect(firstPayload).not.toBe(secondPayload);
+	});
+
+	it('archives unknown existing destination contents before installing the selected version', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-plugin-existing-root-'));
+		temporaryDirectories.push(root);
+		const destinationPath = path.join(root, 'custom', 'AJTools');
+		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		await mkdir(destinationPath, { recursive: true });
+		await mkdir(packageDirectory, { recursive: true });
+		await writeFile(path.join(destinationPath, 'old-plugin.txt'), 'existing payload', 'utf8');
+
+		const installId = 'install:21.0';
+		const repositoryUrl = 'https://github.com/example/AJTools';
+		const discovery = {
+			installs: [
+				{
+					id: installId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory,
+					packageRoots: [{ path: packageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:ajtools',
+					name: 'AJTools',
+					packageFile: 'AJTools.json',
+					repositoryUrl,
+					availableVersions: ['v2.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace
+			.mockResolvedValueOnce(discovery)
+			.mockResolvedValueOnce(discovery);
+		mockGitCheckout('AJTools.json', { hpath: '$AJTOOLS', version: '2.0.0' });
+
+		const preflight = await preflightPluginDestination({
+			destinationPath,
+			repositoryUrl,
+			packageFile: 'AJTools.json'
+		});
+		expect(preflight.state).toBe('unknown');
+
+		const result = await installHoudiniPlugin({
+			pluginId: 'package:ajtools',
+			version: 'v2.0.0',
+			installIds: [installId],
+			destinationPath,
+			existingContentsAction: 'archive',
+			destinationFingerprint: preflight.fingerprint,
+			archiveId: 'legacy-existing'
+		});
+
+		expect(result.archivePath).toBe(path.join(destinationPath, 'archives', 'legacy-existing'));
+		expect(await readFile(path.join(result.archivePath!, 'old-plugin.txt'), 'utf8')).toBe(
+			'existing payload'
+		);
+		const packageValue = JSON.parse(
+			await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8')
+		) as Record<string, unknown>;
+		expect(packageValue.hpath).toBe(result.resolvedPath);
 	});
 
 	it('reinstalls by cloning again when the installed destination has been deleted', async () => {
@@ -1186,7 +1259,6 @@ describe('Houdini plugin actions', () => {
 			manifestBlobSha
 		});
 		expect(result.message).toContain('MOPS v1.0.0');
-
 	});
 
 	it('allows advertised catalog tags without stale provenance', async () => {

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 	fetchHoudiniDiscoverySnapshot: vi.fn(),
 	installHoudiniPlugin: vi.fn(),
 	runHoudiniPluginAction: vi.fn(),
+	preflightPluginDestination: vi.fn(),
 	goto: vi.fn()
 }));
 
@@ -23,7 +24,8 @@ vi.mock('#lib/houdini/client.ts', () => ({
 	fetchHoudiniDiscovery: mocks.fetchHoudiniDiscovery,
 	fetchHoudiniDiscoverySnapshot: mocks.fetchHoudiniDiscoverySnapshot,
 	installHoudiniPlugin: mocks.installHoudiniPlugin,
-	runHoudiniPluginAction: mocks.runHoudiniPluginAction
+	runHoudiniPluginAction: mocks.runHoudiniPluginAction,
+	preflightPluginDestination: mocks.preflightPluginDestination
 }));
 
 vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
@@ -132,6 +134,13 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 	beforeEach(() => {
 		mocks.fetchHoudiniDiscoverySnapshot.mockResolvedValue(discovery);
 		mocks.fetchHoudiniDiscovery.mockResolvedValue(discovery);
+		mocks.preflightPluginDestination.mockResolvedValue({
+			destinationPath: 'C:/Users/test/Documents/HPM/plugins/houdini-tools',
+			fingerprint: '0'.repeat(64),
+			state: 'empty',
+			entries: [],
+			unsafeEntries: []
+		});
 		mocks.installHoudiniPlugin.mockImplementation(
 			(_request: unknown, signal: AbortSignal) =>
 				new Promise((_resolve, reject) => {
@@ -266,6 +275,8 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		render(PluginDiscoveryPage, { mode: 'configure' });
 
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await vi.waitFor(() => expect(mocks.preflightPluginDestination).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 300));
 		await page.getByRole('button', { name: 'Install plugin' }).click();
 
 		expect(installJobsState.jobs).toHaveLength(1);
@@ -289,6 +300,8 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
 		const installButton = page.getByRole('button', { name: 'Install plugin' });
 		await expect.element(installButton).toBeEnabled();
+		await vi.waitFor(() => expect(mocks.preflightPluginDestination).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 300));
 		await installButton.click();
 
 		expect(pluginDiscoveryState.installQueue).toHaveLength(1);

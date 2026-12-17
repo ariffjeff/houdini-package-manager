@@ -9,6 +9,11 @@ import { migratePluginConfigs } from './plugin-migrator.js';
 import { ingestPackageConfig, inspectPackageConfig } from '../../houdini/package-ingester.js';
 import { parseGithubRepositoryUrl } from '../plugin-discovery/github.js';
 import { resolvePluginRepository } from '../plugin-discovery/discovery.js';
+import {
+	preflightPluginDestination,
+	revalidatePluginDestination,
+	prepareExistingDestinationContents
+} from './destination-preflight.js';
 import type {
 	HoudiniInstall,
 	InstallPluginRequest,
@@ -60,6 +65,28 @@ export async function installHoudiniPlugin(
 	const installs = selectInstalls(current.installs, request);
 	if (!installs.length) throw new Error('No Houdini install matched the requested scope.');
 	const pluginRoot = path.normalize(request.destinationPath);
+	const destinationPreflight = await preflightPluginDestination({
+		destinationPath: pluginRoot,
+		repositoryUrl: plugin.repositoryUrl,
+		packageFile: plugin.packageFile
+	});
+	const verifiedDestinationPreflight = await revalidatePluginDestination(
+		request,
+		destinationPreflight,
+		plugin.repositoryUrl,
+		plugin.packageFile
+	);
+	if (
+		verifiedDestinationPreflight.state === 'unknown' &&
+		request.existingContentsAction !== 'archive'
+	) {
+		throw new Error('Existing unknown plugin contents require explicit archive approval.');
+	}
+	if (verifiedDestinationPreflight.state === 'collection-root') {
+		throw new Error(
+			'The selected destination appears to contain multiple plugin payloads. Choose the specific plugin folder.'
+		);
+	}
 	const selectedProvenance =
 		plugin.provenanceByVersion?.[request.version] ??
 		(request.version === plugin.pinnedCommit && plugin.pinnedCommit
@@ -86,6 +113,10 @@ export async function installHoudiniPlugin(
 		onProgress
 	);
 	const repositoryPath = provenance.payloadPath;
+	const existingDestinationResult = await prepareExistingDestinationContents(
+		{ ...request, resolvedCommit: provenance.commit },
+		verifiedDestinationPreflight
+	);
 	const manifestText =
 		request.correctedConfigText ??
 		(await readFile(path.join(repositoryPath, plugin.packageFile), 'utf8'));
@@ -202,6 +233,12 @@ export async function installHoudiniPlugin(
 		resolvedVersion: request.version,
 		resolvedCommit: provenance.commit,
 		resolvedPath: repositoryPath,
+		...(existingDestinationResult.archivePath
+			? { archivePath: existingDestinationResult.archivePath }
+			: {}),
+		...(existingDestinationResult.adoptedCommit
+			? { adoptedCommit: existingDestinationResult.adoptedCommit }
+			: {}),
 		payloads
 	};
 }
@@ -261,6 +298,27 @@ export function validateInstallPluginRequest(request: InstallPluginRequest): voi
 			!/^[0-9a-f]{7,64}$/i.test(request.resolvedCommit.trim()))
 	) {
 		throw new Error('A valid resolved plugin commit is required.');
+	}
+	if (
+		request.existingContentsAction !== undefined &&
+		request.existingContentsAction !== 'adopt-known-git' &&
+		request.existingContentsAction !== 'archive'
+	) {
+		throw new Error('A valid existing destination contents action is required.');
+	}
+	if (
+		request.destinationFingerprint !== undefined &&
+		(typeof request.destinationFingerprint !== 'string' ||
+			!/^[0-9a-f]{64}$/i.test(request.destinationFingerprint))
+	) {
+		throw new Error('A valid destination preflight fingerprint is required.');
+	}
+	if (
+		request.archiveId !== undefined &&
+		(typeof request.archiveId !== 'string' ||
+			!/^[a-z0-9][a-z0-9._-]{0,80}$/i.test(request.archiveId))
+	) {
+		throw new Error('A valid existing destination archive id is required.');
 	}
 	if (
 		!Array.isArray(request.installIds) ||

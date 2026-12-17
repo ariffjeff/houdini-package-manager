@@ -14,8 +14,12 @@
 		TriangleAlert
 	} from '@lucide/svelte';
 	import type { ActivationTarget } from '#lib/activation-map/types.ts';
-	import type { HoudiniInstall, PackageManifestPreflight } from '#lib/houdini/types.ts';
-	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import type {
+		HoudiniInstall,
+		PackageManifestPreflight,
+		PluginDestinationPreflight
+	} from '#lib/houdini/types.ts';
+	import { preflightPluginDestination, runHoudiniPluginAction } from '#lib/houdini/client.ts';
 	import ConfigFixesPanel from '#lib/live-json-editor/ConfigFixesPanel.svelte';
 	import PackageConfigControls from '#lib/live-json-editor/PackageConfigControls.svelte';
 	import ConfigPreviewPanel from '#lib/live-json-editor/ConfigPreviewPanel.svelte';
@@ -140,6 +144,11 @@
 	let livePathValidationValue = $state('');
 	let livePathValidationTimeout: number | null = null;
 	let livePathValidationRequest = 0;
+	let destinationPreflight = $state<PluginDestinationPreflight | null>(null);
+	let destinationPreflightStatus = $state<'idle' | 'checking' | 'ready' | 'error'>('idle');
+	let destinationPreflightRequest = 0;
+	let destinationPreflightTimeout: number | null = null;
+	let destinationPreflightError = $state('');
 	let applyConfigPreviewOpen = $state(false);
 	let observedApplyAddPathFix = false;
 	let observedApplyJsonSyntaxFix = false;
@@ -665,7 +674,46 @@
 		const snapshot = configureStateSnapshot();
 		if (snapshot) onConfigureStateChange?.(snapshot);
 		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
+		if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
 	});
+
+	function scheduleDestinationPreflight(explicitDestination?: string) {
+		if (mode !== 'install') return;
+		const destination = (explicitDestination ?? requestedDestination).trim();
+		if (!destination || !plugin.repositoryUrl) {
+			if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
+			destinationPreflightTimeout = null;
+			destinationPreflightRequest++;
+			destinationPreflight = null;
+			destinationPreflightStatus = 'idle';
+			destinationPreflightError = '';
+			return;
+		}
+		if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
+		destinationPreflightStatus = 'checking';
+		destinationPreflightError = '';
+		const requestId = ++destinationPreflightRequest;
+		destinationPreflightTimeout = window.setTimeout(() => {
+			destinationPreflightTimeout = null;
+			void preflightPluginDestination({
+				destinationPath: destination,
+				repositoryUrl: plugin.repositoryUrl!,
+				packageFile: draft.packageFile
+			})
+				.then((result) => {
+					if (requestId !== destinationPreflightRequest) return;
+					destinationPreflight = result;
+					destinationPreflightStatus = 'ready';
+				})
+				.catch((error) => {
+					if (requestId !== destinationPreflightRequest) return;
+					destinationPreflight = null;
+					destinationPreflightStatus = 'error';
+					destinationPreflightError =
+						error instanceof Error ? error.message : 'Destination preflight failed.';
+				});
+		}, 250);
+	}
 
 	function scheduleLivePathValidation(explicitText?: string) {
 		if (mode !== 'edit') return;
@@ -847,6 +895,9 @@
 		initialApplyPathAliasLocationFix = false;
 		initialMigrateLegacyPath = false;
 		scheduleLivePathValidation(draft.manifestText);
+		scheduleDestinationPreflight(
+			draft.destinationChoice === 'custom' ? draft.customDestination : draft.destinationChoice
+		);
 	}
 
 	function selectPackageFile(packageFile: string) {
@@ -867,6 +918,7 @@
 		manifestDestination = configuredDestination;
 		resetManifestCorrection(manifestText, configuredDestination);
 		resetManifestEditMode(manifestText);
+		scheduleDestinationPreflight(configuredDestination);
 	}
 
 	function updateManifestText(manifestText: string, preserveFixChoices = false) {
@@ -1123,12 +1175,16 @@
 				destinationChoice === 'custom' ? draft.customDestination : destinationChoice
 			)
 		);
+		scheduleDestinationPreflight(
+			destinationChoice === 'custom' ? draft.customDestination : destinationChoice
+		);
 	}
 
 	function resetCustomDestination() {
 		draft.destinationChoice = 'custom';
 		draft.customDestination = manifestDestination;
 		scheduleLivePathValidation(previewTextForDestination(manifestDestination));
+		scheduleDestinationPreflight(manifestDestination);
 	}
 
 	async function openHpmPluginFolder() {
@@ -1227,7 +1283,11 @@
 		if (
 			configurePageHasIssues ||
 			livePathValidationState === 'validating' ||
-			livePathValidationTimeout !== null
+			livePathValidationTimeout !== null ||
+			destinationPreflightStatus === 'checking' ||
+			destinationPreflightStatus === 'error' ||
+			destinationPreflight?.state === 'unknown' ||
+			destinationPreflight?.state === 'collection-root'
 		) {
 			applyConfigPreviewOpen = true;
 			return;
@@ -1236,7 +1296,14 @@
 	}
 
 	function confirmApplyConfig() {
-		if (livePathValidationState === 'validating' || !canInstall) return;
+		if (
+			livePathValidationState === 'validating' ||
+			destinationPreflightStatus === 'checking' ||
+			destinationPreflightStatus === 'error' ||
+			destinationPreflight?.state === 'collection-root' ||
+			!canInstall
+		)
+			return;
 		applyConfigPreviewOpen = false;
 		submitInstall();
 	}
@@ -1274,6 +1341,20 @@
 			destinationPath: requestedDestination,
 			includeHpmMetadata,
 			generatedConfigText: installPreviewText,
+			...(destinationPreflight?.state === 'known-git'
+				? {
+						existingContentsAction: 'adopt-known-git' as const,
+						destinationFingerprint: destinationPreflight.fingerprint
+					}
+				: destinationPreflight?.state === 'unknown'
+					? {
+							existingContentsAction: 'archive' as const,
+							destinationFingerprint: destinationPreflight.fingerprint,
+							archiveId: destinationPreflight.archivePlan?.archiveId
+						}
+					: destinationPreflight
+						? { destinationFingerprint: destinationPreflight.fingerprint }
+						: {}),
 			...(hasCorrectedManifest ? { correctedConfigText: correctedText } : {})
 		};
 		const options: InstallDialogOptions = {
@@ -1694,6 +1775,7 @@
 							onCustomDestinationChange={(value) => {
 								draft.customDestination = value;
 								scheduleLivePathValidation(previewTextForDestination(value));
+								scheduleDestinationPreflight(value);
 							}}
 							onActivateCustomDestination={activateCustomDestination}
 							onResetCustomDestination={resetCustomDestination}
@@ -2188,6 +2270,67 @@
 							</span>
 						</div>
 					</div>
+					{#if mode === 'install'}
+						<div
+							class={[
+								'apply-config-preview-process',
+								{
+									'is-warning':
+										destinationPreflightStatus === 'error' ||
+										destinationPreflight?.state === 'unknown' ||
+										destinationPreflight?.state === 'collection-root'
+								}
+							]}
+						>
+							{#if destinationPreflightStatus === 'checking'}
+								<span
+									class="apply-config-preview-spinner"
+									aria-label="Existing destination check running"
+								></span>
+							{:else if destinationPreflightStatus === 'error' || destinationPreflight?.state === 'unknown' || destinationPreflight?.state === 'collection-root'}
+								<TriangleAlert
+									size={18}
+									strokeWidth={2}
+									class="apply-config-preview-warning"
+									aria-label="Existing destination contents warning"
+								/>
+							{:else}
+								<Check
+									size={18}
+									strokeWidth={2}
+									class="apply-config-preview-success"
+									aria-label="Existing destination contents check complete"
+								/>
+							{/if}
+							<div>
+								<strong>Existing plugin contents</strong>
+								<span>
+									{#if destinationPreflightStatus === 'checking'}
+										Checking destination contents...
+									{:else if destinationPreflightStatus === 'error'}
+										{destinationPreflightError}
+									{:else if destinationPreflight?.state === 'unknown'}
+										Found {destinationPreflight.entries.length} existing item{destinationPreflight
+											.entries.length === 1
+											? ''
+											: 's'}; archive approval is required.
+									{:else if destinationPreflight?.state === 'collection-root'}
+										This folder appears to contain multiple plugin payloads. Choose the specific
+										plugin folder.
+									{:else if destinationPreflight?.state === 'known-git'}
+										Clean matching Git payload found
+										{destinationPreflight.git?.commit
+											? `at ${destinationPreflight.git.commit.slice(0, 12)}`
+											: ''}; it can be adopted.
+									{:else if destinationPreflight?.state === 'hpm-managed'}
+										Only HPM-managed directories were found.
+									{:else}
+										Destination is empty.
+									{/if}
+								</span>
+							</div>
+						</div>
+					{/if}
 					{#if configurePageHasIssues}
 						<div class="apply-config-preview-process is-warning">
 							<TriangleAlert
@@ -2230,19 +2373,31 @@
 							'dialog-primary-button',
 							{
 								'apply-config-preview-warning-button':
-									liveMissingPaths.length || configurePageHasIssues
+									liveMissingPaths.length ||
+									configurePageHasIssues ||
+									destinationPreflightStatus === 'error' ||
+									destinationPreflight?.state === 'unknown' ||
+									destinationPreflight?.state === 'collection-root'
 							}
 						]}
-						disabled={livePathValidationState === 'validating' || !canInstall}
+						disabled={livePathValidationState === 'validating' ||
+							destinationPreflightStatus === 'checking' ||
+							destinationPreflightStatus === 'error' ||
+							destinationPreflight?.state === 'collection-root' ||
+							!canInstall}
 						onclick={confirmApplyConfig}
 					>
-						{liveMissingPaths.length || configurePageHasIssues
-							? mode === 'edit'
-								? 'Apply anyway'
-								: 'Install anyway'
-							: mode === 'edit'
-								? 'Apply config'
-								: 'Install plugin'}
+						{destinationPreflight?.state === 'unknown'
+							? 'Archive existing contents and install'
+							: destinationPreflight?.state === 'collection-root'
+								? 'Choose a specific plugin folder'
+								: liveMissingPaths.length || configurePageHasIssues
+									? mode === 'edit'
+										? 'Apply anyway'
+										: 'Install anyway'
+									: mode === 'edit'
+										? 'Apply config'
+										: 'Install plugin'}
 					</button>
 				</div>
 			</dialog>

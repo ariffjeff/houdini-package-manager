@@ -77,7 +77,8 @@ vi.mock('#lib/activity/activity-history.svelte.ts', () => ({
 }));
 
 vi.mock('#lib/houdini/client.ts', () => ({
-	runHoudiniPluginAction: actionMock.runHoudiniPluginAction
+	runHoudiniPluginAction: actionMock.runHoudiniPluginAction,
+	preflightPluginDestination: vi.fn()
 }));
 
 function makeRecipe(

@@ -421,6 +421,14 @@
 							{#if job.resolvedCommit}
 								<p class="history-summary">Resolved commit {job.resolvedCommit.slice(0, 12)}</p>
 							{/if}
+							{#if job.adoptedCommit}
+								<p class="history-summary">
+									Adopted existing Git payload {job.adoptedCommit.slice(0, 12)}
+								</p>
+							{/if}
+							{#if job.archivePath}
+								<p class="history-summary">Archived existing contents at {job.archivePath}</p>
+							{/if}
 							{#if job.installLabels.length}
 								<p class="history-targets">
 									Houdini installations: {job.installLabels.join(', ')}

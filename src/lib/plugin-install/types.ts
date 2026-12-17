@@ -30,6 +30,9 @@ export type InstallDialogSelection = {
 	version: string;
 	resolvedCommit?: string;
 	resolvedPath?: string;
+	existingContentsAction?: 'adopt-known-git' | 'archive';
+	destinationFingerprint?: string;
+	archiveId?: string;
 	installIds: string[];
 	destinationPath: string;
 	includeHpmMetadata: boolean;

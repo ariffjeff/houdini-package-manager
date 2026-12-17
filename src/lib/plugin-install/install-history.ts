@@ -11,6 +11,8 @@ export type InstallHistoryItem = Omit<
 	destinationPath?: string;
 	resolvedCommit?: string;
 	resolvedPath?: string;
+	archivePath?: string;
+	adoptedCommit?: string;
 	startedAt?: string;
 	finishedAt?: string;
 	recipe?: InstallJobRecipe;
@@ -101,10 +103,10 @@ export function deriveInstallHistory(
 							: [],
 			destinationPath:
 				job.destinationPath || metadata?.destinationPath || recipe?.selection.destinationPath || '',
-			resolvedCommit:
-				job.resolvedCommit || recipe?.selection.resolvedCommit,
-			resolvedPath:
-				job.resolvedPath || recipe?.selection.resolvedPath,
+			resolvedCommit: job.resolvedCommit || recipe?.selection.resolvedCommit,
+			resolvedPath: job.resolvedPath || recipe?.selection.resolvedPath,
+			archivePath: job.archivePath,
+			adoptedCommit: job.adoptedCommit,
 			installLabels:
 				job.installLabels.length > 0 ? job.installLabels : (metadata?.installLabels ?? []),
 			message: job.message || metadata?.message || event?.detail || '',
