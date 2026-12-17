@@ -314,7 +314,7 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		expect(installJobsState.jobs[0]).toMatchObject({
 			pluginName: 'Demo Plugin',
 			version: 'v1.0.0',
-			destinationPath: 'C:/HPM/plugins/demo',
+			destinationPath: 'C:/Users/test/Documents/HPM/plugins/demo',
 			status: 'working'
 		});
 		expect(mocks.installHoudiniPlugin).toHaveBeenCalledOnce();
