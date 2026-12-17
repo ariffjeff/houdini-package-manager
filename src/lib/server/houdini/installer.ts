@@ -136,8 +136,14 @@ export async function installHoudiniPlugin(
 		);
 	}
 
+	onProgress?.({
+		stage: 'installing',
+		percentage: 0,
+		message: 'Installing package configuration…'
+	});
 	for (const install of installs) {
 		throwIfAborted(signal);
+		const installIndex = installs.indexOf(install);
 		const packageDirectory = await writableUserPackageDirectory(install);
 		await mkdir(packageDirectory, { recursive: true });
 		const existingTarget = current.targets.find(
@@ -151,6 +157,11 @@ export async function installHoudiniPlugin(
 			existingTarget?.packagePath ?? path.join(packageDirectory, plugin.packageFile);
 		await mkdir(path.dirname(packagePath), { recursive: true });
 		await writeManagedPackage(packagePath, ingestion.config, signal, ingestion.text);
+		onProgress?.({
+			stage: 'installing',
+			percentage: Math.round(((installIndex + 1) / installs.length) * 100),
+			message: `Installing package config ${installIndex + 1} of ${installs.length}…`
+		});
 	}
 
 	throwIfAborted(signal);

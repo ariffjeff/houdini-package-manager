@@ -88,6 +88,24 @@ describe('install job retry recipes', () => {
 		vi.clearAllMocks();
 	});
 
+	it('updates the reactive job state for progress callbacks', () => {
+		const job = startInstallJob({ ...createRecipe(), installs });
+		const callbacks = mockedRunPluginInstall.mock.calls[0][4]!;
+
+		callbacks.onProgress?.({
+			stage: 'downloading',
+			percentage: 47,
+			message: 'Receiving objects: 47%'
+		});
+
+		expect(installJobsState.jobs[0]).toMatchObject({
+			id: job.id,
+			stage: 'downloading',
+			percentage: 47,
+			message: 'Receiving objects: 47%'
+		});
+	});
+
 	it.each(['error', 'success'] as const)(
 		'starts a fresh job from the original recipe after a %s job',
 		(status) => {

@@ -1,8 +1,15 @@
 import { browser } from '$app/env';
 import { SvelteDate, SvelteMap } from 'svelte/reactivity';
-import type { HoudiniDiscoveryResponse, HoudiniInstall, InstallProgress } from '#lib/houdini/types.ts';
+import type {
+	HoudiniDiscoveryResponse,
+	HoudiniInstall,
+	InstallProgress
+} from '#lib/houdini/types.ts';
 import type { ActivityEventStatus, InstallActivityMetadata } from '#lib/activity/types.ts';
-import { activityHistoryState, recordActivityEvent } from '#lib/activity/activity-history.svelte.ts';
+import {
+	activityHistoryState,
+	recordActivityEvent
+} from '#lib/activity/activity-history.svelte.ts';
 import {
 	getActivityHistoryRetention,
 	initializeActivitySettings
@@ -122,7 +129,9 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 
 	const updateJob = (update: Partial<InstallJob>) => {
 		const activeJob = installJobsState.jobs.find((candidate) => candidate.id === id);
-		activeJob?.update?.(update);
+		if (!activeJob) return;
+		activeJob.update?.(update);
+		installJobsState.jobs = [...installJobsState.jobs];
 	};
 
 	const callbacks: InstallWorkflowCallbacks = {
