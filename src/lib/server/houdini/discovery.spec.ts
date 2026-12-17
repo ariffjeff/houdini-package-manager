@@ -26,11 +26,36 @@ import {
 	repositoryNameFromUrl,
 	loadHoudiniDiscoverySnapshot,
 	scanHoudiniWorkspace,
-	reconcileHpmMetadata
+	reconcileHpmMetadata,
+	inspectHpmMetadataStructure
 } from './discovery';
 import type { HoudiniScanRequest } from '../../houdini/types';
 
 describe('hconfig discovery parsing', () => {
+	it('flags non-standard HPM metadata structures', () => {
+		expect(inspectHpmMetadataStructure('not-an-object').valid).toBe(false);
+		expect(inspectHpmMetadataStructure({ managed: true, version: 'v1.12' }).valid).toBe(false);
+		expect(
+			inspectHpmMetadataStructure({
+				managed: true,
+				repository: 'https://github.com/example/plugin',
+				version: 'v1.12',
+				resolvedCommit: 'a1b2c3d',
+				resolvedPath: 'C:/plugins/plugin',
+				commit: 'legacy'
+			})
+		).toMatchObject({ valid: false });
+		expect(
+			inspectHpmMetadataStructure({
+				managed: true,
+				repository: 'https://github.com/example/plugin',
+				version: 'v1.12',
+				resolvedCommit: 'a1b2c3d',
+				resolvedPath: 'C:/plugins/plugin'
+			})
+		).toEqual({ valid: true, issues: [] });
+	});
+
 	it('treats live Git checkout metadata as authoritative over stale HPM metadata', () => {
 		const git = {
 			ref: 'v1.12',

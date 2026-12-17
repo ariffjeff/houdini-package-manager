@@ -23,6 +23,7 @@ export type KnownIssueContext = {
 	undefinedVariableReferences?: string[];
 	hpmMetadataStale?: boolean;
 	hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
+	hpmMetadataInvalid?: boolean;
 };
 
 export type TargetIssue = Pick<
@@ -36,6 +37,11 @@ export type TargetIssue = Pick<
 	| 'pathAliasConflict'
 	| 'pathAliasLocationIssue'
 	| 'undefinedVariableReferences'
+	| 'hpmMetadataStale'
+	| 'hpmMetadataInvalid'
+	| 'hpmMetadataSource'
+	| 'hpmMetadataStale'
+	| 'hpmMetadataInvalid'
 >;
 
 export type KnownIssueDefinition = {
@@ -82,6 +88,15 @@ export function undefinedVariableReferenceMessage(references: string[]): string 
 }
 
 export const knownIssueDefinitions: KnownIssueDefinition[] = [
+	{
+		kind: 'invalid-hpm-metadata',
+		summary: 'HPM metadata is not standard',
+		category: 'config',
+		appliesTo: (context) =>
+			hasKind(context, 'invalid-hpm-metadata') || Boolean(context.hpmMetadataInvalid),
+		message: () =>
+			'HPM metadata is not in the standard structure. Recommended action: use Refresh HPM metadata to replace it with managed, repository, version, resolvedCommit, and resolvedPath fields.'
+	},
 	{
 		kind: 'stale-hpm-metadata',
 		summary: 'HPM metadata differs from Git source',
@@ -261,6 +276,8 @@ export function targetIssueSummary(target: TargetIssue): string {
 	if (kinds.includes('deprecated-path')) return 'Config uses deprecated path key';
 	if (kinds.includes('removed-hpm-source')) return 'Plugin source not found';
 	if (kinds.includes('stale-hpm-metadata')) return 'HPM metadata differs from Git source';
+	if (kinds.includes('invalid-hpm-metadata')) return 'HPM metadata is not standard';
+	if (kinds.includes('invalid-hpm-metadata')) return 'HPM metadata is not standard';
 	return 'Package config needs review';
 }
 

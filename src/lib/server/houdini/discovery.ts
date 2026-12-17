@@ -53,6 +53,8 @@ type PackageConfig = {
 	stalePaths: string[];
 	hpmMetadataStale?: boolean;
 	hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
+	hpmMetadataInvalid?: boolean;
+	hpmMetadataIssues?: string[];
 	resolvedVersion?: string | null;
 	resolvedCommit?: string | null;
 	payloadPath?: string | null;
@@ -140,6 +142,47 @@ function commitsMatch(left: string, right: string): boolean {
 			(normalizedLeft.length < normalizedRight.length &&
 				normalizedRight.startsWith(normalizedLeft)))
 	);
+}
+
+const standardHpmMetadataKeys = new Set([
+	'managed',
+	'repository',
+	'version',
+	'resolvedCommit',
+	'resolvedPath'
+]);
+
+export function inspectHpmMetadataStructure(value: unknown): {
+	valid: boolean;
+	issues: string[];
+} {
+	if (value === undefined) return { valid: true, issues: [] };
+	if (!isRecord(value)) {
+		return {
+			valid: false,
+			issues: ['HPM metadata must be a JSON object.']
+		};
+	}
+
+	const issues: string[] = [];
+	if (value.managed !== true) issues.push('HPM metadata must set managed=true.');
+	if (typeof value.repository !== 'string' || !value.repository.trim())
+		issues.push('HPM metadata must include a repository URL.');
+	if (typeof value.version !== 'string' || !value.version.trim())
+		issues.push('HPM metadata must include a version.');
+	if (typeof value.resolvedCommit !== 'string' || !/^[0-9a-f]{7,64}$/i.test(value.resolvedCommit))
+		issues.push('HPM metadata must include a resolvedCommit.');
+	if (typeof value.resolvedPath !== 'string' || !value.resolvedPath.trim())
+		issues.push('HPM metadata must include a resolvedPath.');
+
+	const unexpectedKeys = Object.keys(value).filter((key) => !standardHpmMetadataKeys.has(key));
+	if (unexpectedKeys.length) {
+		issues.push(
+			`HPM metadata contains non-standard key${unexpectedKeys.length === 1 ? '' : 's'}: ${unexpectedKeys.join(', ')}.`
+		);
+	}
+
+	return { valid: issues.length === 0, issues };
 }
 
 export function reconcileHpmMetadata(
@@ -716,11 +759,19 @@ function buildDiscoveryResponse(
 			const packageConfig = packagesByInstall.get(install.id)?.get(plugin.id);
 			const resolvedStatus = resolvePackageTargetStatus(packageConfig);
 			const status =
-				packageConfig?.hpmMetadataStale && resolvedStatus === 'enabled'
+				(packageConfig?.hpmMetadataStale || packageConfig?.hpmMetadataInvalid) &&
+				resolvedStatus === 'enabled'
 					? 'warning'
 					: resolvedStatus;
 			const issues = [
 				...(packageConfig ? packageConfigIssueMessages(packageConfig) : []),
+				...(packageConfig?.hpmMetadataInvalid
+					? [
+							...((packageConfig.hpmMetadataIssues?.length
+								? packageConfig.hpmMetadataIssues
+								: ['HPM metadata is not in the standard structure.']) as string[])
+						]
+					: []),
 				...(packageConfig?.hpmMetadataStale
 					? [
 							'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
@@ -729,7 +780,8 @@ function buildDiscoveryResponse(
 			];
 			const issueKinds = [
 				...(packageConfig?.issueKinds ?? []),
-				...(packageConfig?.hpmMetadataStale ? ['stale-hpm-metadata' as const] : [])
+				...(packageConfig?.hpmMetadataStale ? ['stale-hpm-metadata' as const] : []),
+				...(packageConfig?.hpmMetadataInvalid ? ['invalid-hpm-metadata' as const] : [])
 			];
 
 			return {
@@ -747,6 +799,7 @@ function buildDiscoveryResponse(
 				payloadPath: packageConfig?.payloadPath ?? null,
 				hpmMetadataStale: packageConfig?.hpmMetadataStale ?? false,
 				hpmMetadataSource: packageConfig?.hpmMetadataSource ?? 'unknown',
+				hpmMetadataInvalid: packageConfig?.hpmMetadataInvalid ?? false,
 				packageFile: packageConfig?.plugin.packageFile ?? plugin.packageFile,
 				packagePath: packageConfig?.packagePath ?? null,
 				sourcePaths: packageConfig?.paths ?? [],
@@ -971,6 +1024,11 @@ async function readPackageConfigs(
 				.map((source) => source.path);
 			const versionInfo = resolvePluginVersion(entry.name, git);
 			const hpmMetadata = parsed?.hpm && isRecord(parsed.hpm) ? parsed.hpm : null;
+			const hpmMetadataStructure = inspectHpmMetadataStructure(
+				Object.prototype.hasOwnProperty.call(parsed ?? {}, 'hpm') ? parsed?.hpm : undefined
+			);
+			const hpmMetadataInvalid =
+				Object.prototype.hasOwnProperty.call(parsed ?? {}, 'hpm') && !hpmMetadataStructure.valid;
 			const managedVersion =
 				typeof hpmMetadata?.version === 'string' && hpmMetadata.version.trim()
 					? hpmMetadata.version.trim()
@@ -1048,6 +1106,8 @@ async function readPackageConfigs(
 				payloadPath,
 				hpmMetadataStale,
 				hpmMetadataSource,
+				hpmMetadataInvalid,
+				hpmMetadataIssues: hpmMetadataStructure.issues,
 				usesLegacyPath: parsed ? shouldWarnForLegacyPath(version, parsed) : false,
 				pathAliasConflict: parsed ? findPathAliasConflict(parsed) : null,
 				pathAliasLocationIssue,
@@ -1061,7 +1121,9 @@ async function readPackageConfigs(
 					usesLegacyPath: parsed ? shouldWarnForLegacyPath(version, parsed) : false,
 					pathAliasConflict: parsed ? findPathAliasConflict(parsed) : null,
 					pathAliasLocationIssue,
-					undefinedVariableReferences
+					undefinedVariableReferences,
+					hpmMetadataStale,
+					hpmMetadataInvalid
 				}),
 				sources: visibleSources,
 				error
@@ -1128,6 +1190,11 @@ function mergePackageConfigs(left: PackageConfig, right: PackageConfig): Package
 		resolvedCommit: left.resolvedCommit ?? right.resolvedCommit ?? null,
 		payloadPath: left.payloadPath ?? right.payloadPath ?? null,
 		hpmMetadataStale: left.hpmMetadataStale || right.hpmMetadataStale,
+		hpmMetadataInvalid: left.hpmMetadataInvalid || right.hpmMetadataInvalid,
+		hpmMetadataIssues: uniqueStrings([
+			...(left.hpmMetadataIssues ?? []),
+			...(right.hpmMetadataIssues ?? [])
+		]),
 		hpmMetadataSource:
 			left.hpmMetadataSource === 'git' || right.hpmMetadataSource === 'git'
 				? 'git'

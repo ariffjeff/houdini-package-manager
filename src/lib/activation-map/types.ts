@@ -31,6 +31,7 @@ export type ActivationTarget = {
 	payloadPath?: string | null;
 	hpmMetadataStale?: boolean;
 	hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
+	hpmMetadataInvalid?: boolean;
 	packageFile: string;
 	packagePath: string | null;
 	sourcePaths?: string[];

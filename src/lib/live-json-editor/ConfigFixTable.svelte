@@ -75,7 +75,7 @@
 							{:else}
 								<TriangleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
 							{/if}
-							<span>HPM metadata differs from the live Git checkout.</span>
+							<span>HPM metadata is stale or not in the standard structure.</span>
 						</div>
 					</td>
 					<td>

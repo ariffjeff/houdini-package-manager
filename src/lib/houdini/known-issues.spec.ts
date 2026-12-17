@@ -9,6 +9,34 @@ import {
 } from './known-issues';
 
 describe('known issue catalog', () => {
+	it('reports non-standard HPM metadata as an issue', () => {
+		const target = {
+			status: 'warning' as const,
+			hpmMetadataInvalid: true,
+			hpmMetadataSource: 'hpm' as const,
+			issueKinds: ['invalid-hpm-metadata'] as ['invalid-hpm-metadata']
+		};
+		expect(knownIssueKinds(target)).toContain('invalid-hpm-metadata');
+		expect(targetIssueSummary(target)).toBe('HPM metadata is not standard');
+		expect(targetIssueMessages(target)).toContain(
+			'HPM metadata is not in the standard structure. Recommended action: use Refresh HPM metadata to replace it with managed, repository, version, resolvedCommit, and resolvedPath fields.'
+		);
+	});
+
+	it('reports non-standard HPM metadata with an explicit refresh recommendation', () => {
+		const target = {
+			status: 'warning' as const,
+			hpmMetadataInvalid: true,
+			hpmMetadataSource: 'hpm' as const,
+			issueKinds: ['invalid-hpm-metadata'] as ['invalid-hpm-metadata']
+		};
+		expect(knownIssueKinds(target)).toContain('invalid-hpm-metadata');
+		expect(targetIssueSummary(target)).toBe('HPM metadata is not standard');
+		expect(targetIssueMessages(target)).toContain(
+			'HPM metadata is not in the standard structure. Recommended action: use Refresh HPM metadata to replace it with managed, repository, version, resolvedCommit, and resolvedPath fields.'
+		);
+	});
+
 	it('reports stale HPM metadata separately from live Git source data', () => {
 		const target = {
 			status: 'warning' as const,

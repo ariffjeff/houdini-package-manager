@@ -1134,7 +1134,7 @@
 			)
 		];
 		const staleHpmMetadata = relevantTargets.some(
-			(target: ActivationTarget) => target.hpmMetadataStale
+			(target: ActivationTarget) => target.hpmMetadataStale || target.hpmMetadataInvalid
 		);
 		const sourcePathFixCandidates = [
 			...new Set(

@@ -24,6 +24,7 @@ export type KnownIssueKind =
 	| 'invalid-package-json'
 	| 'warning'
 	| 'stale-hpm-metadata'
+	| 'invalid-hpm-metadata'
 	| 'incompatible';
 
 export type HoudiniScanRequest = {
@@ -145,6 +146,7 @@ export type HoudiniDiscoveryResponse = {
 		payloadPath?: string | null;
 		hpmMetadataStale?: boolean;
 		hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
+		hpmMetadataInvalid?: boolean;
 		packageFile: string;
 		packagePath: string | null;
 		sourcePaths?: string[];

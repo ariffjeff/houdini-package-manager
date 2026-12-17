@@ -224,8 +224,8 @@
 								<span>Refresh HPM metadata</span>
 							</label>
 							<p class="config-fix-description">
-								Replace stale repository, version, commit, and resolved path fields with the live
-								Git checkout values.
+								Replace malformed, legacy, or stale HPM metadata with the standard live Git fields:
+								managed, repository, version, resolvedCommit, and resolvedPath.
 							</p>
 						</div>
 					{/if}
