@@ -41,6 +41,12 @@ After completing the code, ask the user if they want a playground link. Only cal
 - When a specialist is required, keep its objective to the affected component and exact test. Use synchronous execution for small changes; reserve background work for substantial independent tasks. If background work is used, do not poll repeatedly—wait for its completion notification and read once.
 - Report approximate phase timings from available tool timestamps. Do not add extra commands solely to time work, and state when a tool hides its internal duration.
 
+## Tests
+
+Use hardcoded fixtures when useful, but keep expected results independent of the code under test.
+Tests must verify intended behavior rather than implementation details or whether the implementation produces a self-consistent result.
+Update tests only when the intended behavior changes—not merely to make an implementation pass.
+
 ## Git commit message
 
 At the end of every response you give to the user when you make code changes, provide a short git commit message summarizing the changes for the user to copy.
