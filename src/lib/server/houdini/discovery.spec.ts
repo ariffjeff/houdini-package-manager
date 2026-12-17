@@ -340,6 +340,30 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		);
 	});
 
+	it('preserves sibling versioned sources when merging a plugin', () => {
+		const first = path.join(os.tmpdir(), 'HPM', 'plugins', 'mops', 'versions', '1111111');
+		const second = path.join(os.tmpdir(), 'HPM', 'plugins', 'mops', 'versions', '2222222');
+		const merged = mergePluginSources([
+			{
+				path: first,
+				exists: true,
+				version: 'v1.0.0',
+				versionSource: 'git',
+				gitCommit: '1111111111111111111111111111111111111111'
+			},
+			{
+				path: second,
+				exists: true,
+				version: 'v2.0.0',
+				versionSource: 'git',
+				gitCommit: '2222222222222222222222222222222222222222'
+			}
+		]);
+
+		expect(merged.map((source) => source.path)).toEqual([first, second]);
+		expect(merged.map((source) => source.version)).toEqual(['v1.0.0', 'v2.0.0']);
+	});
+
 	it('groups source paths, versions, and official origins for one plugin', () => {
 		const missingPath = path.join(os.tmpdir(), 'hpm-missing-mops');
 		const customPath = path.join(os.tmpdir(), 'custom-mops');
@@ -450,10 +474,7 @@ CUSTOM_HOUDINI_VAR := 'custom'
 	it('parses local tag dates for version labels', () => {
 		expect(
 			parseGitTagDates(
-				[
-					'v1.12\t2026-12-10T10:30:00+00:00',
-					'v1.11\t2026-11-01T09:15:00+00:00'
-				].join('\n')
+				['v1.12\t2026-12-10T10:30:00+00:00', 'v1.11\t2026-11-01T09:15:00+00:00'].join('\n')
 			)
 		).toEqual({
 			'v1.12': '2026-12-10T10:30:00+00:00',

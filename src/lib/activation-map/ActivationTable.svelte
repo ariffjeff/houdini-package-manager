@@ -87,6 +87,9 @@
 								{#if target?.artifactVersion}
 									<small>{target.artifactVersion}</small>
 								{/if}
+								{#if target?.resolvedCommit}
+									<small>{target.resolvedCommit.slice(0, 12)}</small>
+								{/if}
 							</div>
 						</td>
 					{/each}

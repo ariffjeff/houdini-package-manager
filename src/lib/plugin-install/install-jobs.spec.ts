@@ -106,6 +106,41 @@ describe('install job retry recipes', () => {
 		});
 	});
 
+	it('preserves a resolved payload commit for retry recipes', () => {
+		const job = startInstallJob({ ...createRecipe(), installs });
+		const callbacks = mockedRunPluginInstall.mock.calls[0][4]!;
+		const resolvedCommit = '1111111111111111111111111111111111111111';
+		const resolvedPath = 'C:/HPM/plugins/demo/versions/1111111111111111111111111111111111111111';
+		callbacks.onResult?.({
+			message: 'Installed Demo Plugin.',
+			discovery: {} as HoudiniDiscoveryResponse,
+			resolvedVersion: 'v1.4.2',
+			resolvedCommit,
+			resolvedPath,
+			payloads: [
+				{
+					installId: 'houdini:20.5',
+					packagePath: 'C:/Houdini/packages/Demo.json',
+					payloadPath: resolvedPath,
+					resolvedCommit,
+					resolvedVersion: 'v1.4.2'
+				}
+			]
+		});
+
+		expect(job.resolvedCommit).toBe(resolvedCommit);
+		expect(job.resolvedPath).toBe(resolvedPath);
+		job.status = 'success';
+		job.stage = 'complete';
+		const retry = retryInstallJob(job.id);
+		expect(retry?.resolvedCommit).toBe(resolvedCommit);
+		expect(retry?.resolvedPath).toBe(resolvedPath);
+		expect(mockedRunPluginInstall.mock.calls[1][1]).toMatchObject({
+			resolvedCommit,
+			resolvedPath
+		});
+	});
+
 	it.each(['error', 'success'] as const)(
 		'starts a fresh job from the original recipe after a %s job',
 		(status) => {

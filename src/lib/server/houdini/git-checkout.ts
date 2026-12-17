@@ -118,9 +118,7 @@ export async function ensureGitCheckout(
 		['rev-parse', manifestCommitPath],
 		signal
 	);
-	const verifiedCommit = Boolean(
-		pinnedCommit && checkedOutCommit.toLowerCase() === pinnedCommit.toLowerCase()
-	);
+	const verifiedCommit = Boolean(pinnedCommit && commitsMatch(checkedOutCommit, pinnedCommit));
 	const verifiedManifest = Boolean(
 		manifestBlobSha && checkedOutManifest.toLowerCase() === manifestBlobSha.toLowerCase()
 	);
@@ -376,6 +374,20 @@ function throwIfAborted(signal?: AbortSignal): void {
 	if (signal?.aborted) {
 		throw new DOMException('Plugin installation was cancelled.', 'AbortError');
 	}
+}
+
+function commitsMatch(left: string, right: string): boolean {
+	const normalizedLeft = left.trim().toLowerCase();
+	const normalizedRight = right.trim().toLowerCase();
+	return Boolean(
+		normalizedLeft &&
+		normalizedRight &&
+		(normalizedLeft === normalizedRight ||
+			(normalizedRight.length < normalizedLeft.length &&
+				normalizedLeft.startsWith(normalizedRight)) ||
+			(normalizedLeft.length < normalizedRight.length &&
+				normalizedRight.startsWith(normalizedLeft)))
+	);
 }
 
 async function hasEntries(directory: string): Promise<boolean> {

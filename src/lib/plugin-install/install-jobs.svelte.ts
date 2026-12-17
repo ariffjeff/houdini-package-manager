@@ -109,6 +109,8 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		pluginId: options.plugin.id,
 		pluginName: options.plugin.name,
 		version: options.selection.version,
+		resolvedCommit: options.selection.resolvedCommit,
+		resolvedPath: options.selection.resolvedPath,
 		installIds: [...options.selection.installIds],
 		destinationPath: options.selection.destinationPath,
 		installLabels,

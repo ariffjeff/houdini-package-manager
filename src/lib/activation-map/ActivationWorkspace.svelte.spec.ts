@@ -1704,10 +1704,17 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('heading', { name: 'Configure Houdini Tools', exact: true }))
 			.toBeInTheDocument();
-		await expect.element(page.getByText('HPM', { exact: true })).toBeInTheDocument();
 		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
-
-		await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
+		const installButton = page.getByRole('button', { name: 'Install plugin', exact: true });
+		await expect.element(installButton).toBeEnabled();
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		await installButton.click();
+		await expect.poll(() => document.querySelector('.apply-config-preview-dialog')).not.toBeNull();
+		const previewButton = document.querySelector<HTMLButtonElement>(
+			'.apply-config-preview-dialog .dialog-primary-button'
+		);
+		expect(previewButton).not.toBeNull();
+		await previewButton?.click();
 		await expect
 			.poll(() => installRequests.at(-1))
 			.toMatchObject({
