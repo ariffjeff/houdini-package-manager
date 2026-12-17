@@ -766,11 +766,7 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		const payloadPath = path.join(
-			destinationPath,
-			'versions',
-			'0000000000000000000000000000000000000000'
-		);
+		const payloadPath = path.join(destinationPath, 'versions', '0000000-v1.0.0');
 		expect(result.message).toContain('AJTools v1.0.0 installed');
 		expect(result.resolvedCommit).toBe('0000000000000000000000000000000000000000');
 		expect(result.resolvedPath).toBe(path.normalize(payloadPath));
@@ -882,8 +878,16 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		const firstPayload = path.join(destinationPath, 'versions', firstCommit);
-		const secondPayload = path.join(destinationPath, 'versions', secondCommit);
+		const firstPayload = path.join(
+			destinationPath,
+			'versions',
+			`${firstCommit.slice(0, 7)}-v1.0.0`
+		);
+		const secondPayload = path.join(
+			destinationPath,
+			'versions',
+			`${secondCommit.slice(0, 7)}-v2.0.0`
+		);
 		const firstConfig = JSON.parse(
 			await readFile(path.join(firstPackageDirectory, 'MOPS.json'), 'utf8')
 		) as Record<string, unknown>;
@@ -1007,11 +1011,7 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		const payloadPath = path.join(
-			destinationPath,
-			'versions',
-			'0000000000000000000000000000000000000000'
-		);
+		const payloadPath = path.join(destinationPath, 'versions', '0000000-v1.0.0');
 		const cloneCall = childProcessMocks.execFile.mock.calls.find(
 			(call) => call[0] === 'git' && call[1]?.[0] === 'clone'
 		);
@@ -1592,11 +1592,7 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		const payloadPath = path.join(
-			destinationPath,
-			'versions',
-			'0000000000000000000000000000000000000000'
-		);
+		const payloadPath = path.join(destinationPath, 'versions', '0000000-v1.0.0');
 		expect(JSON.parse(await readFile(packagePath, 'utf8'))).toMatchObject({
 			enable: true,
 			custom: true,

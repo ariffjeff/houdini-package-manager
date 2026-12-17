@@ -9,6 +9,7 @@ import type {
 	PluginDestinationPreflight,
 	PluginDestinationPreflightRequest
 } from '../../houdini/types.js';
+import { versionPayloadDestination, versionPayloadRoot } from './git-checkout.js';
 
 const execFileAsync = promisify(execFile);
 const reservedEntryNames = new Set([
@@ -191,11 +192,12 @@ async function adoptKnownGitPayload(
 	const pluginRoot = path.normalize(request.destinationPath);
 	const existingCommit = commit.toLowerCase();
 	const selectedCommit = request.resolvedCommit?.trim().toLowerCase();
-	const versionsDirectory = path.join(pluginRoot, 'versions');
+	const versionsDirectory = versionPayloadRoot(pluginRoot);
+	const adoptedPayloadPath = versionPayloadDestination(pluginRoot, existingCommit, request.version);
 	await mkdir(versionsDirectory, { recursive: true });
 
 	if (selectedCommit === existingCommit) {
-		const payloadPath = path.join(versionsDirectory, existingCommit);
+		const payloadPath = adoptedPayloadPath;
 		await mkdir(payloadPath, { recursive: true });
 		for (const entry of await readdir(pluginRoot, { withFileTypes: true })) {
 			if (reservedEntryNames.has(entry.name.toLowerCase()) || entry.name === '.git') continue;
@@ -216,7 +218,7 @@ async function adoptKnownGitPayload(
 		return { adoptedCommit: existingCommit };
 	}
 
-	const payloadPath = path.join(versionsDirectory, existingCommit);
+	const payloadPath = adoptedPayloadPath;
 	if (await pathExists(payloadPath)) {
 		throw new Error(
 			`Cannot adopt existing commit ${existingCommit} because that payload folder already exists.`

@@ -55,7 +55,7 @@ export async function runPluginAction(
 			plugin.sources?.filter(
 				(candidate) =>
 					candidate.exists &&
-					/[\\/]versions[\\/][0-9a-f]{7,64}(?:[\\/]|$)/i.test(candidate.path)
+					/[\\/]versions[\\/][0-9a-f]{7,64}(?:-[^\\/]+)?(?:[\\/]|$)/i.test(candidate.path)
 			) ?? [];
 		if (versionSources.length === 1) {
 			await openPath(versionSources[0].path);
@@ -402,14 +402,14 @@ async function openHpmPluginFolder(
 	await mkdir(pluginsDirectory, { recursive: true });
 	const pluginDirectory = path.join(pluginsDirectory, pluginSlug);
 	const targetConfig = current.targets?.find(
-		(target) =>
-			target.pluginId === request.pluginId && target.installId === request.installId
+		(target) => target.pluginId === request.pluginId && target.installId === request.installId
 	);
 	const payloadPath =
 		targetConfig?.payloadPath && (await isDirectory(targetConfig.payloadPath))
 			? path.normalize(targetConfig.payloadPath)
 			: null;
-	const target = payloadPath ?? ((await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory);
+	const target =
+		payloadPath ?? ((await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory);
 	await openPath(target);
 	return {
 		message: payloadPath

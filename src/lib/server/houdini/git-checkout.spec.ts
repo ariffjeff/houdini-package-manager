@@ -8,6 +8,7 @@ import {
 	ensureGitCheckout,
 	ensureVersionedGitCheckout,
 	parseGitProgressLine,
+	sanitizeVersionFolderTag,
 	versionPayloadDestination
 } from './git-checkout.js';
 
@@ -42,6 +43,18 @@ async function createRepository(
 	await git(repository, ['tag', 'v1.0.0']);
 	return { repository, commit: await git(repository, ['rev-parse', 'HEAD']) };
 }
+
+describe('version payload folder names', () => {
+	it('puts the short commit first and appends a sanitized tag', () => {
+		expect(sanitizeVersionFolderTag('v1.12')).toBe('v1.12');
+		expect(sanitizeVersionFolderTag('release / 1.12')).toBe('release-1.12');
+		expect(sanitizeVersionFolderTag('1a2b3c4d5e')).toBe('');
+		expect(sanitizeVersionFolderTag('main')).toBe('');
+		expect(versionPayloadDestination('/plugins/MOPS', '1a2b3c4d5e6789', 'v1.12')).toBe(
+			path.join('/plugins/MOPS', 'versions', '1a2b3c4-v1.12')
+		);
+	});
+});
 
 describe('parseGitProgressLine', () => {
 	it('parses Git object transfer progress', () => {
@@ -200,7 +213,11 @@ describe('parseGitProgressLine', () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-versioned-payloads-'));
 		temporaryDirectories.push(root);
 		const source = await createRepository(root, 'source');
-		await writeFile(path.join(source.repository, 'Package.json'), '{"hpath":"$TEST","version":"2"}\n', 'utf8');
+		await writeFile(
+			path.join(source.repository, 'Package.json'),
+			'{"hpath":"$TEST","version":"2"}\n',
+			'utf8'
+		);
 		await git(source.repository, ['add', 'Package.json']);
 		await git(source.repository, ['commit', '-m', 'second version']);
 		await git(source.repository, ['tag', 'v2.0.0']);
@@ -227,9 +244,9 @@ describe('parseGitProgressLine', () => {
 		);
 
 		expect(first.commit).not.toBe(commitTwo);
-		expect(first.payloadPath).toBe(versionPayloadDestination(pluginRoot, first.commit));
+		expect(first.payloadPath).toBe(versionPayloadDestination(pluginRoot, first.commit, 'v1.0.0'));
 		expect(second.commit).toBe(commitTwo);
-		expect(second.payloadPath).toBe(versionPayloadDestination(pluginRoot, second.commit));
+		expect(second.payloadPath).toBe(versionPayloadDestination(pluginRoot, second.commit, 'v2.0.0'));
 		expect(await stat(first.payloadPath).then((details) => details.isDirectory())).toBe(true);
 		expect(await stat(second.payloadPath).then((details) => details.isDirectory())).toBe(true);
 		expect(await readFile(path.join(second.payloadPath, 'Package.json'), 'utf8')).toContain(

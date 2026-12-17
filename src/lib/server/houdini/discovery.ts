@@ -914,20 +914,18 @@ async function readPackageConfigs(
 				typeof hpmMetadata?.resolvedPath === 'string' && hpmMetadata.resolvedPath.trim()
 					? path.normalize(hpmMetadata.resolvedPath)
 					: (existingPaths.find((sourcePath) =>
-							/[\\/]versions[\\/][0-9a-f]{7,64}(?:[\\/]|$)/i.test(sourcePath)
+							/[\\/]versions[\\/][0-9a-f]{7,64}(?:-[^\\/]+)?(?:[\\/]|$)/i.test(sourcePath)
 						) ?? null);
 			const resolvedVersion =
 				managedVersion ??
 				(git?.ref && git.ref !== 'git' ? git.ref : null) ??
 				(versionInfo.version !== 'Unversioned' ? versionInfo.version : null);
-			const installedVersions = uniqueStrings(
-				[
-					...(managedVersion ? [managedVersion] : []),
-					...sourceRecords
-						.filter((source) => source.exists && source.version)
-						.map((source) => source.version as string)
-				]
-			);
+			const installedVersions = uniqueStrings([
+				...(managedVersion ? [managedVersion] : []),
+				...sourceRecords
+					.filter((source) => source.exists && source.version)
+					.map((source) => source.version as string)
+			]);
 			const availableVersions = uniqueStrings(
 				sourceRecords.flatMap((source) => source.availableVersions ?? [])
 			);

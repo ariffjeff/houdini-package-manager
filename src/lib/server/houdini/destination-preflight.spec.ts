@@ -152,7 +152,12 @@ describe('plugin destination preflight', () => {
 		expect(result.adoptedCommit).toBe(payload.commit);
 		expect(
 			await readFile(
-				path.join(payload.destination, 'versions', payload.commit, 'Package.json'),
+				path.join(
+					payload.destination,
+					'versions',
+					`${payload.commit.slice(0, 7)}-v1.0.0`,
+					'Package.json'
+				),
 				'utf8'
 			)
 		).toBe('{"hpath":"$TEST"}\n');

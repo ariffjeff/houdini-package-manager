@@ -148,12 +148,32 @@ export function versionPayloadRoot(pluginRoot: string): string {
 	return path.join(path.normalize(pluginRoot), 'versions');
 }
 
-export function versionPayloadDestination(pluginRoot: string, commit: string): string {
+export function sanitizeVersionFolderTag(version: string): string {
+	const trimmed = version.trim();
+	if (!trimmed) return '';
+	if (/^[0-9a-f]{7,64}$/i.test(trimmed)) return '';
+	if (/^(main|master)$/i.test(trimmed)) return '';
+	if (/^.+-\d+-g[0-9a-f]+(?:-dirty)?$/i.test(trimmed)) return '';
+	return trimmed
+		.replace(/[^a-z0-9_.+-]+/gi, '-')
+		.replace(/^[.-]+|[.-]+$/g, '')
+		.replace(/-{2,}/g, '-')
+		.slice(0, 80);
+}
+
+export function versionPayloadDestination(
+	pluginRoot: string,
+	commit: string,
+	version?: string
+): string {
 	const normalizedCommit = commit.trim().toLowerCase();
 	if (!/^[0-9a-f]{7,64}$/i.test(normalizedCommit)) {
 		throw new Error(`Cannot use resolved Git commit ${commit || '(empty)'} as a payload folder.`);
 	}
-	return path.join(versionPayloadRoot(pluginRoot), normalizedCommit);
+	const shortCommit = normalizedCommit.slice(0, 7);
+	const sanitizedTag = version ? sanitizeVersionFolderTag(version) : '';
+	const folderName = sanitizedTag ? `${shortCommit}-${sanitizedTag}` : shortCommit;
+	return path.join(versionPayloadRoot(pluginRoot), folderName);
 }
 
 const payloadCheckoutLocks = new Map<string, Promise<void>>();
@@ -189,7 +209,7 @@ export async function ensureVersionedGitCheckout(
 			throw new Error(`Cannot determine the resolved commit for ${version}.`);
 		}
 
-		const payloadPath = versionPayloadDestination(normalizedPluginRoot, staging.commit);
+		const payloadPath = versionPayloadDestination(normalizedPluginRoot, staging.commit, version);
 		const payload = await withPayloadCheckoutLock(payloadPath, async () => {
 			if (await isDirectory(payloadPath)) {
 				await rm(incomingPath, { recursive: true, force: true });
