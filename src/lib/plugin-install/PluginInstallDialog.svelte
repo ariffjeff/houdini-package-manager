@@ -367,19 +367,18 @@
 				kind: 'changed'
 			});
 		}
-		if (manifestFixState.applyHpmMetadataRefresh) {
-			changes.push({
-				label: 'Refresh HPM metadata',
-				controllerId: 'hpm-metadata',
-				kind: 'changed'
-			});
-		}
 		if (
 			(mode === 'install' && includeHpmMetadata) ||
-			(mode === 'edit' && (includeHpmMetadata !== initialIncludeHpmMetadata || hpmMetadataChanged))
+			(mode === 'edit' &&
+				(includeHpmMetadata !== initialIncludeHpmMetadata ||
+					hpmMetadataChanged ||
+					(includeHpmMetadata && manifestFixState.applyHpmMetadataRefresh)))
 		) {
 			changes.push({
-				label: 'HPM metadata',
+				label:
+					includeHpmMetadata && manifestFixState.applyHpmMetadataRefresh
+						? 'Refresh HPM metadata'
+						: 'HPM metadata',
 				controllerId: 'hpm-metadata',
 				kind:
 					mode === 'install'
@@ -638,7 +637,9 @@
 			unresolvedConfigIssueCount > 0 ||
 			generatedConfigWarnings.length > 0 ||
 			liveMissingPaths.length > 0 ||
-			(manifestFixState.staleHpmMetadata && !manifestFixState.applyHpmMetadataRefresh) ||
+			(includeHpmMetadata &&
+				manifestFixState.staleHpmMetadata &&
+				!manifestFixState.applyHpmMetadataRefresh) ||
 			selectedInstallCount === 0
 	);
 
@@ -1023,6 +1024,7 @@
 					!Array.isArray(initialConfig.hpm)
 				: true;
 		hpmMetadataChanged = false;
+		manifestFixState.applyHpmMetadataRefresh = false;
 		resetManifestCorrection(draft.manifestTextInitial, requestedDestination);
 		resetManifestEditMode(draft.manifestTextInitial);
 		manifestFixState.applyPathAliasLocationFix = false;
@@ -1823,6 +1825,9 @@
 									onchange={(event) => {
 										includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
 										hpmMetadataChanged = includeHpmMetadata !== initialIncludeHpmMetadata;
+										if (!includeHpmMetadata) {
+											manifestFixState.applyHpmMetadataRefresh = false;
+										}
 									}}
 								/>
 								<span class="install-manifest-control-rail-mark" aria-hidden="true"></span>

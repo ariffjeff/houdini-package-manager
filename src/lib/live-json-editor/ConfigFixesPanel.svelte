@@ -79,6 +79,7 @@
 						checked={includeHpmMetadata}
 						onchange={(event) => {
 							includeHpmMetadata = (event.currentTarget as HTMLInputElement).checked;
+							if (!includeHpmMetadata) state.applyHpmMetadataRefresh = false;
 							onHpmMetadataChange?.(includeHpmMetadata);
 						}}
 						{disabled}
@@ -90,7 +91,8 @@
 	{/if}
 	<ConfigFixTable
 		bind:state
-		disabled={fixesDisabled}
+		disabled={fixesDisabled || !includeHpmMetadata}
+		{includeHpmMetadata}
 		{idPrefix}
 		{manifestIssues}
 		{manifestUninspected}
@@ -188,7 +190,7 @@
 		</div>
 
 		<div class="config-fix-controls">
-			{#if state.staleHpmMetadata || state.sourcePathFixCandidates.length || state.pathAliasConflict || state.pathAliasLocationIssue || state.config.path !== undefined}
+			{#if (state.staleHpmMetadata && includeHpmMetadata) || state.sourcePathFixCandidates.length || state.pathAliasConflict || state.pathAliasLocationIssue || state.config.path !== undefined}
 				<div class="config-fixes-section" aria-labelledby={`${idPrefix}-config-fixes-title`}>
 					<div class="config-fixes-heading">
 						<div>
@@ -196,7 +198,7 @@
 							<p>Choose which detected fixes to apply when saving.</p>
 						</div>
 					</div>
-					{#if state.staleHpmMetadata}
+					{#if state.staleHpmMetadata && includeHpmMetadata}
 						<div
 							class="config-fix-option"
 							role="button"
@@ -217,7 +219,7 @@
 								<input
 									type="checkbox"
 									bind:checked={state.applyHpmMetadataRefresh}
-									disabled={fixesDisabled}
+									disabled={fixesDisabled || !includeHpmMetadata}
 								/>
 								<span>Refresh HPM metadata</span>
 							</label>

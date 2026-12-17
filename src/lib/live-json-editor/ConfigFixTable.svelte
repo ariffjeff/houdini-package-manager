@@ -11,6 +11,7 @@
 		manifestUninspected?: boolean;
 		manifestDraftError?: string;
 		highlightedControllerId?: string | null;
+		includeHpmMetadata?: boolean;
 	};
 
 	let {
@@ -20,7 +21,8 @@
 		manifestIssues = [],
 		manifestUninspected = false,
 		manifestDraftError = '',
-		highlightedControllerId = null
+		highlightedControllerId = null,
+		includeHpmMetadata = true
 	}: Props = $props();
 
 	function issueFix(issue: PackageConfigIssue): string {
@@ -64,7 +66,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#if state.staleHpmMetadata}
+			{#if state.staleHpmMetadata && includeHpmMetadata}
 				<tr>
 					<td>
 						<div class="config-table-issue">
@@ -78,7 +80,11 @@
 					</td>
 					<td>
 						<label class="config-fix-toggle">
-							<input type="checkbox" bind:checked={state.applyHpmMetadataRefresh} {disabled} />
+							<input
+								type="checkbox"
+								bind:checked={state.applyHpmMetadataRefresh}
+								disabled={disabled || !includeHpmMetadata}
+							/>
 							<span>Refresh HPM metadata</span>
 						</label>
 					</td>

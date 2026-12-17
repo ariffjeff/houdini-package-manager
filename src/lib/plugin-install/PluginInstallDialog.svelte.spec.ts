@@ -146,6 +146,11 @@ describe('PluginInstallDialog.svelte', () => {
 			.toBeChecked();
 		await refreshToggle!.click();
 		await expect.element(refreshToggle!).toBeChecked();
+		await page.getByRole('checkbox', { name: 'HPM Metadata', exact: true }).click();
+		await expect
+			.element(page.getByRole('checkbox', { name: 'HPM Metadata', exact: true }))
+			.not.toBeChecked();
+		await expect.element(refreshToggle!).not.toBeChecked();
 	});
 
 	it('sorts edit-mode tags numerically and marks the highest tag latest', async () => {
