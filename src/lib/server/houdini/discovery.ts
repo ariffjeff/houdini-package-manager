@@ -723,7 +723,7 @@ function buildDiscoveryResponse(
 				...(packageConfig ? packageConfigIssueMessages(packageConfig) : []),
 				...(packageConfig?.hpmMetadataStale
 					? [
-							'Package config HPM metadata differs from the live Git checkout; the live source path is authoritative.'
+							'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
 						]
 					: [])
 			];

@@ -688,14 +688,6 @@
 									{target.artifactVersion ?? 'Version unresolved'}
 								</span>
 							{/if}
-							{#if target.hpmMetadataStale}
-								<small
-									class="target-plugin-version-stale"
-									data-tooltip="HPM metadata differs from the live Git checkout"
-								>
-									HPM metadata stale
-								</small>
-							{/if}
 							{#if !sourcePaths.length}
 								<small class="target-plugin-location">No plugin source configured</small>
 							{/if}
@@ -1682,19 +1674,6 @@
 		background: rgba(211, 155, 56, 0.16);
 		color: #f1cf7e;
 		outline: none;
-	}
-
-	.target-plugin-version-stale {
-		margin-top: 2px;
-		padding: 2px 5px;
-		border: 1px solid rgba(240, 138, 36, 0.5);
-		border-radius: 4px;
-		background: rgba(240, 138, 36, 0.1);
-		color: #f0b66e;
-		font-size: 10px;
-		font-weight: 700;
-		line-height: 1.2;
-		text-transform: uppercase;
 	}
 
 	.target-plugin-version::after {

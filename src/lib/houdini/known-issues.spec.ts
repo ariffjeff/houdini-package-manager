@@ -18,6 +18,9 @@ describe('known issue catalog', () => {
 		};
 		expect(knownIssueKinds(target)).toContain('stale-hpm-metadata');
 		expect(targetIssueSummary(target)).toBe('HPM metadata differs from Git source');
+		expect(targetIssueMessages(target)).toContain(
+			'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
+		);
 	});
 
 	it('describes all path alias dependency states', () => {
