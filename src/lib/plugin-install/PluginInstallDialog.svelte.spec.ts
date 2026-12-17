@@ -19,6 +19,67 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
+const autofixIssuePairs = [
+	{
+		fix: /Refresh HPM metadata/i,
+		issue: /HPM metadata/i
+	},
+	{
+		fix: /Normalize path alias locations/i,
+		issue: /(?:path alias|alias location)/i
+	},
+	{
+		fix: /Restore source path from another config/i,
+		issue: /(?:missing source|source path|removed HPM source)/i
+	},
+	{
+		fix: /(?:Fix|Resolve) duplicate path aliases/i,
+		issue: /(?:duplicate aliases|duplicate path aliases|path alias conflict)/i
+	},
+	{
+		fix: /Replace with/i,
+		issue: /(?:deprecated path|legacy path)/i
+	},
+	{
+		fix: /Enable Path key/i,
+		issue: /(?:no standard Houdini package keys|unrecognized config)/i
+	},
+	{
+		fix: /Insert missing comma separators/i,
+		issue: /(?:JSON syntax|missing comma|corrected manifest)/i
+	}
+] as const;
+
+function assertUnresolvedAutofixIssuePairing() {
+	const issueList = document.querySelector<HTMLElement>('[data-testid="config-issues-list"]');
+	expect(issueList).not.toBeNull();
+	const issueText = issueList?.textContent ?? '';
+	const unresolvedFixText = Array.from(
+		document.querySelectorAll<HTMLInputElement>(
+			'.config-fixes-section input[type="checkbox"], .config-fix-table input[type="checkbox"]'
+		)
+	)
+		.filter((input) => !input.checked)
+		.map((input) => input.closest('label')?.textContent?.trim() ?? '')
+		.filter(Boolean)
+		.join('\n');
+
+	for (const pair of autofixIssuePairs) {
+		if (pair.fix.test(unresolvedFixText) && !pair.issue.test(issueText)) {
+			expect(
+				pair.issue.test(issueText),
+				`Visible unresolved autofix "${pair.fix.source}" has no corresponding Issue Summary entry.`
+			).toBe(true);
+		}
+		if (pair.issue.test(issueText) && !pair.fix.test(unresolvedFixText)) {
+			expect(
+				pair.fix.test(unresolvedFixText),
+				`Issue Summary entry matching "${pair.issue.source}" has no corresponding visible unresolved autofix.`
+			).toBe(true);
+		}
+	}
+}
+
 const install: HoudiniInstall = {
 	id: 'install:21.0',
 	label: 'Houdini 21.0',
@@ -191,6 +252,64 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByRole('checkbox', { name: 'HPM Metadata', exact: true }))
 			.not.toBeChecked();
 		await expect.element(refreshToggle!).not.toBeChecked();
+	});
+
+	it('keeps unresolved autofixes and Issue Summary entries in one-to-one correspondence', async () => {
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.9.0'
+			},
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content:
+						'{"hpath":"C:/plugins/houdini-tools","hpm":{"managed":true,"repository":"https://github.com/example/houdini-tools","version":"v1.9.0","resolvedCommit":"1111111"}}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.9.0',
+					resolvedVersion: 'v1.12',
+					resolvedCommit: 'a1b2c3d4e5f6',
+					payloadPath: 'C:/plugins/houdini-tools/versions/a1b2c3d-v1.12',
+					hpmMetadataStale: true,
+					hpmMetadataSource: 'git',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					origin: 'user',
+					note: ''
+				}
+			]
+		});
+		assertUnresolvedAutofixIssuePairing();
+
+		cleanup();
+		renderDialog(vi.fn(), {
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"path":"legacy"}',
+					recognized: true,
+					fatal: false,
+					issues: [
+						{
+							code: 'deprecated-path',
+							severity: 'warning',
+							message: 'Config uses deprecated path key.'
+						}
+					]
+				}
+			}
+		});
+		assertUnresolvedAutofixIssuePairing();
 	});
 
 	it('sorts edit-mode tags numerically and marks the highest tag latest', async () => {
