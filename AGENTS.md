@@ -47,9 +47,10 @@ Use hardcoded fixtures when useful, but keep expected results independent of the
 Tests must verify intended behavior rather than implementation details or whether the implementation produces a self-consistent result.
 Update tests only when the intended behavior changes—not merely to make an implementation pass.
 
-## Git commit message
+## Git commits
 
-At the end of every response you give to the user when you make code changes, provide a short git commit message summarizing the changes for the user to copy.
+Commit code changes continuously as each distinct change is completed.
+Do not include a suggested commit message in chat when you are committing the changes yourself.
 
 ## Solution Quality Check
 
