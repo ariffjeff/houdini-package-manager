@@ -43,6 +43,7 @@
 		updatePackageConfigText
 	} from '#lib/live-json-editor/config-editor.ts';
 	import type { ConfigControllerId } from '#lib/live-json-editor/highlight-controller.ts';
+	import { autofixIdForIssueCode } from '#lib/live-json-editor/config-autofix-catalog.ts';
 	import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.ts';
 	import { configuredPluginDestination } from './destination';
 	import type {
@@ -2232,6 +2233,7 @@
 							{#each manifestIssues as issue, issueIndex (`${issue.code}:${issueIndex}`)}
 								<li
 									role="presentation"
+									data-issue-id={autofixIdForIssueCode(issue.code)}
 									onpointerenter={() =>
 										(hoveredConfigController = manifestIssueController(issue.code))}
 									onpointerleave={() => (hoveredConfigController = null)}
@@ -2249,6 +2251,12 @@
 						{#if hpmMetadataIssueMessage && !manifestFixState.applyHpmMetadataRefresh}
 							<li
 								role="presentation"
+								data-issue-id={targets.some(
+									(target: ActivationTarget) =>
+										target.pluginId === plugin.id && target.hpmMetadataInvalid
+								)
+									? 'invalid-hpm-metadata'
+									: 'stale-hpm-metadata'}
 								onpointerenter={() => (hoveredConfigController = 'hpm-metadata')}
 								onpointerleave={() => (hoveredConfigController = null)}
 							>

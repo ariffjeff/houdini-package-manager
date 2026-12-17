@@ -2,6 +2,7 @@
 	import { Check, TriangleAlert } from '@lucide/svelte';
 	import type { PackageConfigIssue } from '#lib/houdini/types.ts';
 	import { pathAliasConflictDescription, type ConfigFixState } from './config-editor';
+	import { configAutofixCatalog } from './config-autofix-catalog';
 	import ConfigFixTable from './ConfigFixTable.svelte';
 
 	type Props = {
@@ -42,6 +43,10 @@
 		if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
 		if (event instanceof KeyboardEvent) event.preventDefault();
 		toggle();
+	}
+
+	function autofixLabel(id: (typeof configAutofixCatalog)[number]['id']): string {
+		return configAutofixCatalog.find((entry) => entry.id === id)?.label ?? id;
 	}
 
 	function issueApplied(issue: PackageConfigIssue): boolean {
@@ -134,17 +139,17 @@
 								{state.jsonSyntaxFixIssueText || manifestDraftError}
 							</span>
 						</div>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="fix-json-syntax">
 							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
-							<span>Insert missing comma separators</span>
+							<span>{autofixLabel('fix-json-syntax')}</span>
 						</label>
 					{:else if manifestDraftError}
 						<p class="config-warning-error">{manifestDraftError}</p>
 					{/if}
 					{#if manifestIssues.some((issue) => issue.code === 'unrecognized-config') || state.applyAddPathFix}
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="enable-path-key">
 							<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
-							<span>Enable Path key</span>
+							<span>{autofixLabel('enable-path-key')}</span>
 						</label>
 					{/if}
 					{#if manifestIssues.some((issue) => issue.code !== 'invalid-json')}
@@ -201,6 +206,7 @@
 					{#if state.staleHpmMetadata && includeHpmMetadata}
 						<div
 							class="config-fix-option"
+							data-autofix-id="refresh-hpm-metadata"
 							role="button"
 							tabindex="0"
 							aria-pressed={state.applyHpmMetadataRefresh}
@@ -221,7 +227,7 @@
 									bind:checked={state.applyHpmMetadataRefresh}
 									disabled={fixesDisabled || !includeHpmMetadata}
 								/>
-								<span>Refresh HPM metadata</span>
+								<span>{autofixLabel('refresh-hpm-metadata')}</span>
 							</label>
 							<p class="config-fix-description">
 								Replace malformed, legacy, or stale HPM metadata with the standard live Git fields:
@@ -233,6 +239,7 @@
 						<div
 							class:hpm-controller-highlight={highlightedControllerId === 'path-alias-location'}
 							class="config-fix-option"
+							data-autofix-id="normalize-path-alias-locations"
 							role="button"
 							tabindex="0"
 							aria-pressed={state.applyPathAliasLocationFix}
@@ -253,7 +260,7 @@
 									bind:checked={state.applyPathAliasLocationFix}
 									disabled={fixesDisabled}
 								/>
-								<span>Normalize path alias locations</span>
+								<span>{autofixLabel('normalize-path-alias-locations')}</span>
 							</label>
 							<p class="config-fix-description">
 								Move <code>hpath</code> to the JSON root and <code>HOUDINI_PATH</code> into an
@@ -266,6 +273,7 @@
 						<div
 							class:hpm-controller-highlight={highlightedControllerId === 'source-path-fix'}
 							class="config-fix-option"
+							data-autofix-id="restore-source-path"
 							role="button"
 							tabindex="0"
 							aria-pressed={state.applySourcePathFix}
@@ -280,7 +288,7 @@
 									bind:checked={state.applySourcePathFix}
 									disabled={fixesDisabled}
 								/>
-								<span>Restore source path from another config</span>
+								<span>{autofixLabel('restore-source-path')}</span>
 							</label>
 							<p class="config-fix-description">
 								Replace the removed HPM source with a path already used by another config for this
@@ -308,6 +316,7 @@
 						<div
 							class:hpm-controller-highlight={highlightedControllerId === 'path-alias-conflict'}
 							class="config-fix-option"
+							data-autofix-id="resolve-path-alias-conflict"
 							role="button"
 							tabindex="0"
 							aria-pressed={state.applyPathAliasFix}
@@ -322,7 +331,7 @@
 									bind:checked={state.applyPathAliasFix}
 									disabled={fixesDisabled}
 								/>
-								<span>Fix duplicate path aliases</span>
+								<span>{autofixLabel('resolve-path-alias-conflict')}</span>
 							</label>
 							<p class="config-fix-description">
 								{pathAliasConflictDescription(state.pathAliasConflict)}
@@ -389,6 +398,7 @@
 						<div
 							class:hpm-controller-highlight={highlightedControllerId === 'deprecated-path'}
 							class="config-fix-option"
+							data-autofix-id="replace-deprecated-path"
 							role="button"
 							tabindex="0"
 							aria-pressed={state.migrateLegacyPath}
@@ -404,7 +414,7 @@
 										bind:checked={state.migrateLegacyPath}
 										disabled={fixesDisabled}
 									/>
-									<span>Replace with</span>
+									<span>{autofixLabel('replace-deprecated-path')}</span>
 									<span class="config-fix-alias-choice">
 										<select
 											aria-label="Replacement alias for deprecated path"

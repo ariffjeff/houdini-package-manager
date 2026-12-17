@@ -2,6 +2,7 @@
 	import { Check, TriangleAlert } from '@lucide/svelte';
 	import type { PackageConfigIssue } from '#lib/houdini/types.ts';
 	import { pathAliasConflictDescription, type ConfigFixState } from './config-editor';
+	import { configAutofixCatalog } from './config-autofix-catalog';
 
 	type Props = {
 		state: ConfigFixState;
@@ -24,6 +25,10 @@
 		highlightedControllerId = null,
 		includeHpmMetadata = true
 	}: Props = $props();
+
+	function autofixLabel(id: (typeof configAutofixCatalog)[number]['id']): string {
+		return configAutofixCatalog.find((entry) => entry.id === id)?.label ?? id;
+	}
 
 	function issueFix(issue: PackageConfigIssue): string {
 		switch (issue.code) {
@@ -79,13 +84,13 @@
 						</div>
 					</td>
 					<td>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="refresh-hpm-metadata">
 							<input
 								type="checkbox"
 								bind:checked={state.applyHpmMetadataRefresh}
 								disabled={disabled || !includeHpmMetadata}
 							/>
-							<span>Refresh HPM metadata</span>
+							<span>{autofixLabel('refresh-hpm-metadata')}</span>
 						</label>
 					</td>
 				</tr>
@@ -103,9 +108,9 @@
 						</div>
 					</td>
 					<td>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="fix-json-syntax">
 							<input type="checkbox" bind:checked={state.applyJsonSyntaxFix} {disabled} />
-							<span>Insert missing comma separators</span>
+							<span>{autofixLabel('fix-json-syntax')}</span>
 						</label>
 					</td>
 				</tr>
@@ -142,17 +147,17 @@
 						</td>
 						<td>
 							{#if issue.code === 'path-alias-location' && state.pathAliasLocationIssue}
-								<label class="config-fix-toggle">
+								<label class="config-fix-toggle" data-autofix-id="normalize-path-alias-locations">
 									<input
 										type="checkbox"
 										bind:checked={state.applyPathAliasLocationFix}
 										{disabled}
 									/>
-									<span>Normalize path alias locations</span>
+									<span>{autofixLabel('normalize-path-alias-locations')}</span>
 								</label>
 							{:else if issue.code === 'path-alias-conflict' && state.pathAliasConflict}
 								<div class="config-table-fix">
-									<label class="config-fix-toggle">
+									<label class="config-fix-toggle" data-autofix-id="resolve-path-alias-conflict">
 										<input type="checkbox" bind:checked={state.applyPathAliasFix} {disabled} />
 										<span>Resolve duplicate path aliases</span>
 									</label>
@@ -215,15 +220,15 @@
 									{/if}
 								</div>
 							{:else if issue.code === 'unrecognized-config'}
-								<label class="config-fix-toggle">
+								<label class="config-fix-toggle" data-autofix-id="enable-path-key">
 									<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
-									<span>Enable Path key</span>
+									<span>{autofixLabel('enable-path-key')}</span>
 								</label>
 							{:else if issue.code === 'deprecated-path' && state.config.path !== undefined}
 								<div class="config-table-fix config-deprecated-path-fix">
-									<label class="config-fix-toggle">
+									<label class="config-fix-toggle" data-autofix-id="replace-deprecated-path">
 										<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
-										<span>Replace with</span>
+										<span>{autofixLabel('replace-deprecated-path')}</span>
 										<span class="config-fix-alias-choice">
 											<select
 												aria-label="Replacement alias for deprecated path"
@@ -256,9 +261,9 @@
 						</div>
 					</td>
 					<td>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="enable-path-key">
 							<input type="checkbox" bind:checked={state.applyAddPathFix} {disabled} />
-							<span>Enable Path key</span>
+							<span>{autofixLabel('enable-path-key')}</span>
 						</label>
 					</td>
 				</tr>
@@ -311,7 +316,7 @@
 						</div>
 					</td>
 					<td>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="normalize-path-alias-locations">
 							<input type="checkbox" bind:checked={state.applyPathAliasLocationFix} {disabled} />
 							<span>Normalize path alias locations</span>
 						</label>
@@ -331,7 +336,7 @@
 						</div>
 					</td>
 					<td>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="resolve-path-alias-conflict">
 							<input type="checkbox" bind:checked={state.applyPathAliasFix} {disabled} />
 							<span>Resolve duplicate path aliases</span>
 						</label>
@@ -351,9 +356,9 @@
 						</div>
 					</td>
 					<td>
-						<label class="config-fix-toggle">
+						<label class="config-fix-toggle" data-autofix-id="restore-source-path">
 							<input type="checkbox" bind:checked={state.applySourcePathFix} {disabled} />
-							<span>Restore the source path</span>
+							<span>{autofixLabel('restore-source-path')}</span>
 						</label>
 						{#if state.sourcePathFixCandidates.length > 1}
 							<select
@@ -386,9 +391,9 @@
 					</td>
 					<td>
 						<div class="config-table-fix config-deprecated-path-fix">
-							<label class="config-fix-toggle">
+							<label class="config-fix-toggle" data-autofix-id="replace-deprecated-path">
 								<input type="checkbox" bind:checked={state.migrateLegacyPath} {disabled} />
-								<span>Replace with</span>
+								<span>{autofixLabel('replace-deprecated-path')}</span>
 								<span class="config-fix-alias-choice">
 									<select
 										aria-label="Replacement alias for deprecated path"

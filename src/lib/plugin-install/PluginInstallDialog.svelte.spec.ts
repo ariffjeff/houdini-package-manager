@@ -4,6 +4,10 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import type { ActivationTarget } from '#lib/activation-map/types.ts';
 import type { HoudiniInstall, PackageManifestPreflight } from '#lib/houdini/types.ts';
 import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.ts';
+import {
+	configAutofixCatalog,
+	type ConfigAutofixId
+} from '#lib/live-json-editor/config-autofix-catalog.ts';
 import type { InstallVersionOption } from './types';
 import PluginInstallDialog from './PluginInstallDialog.svelte';
 
@@ -19,64 +23,48 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-const autofixIssuePairs = [
-	{
-		fix: /Refresh HPM metadata/i,
-		issue: /HPM metadata/i
-	},
-	{
-		fix: /Normalize path alias locations/i,
-		issue: /(?:path alias|alias location)/i
-	},
-	{
-		fix: /Restore source path from another config/i,
-		issue: /(?:missing source|source path|removed HPM source)/i
-	},
-	{
-		fix: /(?:Fix|Resolve) duplicate path aliases/i,
-		issue: /(?:duplicate aliases|duplicate path aliases|path alias conflict)/i
-	},
-	{
-		fix: /Replace with/i,
-		issue: /(?:deprecated path|legacy path)/i
-	},
-	{
-		fix: /Enable Path key/i,
-		issue: /(?:no standard Houdini package keys|unrecognized config)/i
-	},
-	{
-		fix: /Insert missing comma separators/i,
-		issue: /(?:JSON syntax|missing comma|corrected manifest)/i
-	}
-] as const;
-
 function assertUnresolvedAutofixIssuePairing() {
 	const issueList = document.querySelector<HTMLElement>('[data-testid="config-issues-list"]');
 	expect(issueList).not.toBeNull();
-	const issueText = issueList?.textContent ?? '';
-	const unresolvedFixText = Array.from(
-		document.querySelectorAll<HTMLInputElement>(
-			'.config-fixes-section input[type="checkbox"], .config-fix-table input[type="checkbox"]'
+	const issueIds = new Set(
+		Array.from(issueList?.querySelectorAll<HTMLElement>('[data-issue-id]') ?? [])
+			.map((element) => element.dataset.issueId)
+			.filter((id): id is string => Boolean(id))
+	);
+	const unresolvedFixIds = new Set<ConfigAutofixId>(
+		Array.from(
+			document.querySelectorAll<HTMLElement>(
+				'[data-autofix-id] input[type="checkbox"]:not(:checked)'
+			)
 		)
-	)
-		.filter((input) => !input.checked)
-		.map((input) => input.closest('label')?.textContent?.trim() ?? '')
-		.filter(Boolean)
-		.join('\n');
+			.map((input) => input.closest('[data-autofix-id]')?.getAttribute('data-autofix-id'))
+			.filter((id): id is ConfigAutofixId => Boolean(id))
+	);
+	const catalogIds = new Set(configAutofixCatalog.map((entry) => entry.id));
 
-	for (const pair of autofixIssuePairs) {
-		if (pair.fix.test(unresolvedFixText) && !pair.issue.test(issueText)) {
-			expect(
-				pair.issue.test(issueText),
-				`Visible unresolved autofix "${pair.fix.source}" has no corresponding Issue Summary entry.`
-			).toBe(true);
-		}
-		if (pair.issue.test(issueText) && !pair.fix.test(unresolvedFixText)) {
-			expect(
-				pair.fix.test(unresolvedFixText),
-				`Issue Summary entry matching "${pair.issue.source}" has no corresponding visible unresolved autofix.`
-			).toBe(true);
-		}
+	for (const fixId of unresolvedFixIds) {
+		expect(catalogIds.has(fixId), `Unknown unresolved autofix ID: ${fixId}`).toBe(true);
+		const entry = configAutofixCatalog.find((candidate) => candidate.id === fixId);
+		const hasMatchingIssue =
+			issueIds.has(fixId) ||
+			entry?.hpmIssueKinds?.some((kind) =>
+				issueIds.has(kind === 'stale-hpm-metadata' ? 'stale-hpm-metadata' : 'invalid-hpm-metadata')
+			);
+		expect(
+			hasMatchingIssue,
+			`Visible unresolved autofix "${fixId}" has no corresponding Issue Summary entry.`
+		).toBe(true);
+	}
+
+	for (const issueId of issueIds) {
+		const matchingFix =
+			issueId === 'stale-hpm-metadata' || issueId === 'invalid-hpm-metadata'
+				? 'refresh-hpm-metadata'
+				: (issueId as ConfigAutofixId);
+		expect(
+			unresolvedFixIds.has(matchingFix),
+			`Issue Summary entry "${issueId}" has no corresponding visible unresolved autofix.`
+		).toBe(true);
 	}
 }
 
