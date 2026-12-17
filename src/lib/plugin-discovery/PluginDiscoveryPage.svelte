@@ -183,7 +183,8 @@
 					versionValues.map((value) => ({
 						value,
 						kind: /^[0-9a-f]{7,40}$/i.test(value) ? ('commit' as const) : ('tag' as const),
-						isLatest: false
+						isLatest: false,
+						isInstalled: value === currentVersion
 					}))
 				),
 				packageFile,

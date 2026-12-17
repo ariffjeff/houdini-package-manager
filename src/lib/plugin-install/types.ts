@@ -16,6 +16,7 @@ export type InstallVersionOption = {
 	label?: string;
 	kind: 'tag' | 'commit';
 	isLatest?: boolean;
+	isInstalled?: boolean;
 	date?: string;
 	url?: string;
 };

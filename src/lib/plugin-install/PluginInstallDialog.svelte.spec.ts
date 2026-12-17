@@ -109,7 +109,7 @@ describe('PluginInstallDialog.svelte', () => {
 				currentVersion: 'v1.9.0'
 			},
 			versions: [
-				{ value: 'v1.9.0', kind: 'tag', isLatest: true },
+				{ value: 'v1.9.0', kind: 'tag', isLatest: true, isInstalled: true },
 				{ value: 'v1.12', kind: 'tag', isLatest: false }
 			],
 			manifestPreflight: {
@@ -127,6 +127,7 @@ describe('PluginInstallDialog.svelte', () => {
 		expect(versionRows[0].textContent).toContain('v1.12');
 		expect(versionRows[0].textContent).toContain('Latest');
 		expect(versionRows[1].textContent).toContain('v1.9.0');
+		expect(versionRows[1].textContent).toContain('Installed');
 		expect(versionRows[1].textContent).not.toContain('Latest');
 	});
 

@@ -18,6 +18,16 @@ describe('sortAndMarkLatestVersionOptions', () => {
 		]);
 	});
 
+	it('preserves the currently installed version flag while sorting', () => {
+		const sorted = sortAndMarkLatestVersionOptions([
+			{ value: 'v1.9.0', kind: 'tag' as const, isInstalled: true },
+			{ value: 'v1.12', kind: 'tag' as const, isInstalled: false }
+		]);
+
+		expect(sorted.find((option) => option.value === 'v1.9.0')?.isInstalled).toBe(true);
+		expect(sorted.find((option) => option.value === 'v1.12')?.isInstalled).toBe(false);
+	});
+
 	it('marks a commit latest only when no tagged versions exist', () => {
 		const sorted = sortAndMarkLatestVersionOptions([
 			{ value: 'main', kind: 'commit' as const, isLatest: false },

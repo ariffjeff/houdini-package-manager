@@ -134,6 +134,7 @@ export function sortAndMarkLatestVersionOptions<
 		label?: string;
 		kind: 'tag' | 'commit';
 		isLatest?: boolean;
+		isInstalled?: boolean;
 	}
 >(options: T[]): T[] {
 	const tags = options

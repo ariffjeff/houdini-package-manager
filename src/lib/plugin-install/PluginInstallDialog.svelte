@@ -2,8 +2,10 @@
 	import { onDestroy, onMount } from 'svelte';
 	import GithubLogo from '#lib/assets/GithubLogo.svelte';
 	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
-	import { compareVersionLabels } from '#lib/activation-map/plugin-detail.ts';
-	import { sortAndMarkLatestVersionOptions } from '#lib/activation-map/plugin-detail.ts';
+	import {
+		compareVersionLabels,
+		sortAndMarkLatestVersionOptions
+	} from '#lib/activation-map/plugin-detail.ts';
 	import {
 		Check,
 		Download,
@@ -174,8 +176,16 @@
 	let visibleVersions = $derived(
 		sortAndMarkLatestVersionOptions(
 			showNonTaggedCommits
-				? versions
-				: versions.filter((version: InstallVersionOption) => version.kind === 'tag')
+				? versions.map((version) => ({
+						...version,
+						isInstalled: mode === 'edit' && editContext?.currentVersion === version.value
+					}))
+				: versions
+						.filter((version: InstallVersionOption) => version.kind === 'tag')
+						.map((version) => ({
+							...version,
+							isInstalled: mode === 'edit' && editContext?.currentVersion === version.value
+						}))
 		)
 	);
 	let requestedVersion = $derived(
@@ -1549,7 +1559,11 @@
 							</span>
 						{/if}
 					</div>
-					{#if selectedVersion?.isLatest}<span class="version-latest-marker">Latest</span>{/if}
+					<div class="version-panel-badges">
+						{#if selectedVersion?.isLatest}<span class="version-latest-marker">Latest</span>{/if}
+						{#if selectedVersion?.isInstalled}<span class="version-installed-marker">Installed</span
+							>{/if}
+					</div>
 				</div>
 				<label class="version-filter">
 					<span>Filter versions</span>
@@ -1599,7 +1613,11 @@
 									onclick={() => selectVersion(version.value)}
 								>
 									<span>{version.label ?? version.value}</span>
-									{#if version.isLatest}<span class="version-latest-marker">Latest</span>{/if}
+									<div class="version-row-badges">
+										{#if version.isLatest}<span class="version-latest-marker">Latest</span>{/if}
+										{#if version.isInstalled}<span class="version-installed-marker">Installed</span
+											>{/if}
+									</div>
 								</button>
 							</div>
 						{/each}
@@ -2943,7 +2961,11 @@
 	}
 
 	.version-select-option {
+		display: flex;
 		width: 100%;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
 		padding: 4px 7px;
 		border: 0;
 		background: transparent;
@@ -2966,6 +2988,26 @@
 		font-weight: 600;
 		line-height: 1;
 		text-transform: uppercase;
+	}
+
+	.version-installed-marker {
+		padding: 2px 5px;
+		border: 1px solid rgba(85, 196, 165, 0.42);
+		border-radius: 3px;
+		background: rgba(85, 196, 165, 0.12);
+		color: #84d6bd;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1;
+		text-transform: uppercase;
+	}
+
+	.version-panel-badges,
+	.version-row-badges {
+		display: flex;
+		align-items: center;
+		gap: 5px;
 	}
 
 	.version-select-option:hover,
