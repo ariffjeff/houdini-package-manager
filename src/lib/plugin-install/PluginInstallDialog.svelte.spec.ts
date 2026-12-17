@@ -20,6 +20,16 @@ vi.mock('#lib/houdini/client.ts', () => clientMocks);
 
 afterEach(() => {
 	cleanup();
+	clientMocks.runHoudiniPluginAction.mockReset();
+	clientMocks.preflightPluginDestination.mockReset();
+	clientMocks.preflightPluginDestination.mockResolvedValue({
+		destinationPath: hpmDestination,
+		exists: true,
+		fingerprint: '0'.repeat(64),
+		state: 'empty',
+		entries: [],
+		unsafeEntries: []
+	});
 	vi.clearAllMocks();
 });
 
@@ -173,14 +183,30 @@ describe('PluginInstallDialog.svelte', () => {
 					fatal: false,
 					issues: []
 				}
-			}
+			},
+			targets: [
+				{
+					pluginId: 'package:mops',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.9.0',
+					resolvedVersion: 'v1.9.0',
+					resolvedCommit: 'b1c2d3e4f5a6',
+					payloadPath: `${hpmDestination}/versions/b1c2d3e-v1.9.0`,
+					packageFile: 'MOPS.json',
+					packagePath: 'C:/plugins/MOPS/MOPS.json',
+					sourcePaths: [`${hpmDestination}/versions/b1c2d3e-v1.9.0`],
+					origin: 'user',
+					note: ''
+				}
+			]
 		});
 
 		await page.getByRole('option', { name: /^v1\.12/ }).click();
 		expect(onModeChange).toHaveBeenCalledWith('install');
 
 		await page.getByRole('option', { name: /^v1\.9\.0/ }).click();
-		expect(onModeChange).toHaveBeenLastCalledWith('edit');
+		await vi.waitFor(() => expect(onModeChange).toHaveBeenLastCalledWith('edit'));
 	});
 
 	it('shows stale HPM metadata as an explicit refresh fix', async () => {
@@ -1209,6 +1235,111 @@ describe('PluginInstallDialog.svelte', () => {
 			.element(page.getByText('Opened HPM plugin folder.', { exact: true }))
 			.not.toBeInTheDocument();
 		expect(onInstall).not.toHaveBeenCalled();
+	});
+
+	it('does not change destination or mode when the HPM open button is used in edit mode', async () => {
+		clientMocks.runHoudiniPluginAction.mockResolvedValue({
+			message: 'Opened HPM plugin folder.'
+		});
+		const onModeChange = vi.fn();
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			onModeChange,
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					sourcePaths: ['C:/Users/test/Desktop/plugins/ajtools'],
+					origin: 'user',
+					note: ''
+				}
+			],
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('button', { name: 'Open HPM plugin folder' }).click();
+
+		expect(onModeChange).not.toHaveBeenCalled();
+		await expect.element(page.getByRole('radio', { name: /Discovered source/ })).toBeChecked();
+		await expect
+			.element(page.getByRole('radio', { name: `HPM ${hpmDestination}`, exact: true }))
+			.not.toBeChecked();
+		expect(clientMocks.runHoudiniPluginAction).toHaveBeenCalledWith({
+			action: 'open-hpm-plugin-folder',
+			pluginId: 'github:example/houdini-tools',
+			installId: install.id
+		});
+	});
+
+	it('switches back to edit when an existing HPM payload matches the selected target and version', async () => {
+		clientMocks.preflightPluginDestination.mockResolvedValue({
+			destinationPath: hpmDestination,
+			exists: true,
+			fingerprint: '0'.repeat(64),
+			state: 'hpm-managed',
+			entries: [{ name: 'versions', kind: 'directory' }],
+			unsafeEntries: []
+		});
+		const onModeChange = vi.fn();
+		renderDialog(vi.fn(), {
+			mode: 'install',
+			onModeChange,
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			versions: [{ value: 'v1.0.0', kind: 'tag', isInstalled: true }],
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					resolvedVersion: 'v1.0.0',
+					payloadPath: `${hpmDestination}/versions/a1b2c3d-v1.0.0`,
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					sourcePaths: [`${hpmDestination}/versions/a1b2c3d-v1.0.0`],
+					origin: 'user',
+					note: ''
+				}
+			],
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('radio', { name: /Discovered source/ }).click();
+		await page.getByRole('radio', { name: `HPM ${hpmDestination}`, exact: true }).click();
+
+		await vi.waitFor(() => expect(onModeChange).toHaveBeenCalledWith('edit'));
+		await expect
+			.element(page.getByRole('radio', { name: `HPM ${hpmDestination}`, exact: true }))
+			.toBeChecked();
 	});
 
 	it('surfaces errors when opening the HPM folder fails', async () => {

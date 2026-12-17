@@ -46,6 +46,12 @@
 	import { autofixIdForIssueCode } from '#lib/live-json-editor/config-autofix-catalog.ts';
 	import type { ConfigureDialogPersistedState } from '#lib/plugin-discovery/types.ts';
 	import { configuredPluginDestination } from './destination';
+	import {
+		normalizeConfigurePath,
+		resolveConfigureMode,
+		selectedVersionMatchesTarget,
+		type ConfigureDestinationKind
+	} from './configure-mode';
 	import type {
 		ConfigureDialogEditContext,
 		ConfigureDialogMode,
@@ -149,6 +155,8 @@
 	let hpmFolderActionMessage = $state('');
 	let hpmPluginFolderExists = $state<boolean | null>(null);
 	let hpmFolderPreflightTimeout: number | null = null;
+	let destinationExistsByPath = $state<Record<string, boolean | null>>({});
+	let editDestinationOverride = $state('');
 	let liveMissingPaths = $state<string[]>([]);
 	let liveMissingPathValues = $state<string[]>([]);
 	let livePathValidationState = $state<'idle' | 'validating' | 'ready'>('idle');
@@ -220,7 +228,11 @@
 			.length
 	);
 	let requestedDestination = $derived(
-		draft.destinationChoice === 'custom' ? draft.customDestination.trim() : draft.destinationChoice
+		mode === 'edit' && editDestinationOverride
+			? editDestinationOverride
+			: draft.destinationChoice === 'custom'
+				? draft.customDestination.trim()
+				: draft.destinationChoice
 	);
 	let existingPluginPathOptions = $derived.by(() =>
 		[
@@ -748,6 +760,88 @@
 		return separatorIndex > 0 ? normalized.slice(0, separatorIndex) : normalized;
 	}
 
+	function destinationKindForPath(destination: string): ConfigureDestinationKind {
+		const normalizedDestination = normalizeConfigurePath(destination);
+		if (
+			hpmPluginDestination &&
+			normalizeConfigurePath(hpmPluginDestination) === normalizedDestination
+		) {
+			return 'hpm';
+		}
+		if (
+			remoteSourceOptions.some(
+				(remoteSource) => normalizeConfigurePath(remoteSource) === normalizedDestination
+			)
+		) {
+			return 'discovered';
+		}
+		if (
+			existingPluginPathOptions.some(
+				(existingPath) => normalizeConfigurePath(existingPath) === normalizedDestination
+			)
+		) {
+			return 'existing';
+		}
+		return 'custom';
+	}
+
+	function knownDestinationExists(destination: string): boolean | null {
+		const normalizedDestination = normalizeConfigurePath(destination);
+		if (
+			hpmPluginDestination &&
+			normalizeConfigurePath(hpmPluginDestination) === normalizedDestination
+		) {
+			return hpmPluginFolderExists;
+		}
+		return Object.prototype.hasOwnProperty.call(destinationExistsByPath, normalizedDestination)
+			? destinationExistsByPath[normalizedDestination]
+			: null;
+	}
+
+	function applyConfigureModeDecision(
+		destinationKind: ConfigureDestinationKind,
+		destinationPath: string,
+		destinationExists: boolean | null,
+		options: { defaultToHpmOnInstall?: boolean } = {}
+	) {
+		const selectedVersion = draft.version || requestedVersion;
+		const decision = resolveConfigureMode({
+			currentMode: mode,
+			editContext,
+			selectedVersion,
+			destinationKind,
+			destinationPath,
+			destinationExists,
+			hpmDestination: hpmPluginDestination,
+			selectedInstallIds: draft.selectedInstallIds,
+			targets
+		});
+
+		if (decision.pending) return;
+
+		if (decision.mode === 'edit') {
+			editDestinationOverride = decision.effectiveDestination;
+		} else {
+			editDestinationOverride = '';
+			if (options.defaultToHpmOnInstall && hpmPluginDestination) {
+				draft.destinationChoice = destinationChoiceForPath(hpmPluginDestination);
+				draft.customDestination = hpmPluginDestination;
+				scheduleLivePathValidation(previewTextForDestination(hpmPluginDestination));
+			}
+		}
+
+		if (mode !== decision.mode) {
+			mode = decision.mode;
+			onModeChange?.(decision.mode);
+			scheduleDestinationPreflight(
+				decision.mode === 'edit'
+					? decision.effectiveDestination
+					: hpmPluginDestination || destinationPath,
+				false
+			);
+		}
+	}
+
 	function scheduleHpmFolderPreflight() {
 		const repositoryUrl = plugin.repositoryUrl?.trim();
 		if (!hpmPluginDestination || !repositoryUrl) {
@@ -764,17 +858,18 @@
 				packageFile: draft.packageFile || plugin.packageFile || packageFiles[0] || ''
 			})
 				.then((result) => {
-					hpmPluginFolderExists =
-						result.exists ?? (result.entries.length > 0 || result.state !== 'empty');
+					const exists = result.exists ?? (result.entries.length > 0 || result.state !== 'empty');
+					hpmPluginFolderExists = exists;
+					destinationExistsByPath[normalizeConfigurePath(hpmPluginDestination)] = exists;
 				})
 				.catch(() => {
 					hpmPluginFolderExists = null;
+					destinationExistsByPath[normalizeConfigurePath(hpmPluginDestination)] = null;
 				});
 		}, 350);
 	}
 
-	function scheduleDestinationPreflight(explicitDestination?: string) {
-		if (mode !== 'install') return;
+	function scheduleDestinationPreflight(explicitDestination?: string, reconcileMode = false) {
 		const destination = (explicitDestination ?? requestedDestination).trim();
 		if (!destination || !plugin.repositoryUrl) {
 			if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
@@ -784,11 +879,13 @@
 			destinationPreflightStatus = 'idle';
 			destinationPreflightError = '';
 			archiveExistingContents = false;
+			destinationExistsByPath[normalizeConfigurePath(destination)] = null;
 			return;
 		}
 		if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
 		destinationPreflightStatus = 'checking';
 		destinationPreflightError = '';
+		destinationExistsByPath[normalizeConfigurePath(destination)] = null;
 		const requestId = ++destinationPreflightRequest;
 		destinationPreflightTimeout = window.setTimeout(() => {
 			destinationPreflightTimeout = null;
@@ -802,6 +899,17 @@
 					destinationPreflight = result;
 					destinationPreflightStatus = 'ready';
 					archiveExistingContents = result.state === 'unknown';
+					const exists = result.exists ?? (result.entries.length > 0 || result.state !== 'empty');
+					destinationExistsByPath[normalizeConfigurePath(destination)] = exists;
+					if (
+						hpmPluginDestination &&
+						normalizeConfigurePath(hpmPluginDestination) === normalizeConfigurePath(destination)
+					) {
+						hpmPluginFolderExists = exists;
+					}
+					if (reconcileMode) {
+						applyConfigureModeDecision(destinationKindForPath(destination), destination, exists);
+					}
 				})
 				.catch((error) => {
 					if (requestId !== destinationPreflightRequest) return;
@@ -810,13 +918,13 @@
 					destinationPreflightError =
 						error instanceof Error ? error.message : 'Destination preflight failed.';
 					archiveExistingContents = false;
+					destinationExistsByPath[normalizeConfigurePath(destination)] = null;
 				});
 		}, 250);
 	}
 
 	function scheduleLivePathValidation(explicitText?: string) {
-		if (mode !== 'edit') return;
-		const installId = editContext?.installId;
+		const installId = editContext?.installId ?? draft.selectedInstallIds[0] ?? installs[0]?.id;
 		const pluginId = plugin?.id;
 		const text = explicitText ?? installPreviewText;
 		if (!pluginId || !installId || !text.trim()) {
@@ -1247,13 +1355,32 @@
 
 	function selectVersion(version: string) {
 		draft.version = version;
-		if (mode === 'edit' && editContext?.currentVersion !== version) {
+		const editTarget =
+			mode === 'edit' && editContext ? targetForInstall(editContext.installId) : undefined;
+		if (mode === 'edit' && (!editTarget || !selectedVersionMatchesTarget(version, editTarget))) {
+			editDestinationOverride = '';
 			mode = 'install';
 			onModeChange?.('install');
-		} else if (mode === 'install' && editContext?.currentVersion === version) {
-			mode = 'edit';
-			onModeChange?.('edit');
+			if (hpmPluginDestination) {
+				draft.destinationChoice = destinationChoiceForPath(hpmPluginDestination);
+				draft.customDestination = hpmPluginDestination;
+				scheduleLivePathValidation(previewTextForDestination(hpmPluginDestination));
+				scheduleDestinationPreflight(hpmPluginDestination, true);
+			}
+			return;
 		}
+		const destinationPath =
+			draft.destinationChoice === 'custom'
+				? draft.customDestination.trim()
+				: draft.destinationChoice;
+		const destinationKind = destinationKindForPath(destinationPath);
+		const destinationExists = knownDestinationExists(destinationPath);
+		if (destinationExists === null) {
+			scheduleDestinationPreflight(destinationPath, true);
+		}
+		applyConfigureModeDecision(destinationKind, destinationPath, destinationExists, {
+			defaultToHpmOnInstall: mode === 'edit'
+		});
 	}
 
 	function closeDialog() {
@@ -1280,6 +1407,8 @@
 
 	function activateCustomDestination() {
 		draft.destinationChoice = 'custom';
+		scheduleLivePathValidation(previewTextForDestination(draft.customDestination));
+		scheduleDestinationPreflight(draft.customDestination, true);
 	}
 
 	function previewTextForDestination(destination: string): string {
@@ -1301,32 +1430,31 @@
 
 	function changeDestination(destinationChoice: string) {
 		draft.destinationChoice = destinationChoice;
-		scheduleLivePathValidation(
-			previewTextForDestination(
-				destinationChoice === 'custom' ? draft.customDestination : destinationChoice
-			)
-		);
-		scheduleDestinationPreflight(
-			destinationChoice === 'custom' ? draft.customDestination : destinationChoice
-		);
+		const destinationPath =
+			destinationChoice === 'custom' ? draft.customDestination : destinationChoice;
+		scheduleLivePathValidation(previewTextForDestination(destinationPath));
+		scheduleDestinationPreflight(destinationPath, true);
+		const destinationExists = knownDestinationExists(destinationPath);
+		if (destinationExists !== null) {
+			applyConfigureModeDecision(
+				destinationKindForPath(destinationPath),
+				destinationPath,
+				destinationExists
+			);
+		}
 	}
 
 	function resetCustomDestination() {
 		draft.destinationChoice = 'custom';
 		draft.customDestination = manifestDestination;
 		scheduleLivePathValidation(previewTextForDestination(manifestDestination));
-		scheduleDestinationPreflight(manifestDestination);
+		scheduleDestinationPreflight(manifestDestination, true);
 	}
 
 	async function openHpmPluginFolder() {
 		const installId = installs[0]?.id;
 		if (!installId || hpmFolderActionState === 'working') return;
 
-		if (mode === 'edit') {
-			mode = 'install';
-			onModeChange?.('install');
-		}
-		changeDestination(hpmPluginDestination);
 		hpmFolderActionState = 'working';
 		hpmFolderActionMessage = '';
 		try {
@@ -1945,7 +2073,7 @@
 							onCustomDestinationChange={(value) => {
 								draft.customDestination = value;
 								scheduleLivePathValidation(previewTextForDestination(value));
-								scheduleDestinationPreflight(value);
+								scheduleDestinationPreflight(value, true);
 							}}
 							onActivateCustomDestination={activateCustomDestination}
 							onResetCustomDestination={resetCustomDestination}
