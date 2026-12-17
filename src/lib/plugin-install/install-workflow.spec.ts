@@ -11,7 +11,14 @@ vi.mock('#lib/houdini/client.ts', () => ({
 
 const mockedInstall = vi.mocked(installHoudiniPlugin);
 const discovery = {} as HoudiniDiscoveryResponse;
-const response: InstallPluginResponse = { message: 'Installed Demo.', discovery };
+const response: InstallPluginResponse = {
+	message: 'Installed Demo.',
+	discovery,
+	resolvedVersion: 'v1.0.0',
+	resolvedCommit: '1111111111111111111111111111111111111111',
+	resolvedPath: 'C:/HPM/plugins/demo/versions/1111111111111111111111111111111111111111',
+	payloads: []
+};
 const plugin: InstallDialogPlugin = { id: 'plugin:demo', name: 'Demo' };
 const selection: InstallDialogSelection = {
 	packageFile: 'Demo.json',

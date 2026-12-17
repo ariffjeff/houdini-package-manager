@@ -62,7 +62,6 @@ export async function runPluginAction(
 			return { message: `Opened ${plugin.name} source folder.` };
 		}
 		throw new Error(`${plugin.name} has no available source folder at that path.`);
-		return { message: `Opened ${plugin.name} source folder.` };
 	}
 	if (request.action === 'open-package-folder') {
 		const install = current.installs.find((candidate) => candidate.id === request.installId);
@@ -165,7 +164,7 @@ async function validateConfigPaths(
 	}
 	const current = await scanHoudiniWorkspace({
 		stage: 'plugins',
-		pluginIds: [request.pluginId]
+		...(request.pluginId ? { pluginIds: [request.pluginId] } : {})
 	});
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
