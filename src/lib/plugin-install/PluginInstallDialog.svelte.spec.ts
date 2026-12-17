@@ -175,6 +175,12 @@ describe('PluginInstallDialog.svelte', () => {
 		expect(autofixes!.textContent).toContain('Refresh HPM metadata');
 		const refreshToggle = autofixes!.querySelector<HTMLInputElement>('input[type="checkbox"]');
 		expect(refreshToggle).not.toBeNull();
+		expect(document.querySelector('[data-testid="config-issues-list"]')?.textContent).toContain(
+			'HPM metadata differs from the live Git checkout.'
+		);
+		expect(document.querySelector('[data-testid="config-issues-list"]')?.textContent).toContain(
+			'enable Refresh HPM metadata'
+		);
 		await expect
 			.element(page.getByRole('checkbox', { name: 'HPM Metadata', exact: true }))
 			.toBeChecked();

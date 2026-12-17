@@ -292,6 +292,19 @@
 		}
 		return '';
 	});
+	let hpmMetadataIssueMessage = $derived.by(() => {
+		if (!includeHpmMetadata || !manifestFixState.staleHpmMetadata) return '';
+		const relevantTargets = targets.filter(
+			(target: ActivationTarget) =>
+				target.pluginId === plugin.id &&
+				target.packageFile === draft.packageFile &&
+				(mode !== 'edit' || !editContext || target.installId === editContext.installId)
+		);
+		if (relevantTargets.some((target: ActivationTarget) => target.hpmMetadataInvalid)) {
+			return 'HPM metadata is not in the standard structure. Recommended action: enable Refresh HPM metadata.';
+		}
+		return 'HPM metadata differs from the live Git checkout. Recommended action: enable Refresh HPM metadata.';
+	});
 	let unresolvedConfigIssueCount = $derived.by(() => {
 		if (!packageFiles.length) return 0;
 
@@ -331,6 +344,9 @@
 			!manifestIssueCodes.has('deprecated-path') &&
 			!manifestFixState.migrateLegacyPath
 		) {
+			count += 1;
+		}
+		if (hpmMetadataIssueMessage && !manifestFixState.applyHpmMetadataRefresh) {
 			count += 1;
 		}
 
@@ -2230,6 +2246,16 @@
 								</li>
 							{/each}
 						{/if}
+						{#if hpmMetadataIssueMessage && !manifestFixState.applyHpmMetadataRefresh}
+							<li
+								role="presentation"
+								onpointerenter={() => (hoveredConfigController = 'hpm-metadata')}
+								onpointerleave={() => (hoveredConfigController = null)}
+							>
+								<span class="install-config-issue-mark" aria-hidden="true"></span>
+								<span>{hpmMetadataIssueMessage}</span>
+							</li>
+						{/if}
 						{#each generatedConfigWarnings as warning (warning)}
 							<li
 								role="presentation"
@@ -2255,7 +2281,7 @@
 								</span>
 							</li>
 						{/each}
-						{#if selectedInstallCount > 0 && !manifestDraftError && manifestIssues.length === 0 && unresolvedConfigIssueCount === 0 && generatedConfigWarnings.length === 0}
+						{#if selectedInstallCount > 0 && !manifestDraftError && manifestIssues.length === 0 && (!hpmMetadataIssueMessage || manifestFixState.applyHpmMetadataRefresh) && unresolvedConfigIssueCount === 0 && generatedConfigWarnings.length === 0}
 							<li class="is-no-config-issues">
 								<Check
 									class="install-config-no-issues-check"
