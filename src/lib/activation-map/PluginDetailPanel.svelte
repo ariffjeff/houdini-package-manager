@@ -23,6 +23,8 @@
 	import {
 		installedVersionLabel,
 		installBuildLabels,
+		githubTagUrl,
+		isGitTagVersion,
 		sourceTargets,
 		type PluginDetailAction,
 		type PluginDetailActionState,
@@ -511,6 +513,8 @@
 					{@const currentInstall = group.representativeInstall}
 					{@const target = group.target}
 					{@const sourcePaths = target.sourcePaths ?? []}
+					{@const targetVersion = target.artifactVersion ?? ''}
+					{@const targetTagUrl = githubTagUrl(plugin?.repositoryUrl, targetVersion)}
 					{@const existingSourcePath = plugin?.sources?.find(
 						(source: PluginSource) => source.exists && sourcePaths.includes(source.path)
 					)?.path}
@@ -649,27 +653,41 @@
 						</div>
 						<div class="target-install-label">
 							<strong>{currentInstall.label}</strong>
-							<span
-								class="target-plugin-version"
-								role="img"
-								aria-label={pluginGitSource?.gitTag
-									? 'Tagged version'
-									: pluginGitSource?.gitRef
-										? 'Untagged commit version'
-										: 'Unresolved version'}
-								data-version-kind={pluginGitSource?.gitTag
-									? 'tag'
-									: pluginGitSource?.gitRef
-										? 'commit'
-										: 'unknown'}
-							>
-								{#if pluginGitSource?.gitTag}
+							{#if targetTagUrl}
+								<a
+									class="target-plugin-version target-plugin-version-link"
+									href={targetTagUrl}
+									target="_blank"
+									rel="external noopener noreferrer"
+									aria-label={`Open ${target.artifactVersion} release on GitHub`}
+									data-version-kind="tag"
+								>
 									<Tag size={13} strokeWidth={2} aria-hidden="true" />
-								{:else if pluginGitSource?.gitRef}
-									<GitCommitHorizontal size={13} strokeWidth={2} aria-hidden="true" />
-								{/if}
-								{target.artifactVersion ?? 'Version unresolved'}
-							</span>
+									{target.artifactVersion}
+								</a>
+							{:else}
+								<span
+									class="target-plugin-version"
+									role="img"
+									aria-label={targetVersion && isGitTagVersion(targetVersion)
+										? 'Tagged version'
+										: targetVersion
+											? 'Untagged commit version'
+											: 'Unresolved version'}
+									data-version-kind={targetVersion && isGitTagVersion(targetVersion)
+										? 'tag'
+										: targetVersion
+											? 'commit'
+											: 'unknown'}
+								>
+									{#if targetVersion && isGitTagVersion(targetVersion)}
+										<Tag size={13} strokeWidth={2} aria-hidden="true" />
+									{:else if targetVersion}
+										<GitCommitHorizontal size={13} strokeWidth={2} aria-hidden="true" />
+									{/if}
+									{target.artifactVersion ?? 'Version unresolved'}
+								</span>
+							{/if}
 							{#if !sourcePaths.length}
 								<small class="target-plugin-location">No plugin source configured</small>
 							{/if}
@@ -1643,6 +1661,19 @@
 		font-size: 12px;
 		font-weight: 600;
 		line-height: 1;
+	}
+
+	.target-plugin-version-link {
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.target-plugin-version-link:hover,
+	.target-plugin-version-link:focus-visible {
+		border-color: rgba(226, 185, 95, 0.75);
+		background: rgba(211, 155, 56, 0.16);
+		color: #f1cf7e;
+		outline: none;
 	}
 
 	.target-plugin-version::after {

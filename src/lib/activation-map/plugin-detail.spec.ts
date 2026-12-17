@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
 	availablePluginUpdates,
+	githubTagUrl,
 	isGitTagVersion,
 	sortAndMarkLatestVersionOptions
 } from './plugin-detail';
+
+describe('githubTagUrl', () => {
+	it('builds a release URL for tags and rejects commit hashes', () => {
+		expect(githubTagUrl('https://github.com/toadstorm/MOPS.git', 'v1.12')).toBe(
+			'https://github.com/toadstorm/MOPS/releases/tag/v1.12'
+		);
+		expect(githubTagUrl('https://github.com/toadstorm/MOPS', 'abc1234')).toBeNull();
+	});
+});
 
 describe('sortAndMarkLatestVersionOptions', () => {
 	it('sorts numeric tags descending and marks only the actual highest tag latest', () => {

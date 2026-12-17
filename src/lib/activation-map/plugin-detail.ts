@@ -84,6 +84,18 @@ export function isGitTagVersion(version: string): boolean {
 	return !/^[0-9a-f]{7,40}$/i.test(cleanVersion) && !/^.+-\d+-g[0-9a-f]+$/i.test(cleanVersion);
 }
 
+export function githubTagUrl(
+	repositoryUrl: string | null | undefined,
+	version: string | null
+): string | null {
+	if (!repositoryUrl?.trim() || !version?.trim() || !isGitTagVersion(version)) return null;
+	const normalizedRepository = repositoryUrl
+		.trim()
+		.replace(/\/+$/, '')
+		.replace(/\.git$/i, '');
+	return `${normalizedRepository}/releases/tag/${encodeURIComponent(version)}`;
+}
+
 export function gitCommitOption(plugin: Pick<PluginRecord, 'gitRef' | 'gitCommit'>) {
 	if (!plugin.gitCommit || !plugin.gitRef || isGitTagVersion(plugin.gitRef)) return null;
 
