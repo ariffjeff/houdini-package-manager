@@ -51,6 +51,8 @@ type PackageConfig = {
 	existingPaths: string[];
 	missingPaths: string[];
 	stalePaths: string[];
+	hpmMetadataStale?: boolean;
+	hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
 	resolvedVersion?: string | null;
 	resolvedCommit?: string | null;
 	payloadPath?: string | null;
@@ -125,6 +127,61 @@ export type GitMetadata = {
 	availableVersions: string[];
 	availableVersionDates?: Record<string, string>;
 };
+
+function commitsMatch(left: string, right: string): boolean {
+	const normalizedLeft = left.trim().toLowerCase();
+	const normalizedRight = right.trim().toLowerCase();
+	return Boolean(
+		normalizedLeft &&
+		normalizedRight &&
+		(normalizedLeft === normalizedRight ||
+			(normalizedRight.length < normalizedLeft.length &&
+				normalizedLeft.startsWith(normalizedRight)) ||
+			(normalizedLeft.length < normalizedRight.length &&
+				normalizedRight.startsWith(normalizedLeft)))
+	);
+}
+
+export function reconcileHpmMetadata(
+	hpmMetadata: Record<string, unknown> | null,
+	git: GitMetadata | null
+): {
+	resolvedCommit: string | null;
+	resolvedVersion: string | null;
+	source: 'git' | 'hpm' | 'unknown';
+	stale: boolean;
+} {
+	const hpmResolvedCommit =
+		typeof hpmMetadata?.resolvedCommit === 'string' && hpmMetadata.resolvedCommit.trim()
+			? hpmMetadata.resolvedCommit.trim()
+			: typeof hpmMetadata?.commit === 'string' && hpmMetadata.commit.trim()
+				? hpmMetadata.commit.trim()
+				: null;
+	const hpmVersion =
+		typeof hpmMetadata?.version === 'string' && hpmMetadata.version.trim()
+			? hpmMetadata.version.trim()
+			: null;
+	const liveCommit = git?.commit?.trim() || null;
+	const liveVersion =
+		(git?.ref && git.ref !== 'git' ? git.ref : null) ??
+		(git?.tag && git.tag !== 'git' ? git.tag : null) ??
+		hpmVersion ??
+		null;
+	const stale = Boolean(
+		hpmMetadata &&
+		((hpmResolvedCommit && liveCommit && !commitsMatch(hpmResolvedCommit, liveCommit)) ||
+			(hpmVersion &&
+				liveVersion &&
+				hpmVersion !== liveVersion &&
+				!liveVersion.startsWith(hpmVersion)))
+	);
+	return {
+		resolvedCommit: liveCommit ?? hpmResolvedCommit,
+		resolvedVersion: liveVersion,
+		source: liveCommit ? 'git' : hpmMetadata ? 'hpm' : 'unknown',
+		stale
+	};
+}
 
 export function parseHconfigOutput(output: string): Record<string, string> {
 	const variables: Record<string, string> = {};
@@ -657,8 +714,23 @@ function buildDiscoveryResponse(
 	const targets = plugins.flatMap((plugin) =>
 		installs.map((install) => {
 			const packageConfig = packagesByInstall.get(install.id)?.get(plugin.id);
-			const status = resolvePackageTargetStatus(packageConfig);
-			const issues = packageConfig ? packageConfigIssueMessages(packageConfig) : [];
+			const resolvedStatus = resolvePackageTargetStatus(packageConfig);
+			const status =
+				packageConfig?.hpmMetadataStale && resolvedStatus === 'enabled'
+					? 'warning'
+					: resolvedStatus;
+			const issues = [
+				...(packageConfig ? packageConfigIssueMessages(packageConfig) : []),
+				...(packageConfig?.hpmMetadataStale
+					? [
+							'Package config HPM metadata differs from the live Git checkout; the live source path is authoritative.'
+						]
+					: [])
+			];
+			const issueKinds = [
+				...(packageConfig?.issueKinds ?? []),
+				...(packageConfig?.hpmMetadataStale ? ['stale-hpm-metadata' as const] : [])
+			];
 
 			return {
 				pluginId: plugin.id,
@@ -673,6 +745,8 @@ function buildDiscoveryResponse(
 				resolvedVersion: packageConfig?.resolvedVersion ?? null,
 				resolvedCommit: packageConfig?.resolvedCommit ?? null,
 				payloadPath: packageConfig?.payloadPath ?? null,
+				hpmMetadataStale: packageConfig?.hpmMetadataStale ?? false,
+				hpmMetadataSource: packageConfig?.hpmMetadataSource ?? 'unknown',
 				packageFile: packageConfig?.plugin.packageFile ?? plugin.packageFile,
 				packagePath: packageConfig?.packagePath ?? null,
 				sourcePaths: packageConfig?.paths ?? [],
@@ -680,7 +754,7 @@ function buildDiscoveryResponse(
 				pathAliasConflict: packageConfig?.pathAliasConflict ?? undefined,
 				pathAliasLocationIssue: packageConfig?.pathAliasLocationIssue ?? undefined,
 				undefinedVariableReferences: packageConfig?.undefinedVariableReferences ?? [],
-				issueKinds: packageConfig?.issueKinds ?? [],
+				issueKinds,
 				stalePaths: packageConfig?.stalePaths ?? [],
 				missingPaths: packageConfig?.missingPaths ?? [],
 				origin: packageConfig?.origin ?? null,
@@ -901,27 +975,22 @@ async function readPackageConfigs(
 				typeof hpmMetadata?.version === 'string' && hpmMetadata.version.trim()
 					? hpmMetadata.version.trim()
 					: null;
-			const resolvedCommit =
-				(typeof hpmMetadata?.resolvedCommit === 'string' && hpmMetadata.resolvedCommit.trim()) ||
-				(typeof hpmMetadata?.commit === 'string' && hpmMetadata.commit.trim())
-					? String(
-							typeof hpmMetadata.resolvedCommit === 'string'
-								? hpmMetadata.resolvedCommit
-								: hpmMetadata.commit
-						).trim()
-					: (git?.commit ?? null);
+			const reconciliation = reconcileHpmMetadata(hpmMetadata, git);
+			const resolvedCommit = reconciliation.resolvedCommit;
 			const payloadPath =
-				typeof hpmMetadata?.resolvedPath === 'string' && hpmMetadata.resolvedPath.trim()
-					? path.normalize(hpmMetadata.resolvedPath)
-					: (existingPaths.find((sourcePath) =>
-							/[\\/]versions[\\/][0-9a-f]{7,64}(?:-[^\\/]+)?(?:[\\/]|$)/i.test(sourcePath)
-						) ?? null);
+				git && existingPaths.length
+					? path.normalize(existingPaths[0])
+					: typeof hpmMetadata?.resolvedPath === 'string' && hpmMetadata.resolvedPath.trim()
+						? path.normalize(hpmMetadata.resolvedPath)
+						: null;
 			const resolvedVersion =
+				reconciliation.resolvedVersion ??
 				managedVersion ??
-				(git?.ref && git.ref !== 'git' ? git.ref : null) ??
 				(versionInfo.version !== 'Unversioned' ? versionInfo.version : null);
+			const hpmMetadataStale = reconciliation.stale;
+			const hpmMetadataSource = reconciliation.source;
 			const installedVersions = uniqueStrings([
-				...(managedVersion ? [managedVersion] : []),
+				...(git ? [] : managedVersion ? [managedVersion] : []),
 				...sourceRecords
 					.filter((source) => source.exists && source.version)
 					.map((source) => source.version as string)
@@ -956,7 +1025,7 @@ async function readPackageConfigs(
 					packagePath,
 					origin,
 					valid: !error,
-					versionSource: managedVersion ? 'package' : versionInfo.source,
+					versionSource: git ? 'git' : managedVersion ? 'package' : versionInfo.source,
 					gitRef: git?.ref ?? null,
 					gitCommit: git?.commit ?? null,
 					repositoryUrl: git?.repositoryUrl ?? null,
@@ -977,6 +1046,8 @@ async function readPackageConfigs(
 				resolvedVersion,
 				resolvedCommit,
 				payloadPath,
+				hpmMetadataStale,
+				hpmMetadataSource,
 				usesLegacyPath: parsed ? shouldWarnForLegacyPath(version, parsed) : false,
 				pathAliasConflict: parsed ? findPathAliasConflict(parsed) : null,
 				pathAliasLocationIssue,
@@ -1056,6 +1127,13 @@ function mergePackageConfigs(left: PackageConfig, right: PackageConfig): Package
 		resolvedVersion: left.resolvedVersion ?? right.resolvedVersion ?? null,
 		resolvedCommit: left.resolvedCommit ?? right.resolvedCommit ?? null,
 		payloadPath: left.payloadPath ?? right.payloadPath ?? null,
+		hpmMetadataStale: left.hpmMetadataStale || right.hpmMetadataStale,
+		hpmMetadataSource:
+			left.hpmMetadataSource === 'git' || right.hpmMetadataSource === 'git'
+				? 'git'
+				: left.hpmMetadataSource === 'hpm' || right.hpmMetadataSource === 'hpm'
+					? 'hpm'
+					: 'unknown',
 		usesLegacyPath: left.usesLegacyPath || right.usesLegacyPath,
 		pathAliasConflict,
 		pathAliasLocationIssue,

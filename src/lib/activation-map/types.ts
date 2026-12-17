@@ -29,6 +29,8 @@ export type ActivationTarget = {
 	resolvedVersion?: string | null;
 	resolvedCommit?: string | null;
 	payloadPath?: string | null;
+	hpmMetadataStale?: boolean;
+	hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
 	packageFile: string;
 	packagePath: string | null;
 	sourcePaths?: string[];

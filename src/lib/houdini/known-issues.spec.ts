@@ -9,6 +9,17 @@ import {
 } from './known-issues';
 
 describe('known issue catalog', () => {
+	it('reports stale HPM metadata separately from live Git source data', () => {
+		const target = {
+			status: 'warning' as const,
+			hpmMetadataStale: true,
+			hpmMetadataSource: 'git' as const,
+			issueKinds: ['stale-hpm-metadata'] as ['stale-hpm-metadata']
+		};
+		expect(knownIssueKinds(target)).toContain('stale-hpm-metadata');
+		expect(targetIssueSummary(target)).toBe('HPM metadata differs from Git source');
+	});
+
 	it('describes all path alias dependency states', () => {
 		expect(
 			pathAliasConflictMessage({

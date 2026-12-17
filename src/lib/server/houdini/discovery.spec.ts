@@ -25,11 +25,68 @@ import {
 	resolvePluginVersion,
 	repositoryNameFromUrl,
 	loadHoudiniDiscoverySnapshot,
-	scanHoudiniWorkspace
+	scanHoudiniWorkspace,
+	reconcileHpmMetadata
 } from './discovery';
 import type { HoudiniScanRequest } from '../../houdini/types';
 
 describe('hconfig discovery parsing', () => {
+	it('treats live Git checkout metadata as authoritative over stale HPM metadata', () => {
+		const git = {
+			ref: 'v1.12',
+			tag: 'v1.12',
+			branch: 'main',
+			commit: 'a1b2c3d4e5f6',
+			author: 'toadstorm',
+			repositoryUrl: 'https://github.com/toadstorm/MOPS',
+			license: null,
+			availableVersions: ['v1.12']
+		};
+
+		expect(
+			reconcileHpmMetadata(
+				{
+					managed: true,
+					version: 'v1.9.0',
+					resolvedCommit: '1111111111111111111111111111111111111111'
+				},
+				git
+			)
+		).toEqual({
+			resolvedCommit: 'a1b2c3d4e5f6',
+			resolvedVersion: 'v1.12',
+			source: 'git',
+			stale: true
+		});
+	});
+
+	it('uses matching HPM metadata only as fallback and reports no mismatch', () => {
+		const git = {
+			ref: 'v1.12',
+			tag: 'v1.12',
+			branch: 'main',
+			commit: 'a1b2c3d',
+			author: null,
+			repositoryUrl: null,
+			license: null,
+			availableVersions: ['v1.12']
+		};
+		expect(
+			reconcileHpmMetadata({ managed: true, version: 'v1.12', resolvedCommit: 'a1b2c3d' }, git)
+		).toEqual({
+			resolvedCommit: 'a1b2c3d',
+			resolvedVersion: 'v1.12',
+			source: 'git',
+			stale: false
+		});
+		expect(reconcileHpmMetadata({ managed: true, version: 'v1.9.0' }, null)).toMatchObject({
+			resolvedCommit: null,
+			resolvedVersion: 'v1.9.0',
+			source: 'hpm',
+			stale: false
+		});
+	});
+
 	it('rejects invalid staged scan requests before scanning', async () => {
 		await expect(
 			scanHoudiniWorkspace({ stage: 'unknown' } as unknown as HoudiniScanRequest)

@@ -21,6 +21,8 @@ export type KnownIssueContext = {
 	pathAliasConflict?: PackagePathAliasConflict | null;
 	pathAliasLocationIssue?: PackagePathAliasLocationIssue | null;
 	undefinedVariableReferences?: string[];
+	hpmMetadataStale?: boolean;
+	hpmMetadataSource?: 'git' | 'hpm' | 'unknown';
 };
 
 export type TargetIssue = Pick<
@@ -80,6 +82,15 @@ export function undefinedVariableReferenceMessage(references: string[]): string 
 }
 
 export const knownIssueDefinitions: KnownIssueDefinition[] = [
+	{
+		kind: 'stale-hpm-metadata',
+		summary: 'HPM metadata differs from Git source',
+		category: 'config',
+		appliesTo: (context) =>
+			hasKind(context, 'stale-hpm-metadata') || Boolean(context.hpmMetadataStale),
+		message: () =>
+			'Package config HPM metadata differs from the live Git checkout; the live source path is authoritative.'
+	},
 	{
 		kind: 'removed-hpm-source',
 		summary: 'Plugin source not found',
@@ -249,6 +260,7 @@ export function targetIssueSummary(target: TargetIssue): string {
 	if (kinds.includes('undefined-variable-reference')) return 'Undefined variable reference';
 	if (kinds.includes('deprecated-path')) return 'Config uses deprecated path key';
 	if (kinds.includes('removed-hpm-source')) return 'Plugin source not found';
+	if (kinds.includes('stale-hpm-metadata')) return 'HPM metadata differs from Git source';
 	return 'Package config needs review';
 }
 
