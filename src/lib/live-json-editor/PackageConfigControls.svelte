@@ -27,6 +27,8 @@
 		remoteSourceOptions?: readonly string[];
 		existingPluginPathOptions?: readonly string[];
 		hpmPluginDestination?: string;
+		hpmPluginFolderExists?: boolean | null;
+		hpmPluginParentPath?: string;
 		hpmFolderActionState?: 'idle' | 'working' | 'success' | 'error';
 		hpmFolderActionMessage?: string;
 		customDestinationChanged?: boolean;
@@ -156,6 +158,8 @@
 		remoteSourceOptions = [],
 		existingPluginPathOptions = [],
 		hpmPluginDestination = '',
+		hpmPluginFolderExists = null,
+		hpmPluginParentPath = '',
 		hpmFolderActionState = 'idle',
 		hpmFolderActionMessage = '',
 		customDestinationChanged = false,
@@ -795,16 +799,30 @@
 								</span>
 							</label>
 							{#if sourcePath === hpmPluginDestination && onOpenHpmPluginFolder}
-								<button
-									type="button"
-									class="package-config-icon-button"
-									title="Open HPM plugin folder"
-									aria-label="Open HPM plugin folder"
-									disabled={disabled || hpmFolderActionState === 'working'}
-									onclick={onOpenHpmPluginFolder}
-								>
-									<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
-								</button>
+								<div class="package-config-hpm-folder-actions">
+									{#if hpmPluginFolderExists === false}
+										<span
+											class="package-config-hpm-folder-warning"
+											role="img"
+											aria-label={`HPM plugin folder does not exist: ${hpmPluginDestination}. The next existing folder, ${hpmPluginParentPath || hpmPluginDestination}, will open instead.`}
+											title={`Location does not exist: ${hpmPluginDestination}. The next existing folder, ${hpmPluginParentPath || hpmPluginDestination}, will open instead.`}
+										>
+											<TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+										</span>
+									{/if}
+									<button
+										type="button"
+										class="package-config-icon-button"
+										title={hpmPluginFolderExists === false
+											? `Location does not exist: ${hpmPluginDestination}. Open ${hpmPluginParentPath || hpmPluginDestination} instead`
+											: 'Open HPM plugin folder'}
+										aria-label="Open HPM plugin folder"
+										disabled={disabled || hpmFolderActionState === 'working'}
+										onclick={onOpenHpmPluginFolder}
+									>
+										<FolderOpen size={14} strokeWidth={1.9} aria-hidden="true" />
+									</button>
+								</div>
 							{/if}
 						</div>
 						{#if sourcePath === hpmPluginDestination && hpmFolderActionMessage}
@@ -1692,7 +1710,7 @@
 
 	.package-config-path-option-row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 28px;
+		grid-template-columns: minmax(0, 1fr) 56px;
 		align-items: center;
 		gap: 6px;
 	}
@@ -1848,6 +1866,22 @@
 		border-color: rgba(223, 109, 88, 0.4);
 		background: rgba(223, 109, 88, 0.08);
 		color: #ffb09f;
+	}
+
+	.package-config-hpm-folder-actions {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 2px;
+	}
+
+	.package-config-hpm-folder-warning {
+		display: inline-flex;
+		width: 18px;
+		height: 32px;
+		align-items: center;
+		justify-content: center;
+		color: #f08a24;
 	}
 
 	.package-config-button:hover:not(:disabled),

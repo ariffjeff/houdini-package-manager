@@ -93,6 +93,7 @@ const discoveredSource = 'C:/Users/test/Desktop/plugins/ajtools';
 const hpmDestination = 'C:/Users/test/Documents/HPM/plugins/houdini-tools';
 clientMocks.preflightPluginDestination.mockResolvedValue({
 	destinationPath: hpmDestination,
+	exists: true,
 	fingerprint: '0'.repeat(64),
 	state: 'empty',
 	entries: [],

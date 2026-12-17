@@ -4,6 +4,25 @@ import { render } from 'vitest-browser-svelte';
 import PackageConfigControls from './PackageConfigControls.svelte';
 
 describe('PackageConfigControls.svelte', () => {
+	it('warns when the HPM plugin folder does not exist and identifies the fallback parent', () => {
+		const hpmDestination = 'C:/Users/test/Documents/HPM/plugins/houdini-tools';
+		render(PackageConfigControls, {
+			config: { hpath: 'C:/plugins/houdini-tools' },
+			destinationChoice: hpmDestination,
+			hpmPluginDestination: hpmDestination,
+			hpmPluginFolderExists: false,
+			hpmPluginParentPath: 'C:/Users/test/Documents/HPM/plugins',
+			remoteSourceOptions: [hpmDestination],
+			onOpenHpmPluginFolder: () => {}
+		});
+
+		const warning = document.querySelector<HTMLElement>('.package-config-hpm-folder-warning');
+		expect(warning).not.toBeNull();
+		expect(warning?.title).toContain(hpmDestination);
+		expect(warning?.title).toContain('C:/Users/test/Documents/HPM/plugins');
+		expect(warning?.getAttribute('aria-label')).toContain('does not exist');
+	});
+
 	it('shows a validation spinner beside the Path selector while checking', async () => {
 		render(PackageConfigControls, {
 			config: { hpath: 'C:/plugins/demo' },

@@ -66,6 +66,7 @@ describe('plugin destination preflight', () => {
 		});
 
 		expect(result.state).toBe('empty');
+		expect(result.exists).toBe(false);
 		expect(result.entries).toEqual([]);
 		expect(result.unsafeEntries).toEqual([]);
 	});
@@ -82,6 +83,7 @@ describe('plugin destination preflight', () => {
 			repositoryUrl: 'https://github.com/example/plugin',
 			packageFile: 'Package.json'
 		});
+		expect(preflight.exists).toBe(true);
 		expect(preflight.state).toBe('unknown');
 		expect(preflight.archivePlan).toBeDefined();
 

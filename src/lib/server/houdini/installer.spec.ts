@@ -176,6 +176,8 @@ it.each([
 	});
 
 	expect(result.message).toBe('Opened HPM plugin folder.');
+	expect(result.folderExists).toBe(true);
+	expect(result.openedPath).toBe(path.normalize(pluginDirectory));
 	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({
 		stage: 'plugins',
 		pluginIds: [pluginId]
@@ -210,6 +212,8 @@ it('opens the HPM plugins directory when the selected plugin folder is not creat
 	});
 
 	expect(result.message).toBe('Opened HPM plugins folder.');
+	expect(result.folderExists).toBe(false);
+	expect(result.openedPath).toBe(path.normalize(pluginsDirectory));
 	expect(await stat(pluginsDirectory).then((details) => details.isDirectory())).toBe(true);
 	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',

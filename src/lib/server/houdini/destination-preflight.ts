@@ -48,6 +48,7 @@ export async function preflightPluginDestination(
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
 			return {
 				destinationPath,
+				exists: false,
 				fingerprint: createDestinationFingerprint(destinationPath, [], undefined),
 				state: 'empty',
 				entries: [],
@@ -114,6 +115,7 @@ export async function preflightPluginDestination(
 
 	return {
 		destinationPath,
+		exists: true,
 		fingerprint,
 		state,
 		entries,

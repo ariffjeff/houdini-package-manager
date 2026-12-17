@@ -211,6 +211,7 @@ export type PluginDestinationGitInfo = {
 
 export type PluginDestinationPreflight = {
 	destinationPath: string;
+	exists?: boolean;
 	fingerprint: string;
 	state: 'empty' | 'hpm-managed' | 'known-git' | 'unknown' | 'collection-root';
 	entries: PluginDestinationEntry[];
@@ -290,6 +291,8 @@ export type HoudiniPluginAction =
 
 export type HoudiniPluginActionResponse = {
 	message: string;
+	openedPath?: string;
+	folderExists?: boolean;
 	output?: string;
 	rawOutput?: string;
 	expandedOutput?: string;

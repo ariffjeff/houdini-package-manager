@@ -401,22 +401,13 @@ async function openHpmPluginFolder(
 	const pluginsDirectory = path.join(path.dirname(install.userPreferences), 'HPM', 'plugins');
 	await mkdir(pluginsDirectory, { recursive: true });
 	const pluginDirectory = path.join(pluginsDirectory, pluginSlug);
-	const targetConfig = current.targets?.find(
-		(target) => target.pluginId === request.pluginId && target.installId === request.installId
-	);
-	const payloadPath =
-		targetConfig?.payloadPath && (await isDirectory(targetConfig.payloadPath))
-			? path.normalize(targetConfig.payloadPath)
-			: null;
-	const target =
-		payloadPath ?? ((await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory);
+	const pluginFolderExists = await isDirectory(pluginDirectory);
+	const target = pluginFolderExists ? pluginDirectory : pluginsDirectory;
 	await openPath(target);
 	return {
-		message: payloadPath
-			? 'Opened HPM plugin version folder.'
-			: target === pluginDirectory
-				? 'Opened HPM plugin folder.'
-				: 'Opened HPM plugins folder.'
+		message: pluginFolderExists ? 'Opened HPM plugin folder.' : 'Opened HPM plugins folder.',
+		openedPath: path.normalize(target),
+		folderExists: pluginFolderExists
 	};
 }
 

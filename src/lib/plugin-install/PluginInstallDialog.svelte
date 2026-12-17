@@ -147,6 +147,8 @@
 	let hpmMetadataChanged = $state(false);
 	let hpmFolderActionState = $state<'idle' | 'working' | 'success' | 'error'>('idle');
 	let hpmFolderActionMessage = $state('');
+	let hpmPluginFolderExists = $state<boolean | null>(null);
+	let hpmFolderPreflightTimeout: number | null = null;
 	let liveMissingPaths = $state<string[]>([]);
 	let liveMissingPathValues = $state<string[]>([]);
 	let livePathValidationState = $state<'idle' | 'validating' | 'ready'>('idle');
@@ -737,7 +739,39 @@
 		if (snapshot) onConfigureStateChange?.(snapshot);
 		if (livePathValidationTimeout !== null) window.clearTimeout(livePathValidationTimeout);
 		if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
+		if (hpmFolderPreflightTimeout !== null) window.clearTimeout(hpmFolderPreflightTimeout);
 	});
+
+	function hpmPluginParentPath(destination: string): string {
+		const normalized = destination.trim().replace(/[/\\]+$/, '');
+		const separatorIndex = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'));
+		return separatorIndex > 0 ? normalized.slice(0, separatorIndex) : normalized;
+	}
+
+	function scheduleHpmFolderPreflight() {
+		const repositoryUrl = plugin.repositoryUrl?.trim();
+		if (!hpmPluginDestination || !repositoryUrl) {
+			hpmPluginFolderExists = null;
+			return;
+		}
+		if (hpmFolderPreflightTimeout !== null) window.clearTimeout(hpmFolderPreflightTimeout);
+		hpmPluginFolderExists = null;
+		hpmFolderPreflightTimeout = window.setTimeout(() => {
+			hpmFolderPreflightTimeout = null;
+			void preflightPluginDestination({
+				destinationPath: hpmPluginDestination,
+				repositoryUrl,
+				packageFile: draft.packageFile || plugin.packageFile || packageFiles[0] || ''
+			})
+				.then((result) => {
+					hpmPluginFolderExists =
+						result.exists ?? (result.entries.length > 0 || result.state !== 'empty');
+				})
+				.catch(() => {
+					hpmPluginFolderExists = null;
+				});
+		}, 350);
+	}
 
 	function scheduleDestinationPreflight(explicitDestination?: string) {
 		if (mode !== 'install') return;
@@ -971,6 +1005,7 @@
 		initialApplyPathAliasLocationFix = false;
 		initialMigrateLegacyPath = false;
 		scheduleLivePathValidation(draft.manifestText);
+		scheduleHpmFolderPreflight();
 		scheduleDestinationPreflight(
 			draft.destinationChoice === 'custom' ? draft.customDestination : draft.destinationChoice
 		);
@@ -1287,6 +1322,11 @@
 		const installId = installs[0]?.id;
 		if (!installId || hpmFolderActionState === 'working') return;
 
+		if (mode === 'edit') {
+			mode = 'install';
+			onModeChange?.('install');
+		}
+		changeDestination(hpmPluginDestination);
 		hpmFolderActionState = 'working';
 		hpmFolderActionMessage = '';
 		try {
@@ -1295,8 +1335,9 @@
 				pluginId: plugin.id,
 				installId
 			} satisfies Parameters<typeof runHoudiniPluginAction>[0];
-			await runHoudiniPluginAction(request);
+			const result = await runHoudiniPluginAction(request);
 			hpmFolderActionState = 'success';
+			hpmPluginFolderExists = result.folderExists ?? hpmPluginFolderExists;
 		} catch (error) {
 			hpmFolderActionState = 'error';
 			hpmFolderActionMessage = error instanceof Error ? error.message : String(error);
@@ -1895,6 +1936,8 @@
 							{remoteSourceOptions}
 							{existingPluginPathOptions}
 							{hpmPluginDestination}
+							{hpmPluginFolderExists}
+							hpmPluginParentPath={hpmPluginParentPath(hpmPluginDestination)}
 							{hpmFolderActionState}
 							{hpmFolderActionMessage}
 							{customDestinationChanged}
