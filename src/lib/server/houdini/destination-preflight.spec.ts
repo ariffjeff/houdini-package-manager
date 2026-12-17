@@ -237,7 +237,7 @@ describe('plugin destination preflight', () => {
 	);
 
 	it.runIf(process.platform !== 'win32')(
-		'classifies a multi-plugin collection root conservatively',
+		'offers archive handling for a folder with several existing subfolders',
 		async () => {
 			const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-preflight-root-'));
 			temporaryDirectories.push(root);
@@ -252,7 +252,8 @@ describe('plugin destination preflight', () => {
 				repositoryUrl: 'https://github.com/example/plugin',
 				packageFile: 'Package.json'
 			});
-			expect(preflight.state).toBe('collection-root');
+			expect(preflight.state).toBe('unknown');
+			expect(preflight.archivePlan).toBeDefined();
 		}
 	);
 });

@@ -99,8 +99,6 @@ export async function preflightPluginDestination(
 		state = 'known-git';
 	} else if (!unexpectedEntries.length) {
 		state = 'hpm-managed';
-	} else if (looksLikeCollectionRoot(dirEntries)) {
-		state = 'collection-root';
 	} else {
 		state = 'unknown';
 	}
@@ -111,9 +109,7 @@ export async function preflightPluginDestination(
 		.replace(/[^0-9]/g, '')
 		.slice(0, 14)}-${randomUUID().slice(0, 8)}`;
 	const proposedPath =
-		state === 'unknown' || state === 'collection-root'
-			? path.join(destinationPath, 'archives', archiveId)
-			: undefined;
+		state === 'unknown' ? path.join(destinationPath, 'archives', archiveId) : undefined;
 
 	return {
 		destinationPath,
@@ -167,12 +163,6 @@ export async function prepareExistingDestinationContents(
 		);
 	}
 
-	if (preflight.state === 'collection-root') {
-		throw new Error(
-			'The selected destination appears to contain multiple plugin payloads. Choose the specific plugin folder.'
-		);
-	}
-
 	if (preflight.state === 'known-git') {
 		if (request.existingContentsAction && request.existingContentsAction !== 'adopt-known-git') {
 			throw new Error('A proven Git payload cannot be converted into an unknown archive.');
@@ -180,7 +170,7 @@ export async function prepareExistingDestinationContents(
 		return adoptKnownGitPayload(request, preflight);
 	}
 
-	if (preflight.state === 'unknown') {
+	if (preflight.state === 'unknown' || preflight.state === 'collection-root') {
 		if (request.existingContentsAction !== 'archive') {
 			throw new Error('Existing unknown plugin contents require explicit archive approval.');
 		}
@@ -397,16 +387,6 @@ function createDestinationFingerprint(
 		)
 	);
 	return hash.digest('hex');
-}
-
-function looksLikeCollectionRoot(
-	entries: Array<{ name: string; isDirectory(): boolean }>
-): boolean {
-	const directories = entries.filter((entry) => entry.isDirectory()).length;
-	const jsonFiles = entries.filter(
-		(entry) => !entry.isDirectory() && entry.name.toLowerCase().endsWith('.json')
-	).length;
-	return directories >= 3 || jsonFiles >= 2;
 }
 
 function safePreflightPackageFile(value: string): boolean {

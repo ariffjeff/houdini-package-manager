@@ -1171,9 +1171,23 @@ describe('PluginInstallDialog.svelte', () => {
 		await expect
 			.element(page.getByRole('heading', { name: 'Review config changes', exact: true }))
 			.toBeVisible();
-		await expect.element(page.getByText(/archive approval is required/i)).toBeVisible();
+		await expect.element(page.getByText(/Move existing files and folders into/i)).toBeVisible();
+		const archiveChoice = page.getByRole('checkbox', {
+			name: 'Move existing files and folders into archive'
+		});
+		await expect.element(archiveChoice).toBeChecked();
+		await archiveChoice.click();
+		await expect
+			.element(page.getByRole('button', { name: 'Enable moving existing contents', exact: true }))
+			.toBeDisabled();
+		await archiveChoice.click();
+		await expect
+			.element(
+				page.getByRole('button', { name: 'Move existing contents and install', exact: true })
+			)
+			.toBeEnabled();
 		await page
-			.getByRole('button', { name: 'Archive existing contents and install', exact: true })
+			.getByRole('button', { name: 'Move existing contents and install', exact: true })
 			.click();
 
 		await expect.poll(() => onInstall).toHaveBeenCalled();

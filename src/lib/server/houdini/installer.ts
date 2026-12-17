@@ -82,11 +82,6 @@ export async function installHoudiniPlugin(
 	) {
 		throw new Error('Existing unknown plugin contents require explicit archive approval.');
 	}
-	if (verifiedDestinationPreflight.state === 'collection-root') {
-		throw new Error(
-			'The selected destination appears to contain multiple plugin payloads. Choose the specific plugin folder.'
-		);
-	}
 	const selectedProvenance =
 		plugin.provenanceByVersion?.[request.version] ??
 		(request.version === plugin.pinnedCommit && plugin.pinnedCommit

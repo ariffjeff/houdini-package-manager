@@ -149,6 +149,7 @@
 	let destinationPreflightRequest = 0;
 	let destinationPreflightTimeout: number | null = null;
 	let destinationPreflightError = $state('');
+	let archiveExistingContents = $state(true);
 	let applyConfigPreviewOpen = $state(false);
 	let observedApplyAddPathFix = false;
 	let observedApplyJsonSyntaxFix = false;
@@ -687,6 +688,7 @@
 			destinationPreflight = null;
 			destinationPreflightStatus = 'idle';
 			destinationPreflightError = '';
+			archiveExistingContents = false;
 			return;
 		}
 		if (destinationPreflightTimeout !== null) window.clearTimeout(destinationPreflightTimeout);
@@ -704,6 +706,7 @@
 					if (requestId !== destinationPreflightRequest) return;
 					destinationPreflight = result;
 					destinationPreflightStatus = 'ready';
+					archiveExistingContents = result.state === 'unknown';
 				})
 				.catch((error) => {
 					if (requestId !== destinationPreflightRequest) return;
@@ -711,6 +714,7 @@
 					destinationPreflightStatus = 'error';
 					destinationPreflightError =
 						error instanceof Error ? error.message : 'Destination preflight failed.';
+					archiveExistingContents = false;
 				});
 		}, 250);
 	}
@@ -1286,8 +1290,7 @@
 			livePathValidationTimeout !== null ||
 			destinationPreflightStatus === 'checking' ||
 			destinationPreflightStatus === 'error' ||
-			destinationPreflight?.state === 'unknown' ||
-			destinationPreflight?.state === 'collection-root'
+			destinationPreflight?.state === 'unknown'
 		) {
 			applyConfigPreviewOpen = true;
 			return;
@@ -1300,7 +1303,7 @@
 			livePathValidationState === 'validating' ||
 			destinationPreflightStatus === 'checking' ||
 			destinationPreflightStatus === 'error' ||
-			destinationPreflight?.state === 'collection-root' ||
+			(destinationPreflight?.state === 'unknown' && !archiveExistingContents) ||
 			!canInstall
 		)
 			return;
@@ -1347,11 +1350,13 @@
 						destinationFingerprint: destinationPreflight.fingerprint
 					}
 				: destinationPreflight?.state === 'unknown'
-					? {
-							existingContentsAction: 'archive' as const,
-							destinationFingerprint: destinationPreflight.fingerprint,
-							archiveId: destinationPreflight.archivePlan?.archiveId
-						}
+					? archiveExistingContents
+						? {
+								existingContentsAction: 'archive' as const,
+								destinationFingerprint: destinationPreflight.fingerprint,
+								archiveId: destinationPreflight.archivePlan?.archiveId
+							}
+						: { destinationFingerprint: destinationPreflight.fingerprint }
 					: destinationPreflight
 						? { destinationFingerprint: destinationPreflight.fingerprint }
 						: {}),
@@ -2277,8 +2282,7 @@
 								{
 									'is-warning':
 										destinationPreflightStatus === 'error' ||
-										destinationPreflight?.state === 'unknown' ||
-										destinationPreflight?.state === 'collection-root'
+										destinationPreflight?.state === 'unknown'
 								}
 							]}
 						>
@@ -2287,7 +2291,7 @@
 									class="apply-config-preview-spinner"
 									aria-label="Existing destination check running"
 								></span>
-							{:else if destinationPreflightStatus === 'error' || destinationPreflight?.state === 'unknown' || destinationPreflight?.state === 'collection-root'}
+							{:else if destinationPreflightStatus === 'error' || destinationPreflight?.state === 'unknown'}
 								<TriangleAlert
 									size={18}
 									strokeWidth={2}
@@ -2313,10 +2317,7 @@
 										Found {destinationPreflight.entries.length} existing item{destinationPreflight
 											.entries.length === 1
 											? ''
-											: 's'}; archive approval is required.
-									{:else if destinationPreflight?.state === 'collection-root'}
-										This folder appears to contain multiple plugin payloads. Choose the specific
-										plugin folder.
+											: 's'}.
 									{:else if destinationPreflight?.state === 'known-git'}
 										Clean matching Git payload found
 										{destinationPreflight.git?.commit
@@ -2328,6 +2329,38 @@
 										Destination is empty.
 									{/if}
 								</span>
+								{#if destinationPreflight?.state === 'unknown'}
+									<span class="apply-config-preview-entry-list">
+										{destinationPreflight.entries
+											.slice(0, 6)
+											.map((entry) => `${entry.name}${entry.kind === 'directory' ? '/' : ''}`)
+											.join(', ')}
+										{destinationPreflight.entries.length > 6
+											? `, and ${destinationPreflight.entries.length - 6} more`
+											: ''}
+									</span>
+									<label class="apply-config-preview-archive-choice">
+										<input
+											type="checkbox"
+											aria-label="Move existing files and folders into archive"
+											checked={archiveExistingContents}
+											disabled={destinationPreflight.unsafeEntries.length > 0}
+											onchange={(event) => (archiveExistingContents = event.currentTarget.checked)}
+										/>
+										<span>
+											{#if destinationPreflight.unsafeEntries.length}
+												Uncheck to cancel. Existing symbolic links or reparse points cannot be
+												archived automatically.
+											{:else}
+												Move existing files and folders into
+												<code
+													>{destinationPreflight.archivePlan?.proposedPath ??
+														'an archive folder'}</code
+												>
+											{/if}
+										</span>
+									</label>
+								{/if}
 							</div>
 						</div>
 					{/if}
@@ -2376,28 +2409,28 @@
 									liveMissingPaths.length ||
 									configurePageHasIssues ||
 									destinationPreflightStatus === 'error' ||
-									destinationPreflight?.state === 'unknown' ||
-									destinationPreflight?.state === 'collection-root'
+									destinationPreflight?.state === 'unknown'
 							}
 						]}
 						disabled={livePathValidationState === 'validating' ||
 							destinationPreflightStatus === 'checking' ||
 							destinationPreflightStatus === 'error' ||
-							destinationPreflight?.state === 'collection-root' ||
+							(destinationPreflight?.state === 'unknown' &&
+								(!archiveExistingContents || destinationPreflight.unsafeEntries.length > 0)) ||
 							!canInstall}
 						onclick={confirmApplyConfig}
 					>
 						{destinationPreflight?.state === 'unknown'
-							? 'Archive existing contents and install'
-							: destinationPreflight?.state === 'collection-root'
-								? 'Choose a specific plugin folder'
-								: liveMissingPaths.length || configurePageHasIssues
-									? mode === 'edit'
-										? 'Apply anyway'
-										: 'Install anyway'
-									: mode === 'edit'
-										? 'Apply config'
-										: 'Install plugin'}
+							? archiveExistingContents
+								? 'Move existing contents and install'
+								: 'Enable moving existing contents'
+							: liveMissingPaths.length || configurePageHasIssues
+								? mode === 'edit'
+									? 'Apply anyway'
+									: 'Install anyway'
+								: mode === 'edit'
+									? 'Apply config'
+									: 'Install plugin'}
 					</button>
 				</div>
 			</dialog>
@@ -2518,6 +2551,33 @@
 	.apply-config-preview-process span {
 		color: var(--text-muted);
 		font-size: 12px;
+	}
+
+	.apply-config-preview-entry-list {
+		margin-top: 3px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.apply-config-preview-archive-choice {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		margin-top: 8px;
+		cursor: pointer;
+	}
+
+	.apply-config-preview-archive-choice input {
+		flex: 0 0 auto;
+		margin-top: 1px;
+	}
+
+	.apply-config-preview-archive-choice span,
+	.apply-config-preview-archive-choice code {
+		color: var(--text);
+		font-size: 12px;
+		line-height: 1.4;
 	}
 
 	.apply-config-preview-spinner {
