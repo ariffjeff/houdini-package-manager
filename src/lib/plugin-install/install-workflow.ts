@@ -3,7 +3,8 @@ import type {
 	HoudiniInstall,
 	InstallProgress,
 	InstallPluginIdentity,
-	InstallPluginRequest
+	InstallPluginRequest,
+	InstallPluginResponse
 } from '#lib/houdini/types.ts';
 import { installHoudiniPlugin, runHoudiniPluginAction } from '#lib/houdini/client.ts';
 import type { ActivityEventStatus } from '#lib/activity/types.ts';
@@ -21,6 +22,7 @@ export type InstallWorkflowCallbacks = {
 	setController: (controller: AbortController | null) => void;
 	onStage?: (stage: InstallWorkflowStage) => void;
 	onProgress?: (progress: InstallProgress) => void;
+	onResult?: (response: InstallPluginResponse) => void;
 	recordActivity?: (event: {
 		kind: 'install';
 		status: ActivityEventStatus;
@@ -46,6 +48,7 @@ export function createInstallPluginRequest(
 	return {
 		...identity,
 		version: selection.version,
+		...(selection.resolvedCommit ? { resolvedCommit: selection.resolvedCommit } : {}),
 		installIds: selection.installIds,
 		destinationPath: selection.destinationPath,
 		includeHpmMetadata: selection.includeHpmMetadata,
@@ -78,6 +81,7 @@ export async function runPluginInstall(
 	try {
 		const result = await installHoudiniPlugin(request, controller.signal, callbacks.onProgress);
 		callbacks.applyDiscovery(result.discovery);
+		callbacks.onResult?.(result);
 		callbacks.onStage?.('finalizing');
 		callbacks.setState('success');
 		const postInstallMessages = callbacks.postInstallActions

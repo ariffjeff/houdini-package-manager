@@ -35,6 +35,8 @@ export class InstallJob {
 	pluginId: string;
 	pluginName: string;
 	version: string;
+	resolvedCommit?: string;
+	resolvedPath?: string;
 	installIds: string[];
 	destinationPath: string;
 	installLabels: string[];
@@ -54,6 +56,8 @@ export class InstallJob {
 		this.pluginId = job.pluginId;
 		this.pluginName = job.pluginName;
 		this.version = job.version;
+		this.resolvedCommit = job.resolvedCommit;
+		this.resolvedPath = job.resolvedPath;
 		this.installIds = job.installIds;
 		this.destinationPath = job.destinationPath;
 		this.installLabels = job.installLabels;
@@ -138,6 +142,19 @@ export function startInstallJob(options: StartInstallJobOptions): InstallJob {
 		applyDiscovery: (response) => {
 			setLibraryDiscoveryCache(response);
 			options.applyDiscovery?.(response);
+		},
+		onResult: (result) => {
+			updateJob({
+				resolvedCommit: result.resolvedCommit,
+				resolvedPath: result.resolvedPath
+			});
+			const storedRecipe = jobRecipes.get(id);
+			if (storedRecipe) {
+				storedRecipe.selection.resolvedCommit = result.resolvedCommit;
+				storedRecipe.selection.resolvedPath = result.resolvedPath;
+				const activeJob = installJobsState.jobs.find((candidate) => candidate.id === id);
+				if (activeJob) activeJob.recipe = storedRecipe;
+			}
 		},
 		setState: (state: InstallDialogState) => {
 			if (state === 'working') updateJob({ status: 'working' });

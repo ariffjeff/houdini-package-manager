@@ -51,6 +51,9 @@ type PackageConfig = {
 	existingPaths: string[];
 	missingPaths: string[];
 	stalePaths: string[];
+	resolvedVersion?: string | null;
+	resolvedCommit?: string | null;
+	payloadPath?: string | null;
 	usesLegacyPath: boolean;
 	pathAliasConflict: PackagePathAliasConflict | null;
 	pathAliasLocationIssue: PackagePathAliasLocationIssue | null;
@@ -666,7 +669,10 @@ function buildDiscoveryResponse(
 					(packageConfig.missingPaths.length && !packageConfig.existingPaths.length) ||
 					packageConfig.plugin.version === 'Unversioned'
 						? null
-						: packageConfig.plugin.version,
+						: (packageConfig.resolvedVersion ?? packageConfig.plugin.version),
+				resolvedVersion: packageConfig?.resolvedVersion ?? null,
+				resolvedCommit: packageConfig?.resolvedCommit ?? null,
+				payloadPath: packageConfig?.payloadPath ?? null,
 				packageFile: packageConfig?.plugin.packageFile ?? plugin.packageFile,
 				packagePath: packageConfig?.packagePath ?? null,
 				sourcePaths: packageConfig?.paths ?? [],
@@ -890,10 +896,37 @@ async function readPackageConfigs(
 				.filter((source) => !source.exists)
 				.map((source) => source.path);
 			const versionInfo = resolvePluginVersion(entry.name, git);
+			const hpmMetadata = parsed?.hpm && isRecord(parsed.hpm) ? parsed.hpm : null;
+			const managedVersion =
+				typeof hpmMetadata?.version === 'string' && hpmMetadata.version.trim()
+					? hpmMetadata.version.trim()
+					: null;
+			const resolvedCommit =
+				(typeof hpmMetadata?.resolvedCommit === 'string' && hpmMetadata.resolvedCommit.trim()) ||
+				(typeof hpmMetadata?.commit === 'string' && hpmMetadata.commit.trim())
+					? String(
+							typeof hpmMetadata.resolvedCommit === 'string'
+								? hpmMetadata.resolvedCommit
+								: hpmMetadata.commit
+						).trim()
+					: (git?.commit ?? null);
+			const payloadPath =
+				typeof hpmMetadata?.resolvedPath === 'string' && hpmMetadata.resolvedPath.trim()
+					? path.normalize(hpmMetadata.resolvedPath)
+					: (existingPaths.find((sourcePath) =>
+							/[\\/]versions[\\/][0-9a-f]{7,64}(?:[\\/]|$)/i.test(sourcePath)
+						) ?? null);
+			const resolvedVersion =
+				managedVersion ??
+				(git?.ref && git.ref !== 'git' ? git.ref : null) ??
+				(versionInfo.version !== 'Unversioned' ? versionInfo.version : null);
 			const installedVersions = uniqueStrings(
-				sourceRecords
-					.filter((source) => source.exists && source.version)
-					.map((source) => source.version as string)
+				[
+					...(managedVersion ? [managedVersion] : []),
+					...sourceRecords
+						.filter((source) => source.exists && source.version)
+						.map((source) => source.version as string)
+				]
 			);
 			const availableVersions = uniqueStrings(
 				sourceRecords.flatMap((source) => source.availableVersions ?? [])
@@ -914,7 +947,7 @@ async function readPackageConfigs(
 						: existingPaths.length
 							? `Resolved through ${existingPaths[0]}`
 							: 'No available plugin source found.',
-					version: versionInfo.version,
+					version: resolvedVersion ?? versionInfo.version,
 					license:
 						typeof parsed?.license === 'string' && parsed.license.trim()
 							? parsed.license.trim()
@@ -925,7 +958,7 @@ async function readPackageConfigs(
 					packagePath,
 					origin,
 					valid: !error,
-					versionSource: versionInfo.source,
+					versionSource: managedVersion ? 'package' : versionInfo.source,
 					gitRef: git?.ref ?? null,
 					gitCommit: git?.commit ?? null,
 					repositoryUrl: git?.repositoryUrl ?? null,
@@ -943,6 +976,9 @@ async function readPackageConfigs(
 				existingPaths,
 				missingPaths,
 				stalePaths,
+				resolvedVersion,
+				resolvedCommit,
+				payloadPath,
 				usesLegacyPath: parsed ? shouldWarnForLegacyPath(version, parsed) : false,
 				pathAliasConflict: parsed ? findPathAliasConflict(parsed) : null,
 				pathAliasLocationIssue,
@@ -1019,6 +1055,9 @@ function mergePackageConfigs(left: PackageConfig, right: PackageConfig): Package
 		existingPaths,
 		missingPaths,
 		stalePaths,
+		resolvedVersion: left.resolvedVersion ?? right.resolvedVersion ?? null,
+		resolvedCommit: left.resolvedCommit ?? right.resolvedCommit ?? null,
+		payloadPath: left.payloadPath ?? right.payloadPath ?? null,
 		usesLegacyPath: left.usesLegacyPath || right.usesLegacyPath,
 		pathAliasConflict,
 		pathAliasLocationIssue,

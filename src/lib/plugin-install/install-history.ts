@@ -9,6 +9,8 @@ export type InstallHistoryItem = Omit<
 	pluginId?: string;
 	version?: string;
 	destinationPath?: string;
+	resolvedCommit?: string;
+	resolvedPath?: string;
 	startedAt?: string;
 	finishedAt?: string;
 	recipe?: InstallJobRecipe;
@@ -33,6 +35,8 @@ function activityHistoryItem(event: ActivityEvent): InstallHistoryItem {
 		pluginId: metadata?.pluginId ?? recipe?.identity.pluginId ?? recipe?.plugin.id,
 		pluginName: activityName(event),
 		version: recipe?.selection.version,
+		resolvedCommit: recipe?.selection.resolvedCommit,
+		resolvedPath: recipe?.selection.resolvedPath,
 		installIds: metadata?.installId
 			? [metadata.installId]
 			: recipe
@@ -97,6 +101,10 @@ export function deriveInstallHistory(
 							: [],
 			destinationPath:
 				job.destinationPath || metadata?.destinationPath || recipe?.selection.destinationPath || '',
+			resolvedCommit:
+				job.resolvedCommit || recipe?.selection.resolvedCommit,
+			resolvedPath:
+				job.resolvedPath || recipe?.selection.resolvedPath,
 			installLabels:
 				job.installLabels.length > 0 ? job.installLabels : (metadata?.installLabels ?? []),
 			message: job.message || metadata?.message || event?.detail || '',

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { lstat, mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { InstallProgress } from '../../houdini/types.js';
@@ -143,6 +144,118 @@ export async function ensureGitCheckout(
 		...(manifestBlobSha ? { approvedManifestBlobSha: manifestBlobSha } : {}),
 		hasCuratedProvenance
 	};
+}
+
+export function versionPayloadRoot(pluginRoot: string): string {
+	return path.join(path.normalize(pluginRoot), 'versions');
+}
+
+export function versionPayloadDestination(pluginRoot: string, commit: string): string {
+	const normalizedCommit = commit.trim().toLowerCase();
+	if (!/^[0-9a-f]{7,64}$/i.test(normalizedCommit)) {
+		throw new Error(`Cannot use resolved Git commit ${commit || '(empty)'} as a payload folder.`);
+	}
+	return path.join(versionPayloadRoot(pluginRoot), normalizedCommit);
+}
+
+const payloadCheckoutLocks = new Map<string, Promise<void>>();
+
+export async function ensureVersionedGitCheckout(
+	repositoryUrl: string,
+	version: string,
+	pluginRoot: string,
+	signal?: AbortSignal,
+	pinnedCommit?: string,
+	manifestBlobSha?: string,
+	packageFile?: string,
+	onProgress?: GitProgressCallback
+): Promise<InstalledProvenance & { payloadPath: string; pluginRoot: string }> {
+	throwIfAborted(signal);
+	const normalizedPluginRoot = path.normalize(pluginRoot);
+	const incomingRoot = path.join(path.dirname(normalizedPluginRoot), '.hpm-incoming');
+	const incomingPath = path.join(incomingRoot, randomUUID());
+	await mkdir(incomingRoot, { recursive: true });
+
+	try {
+		const staging = await ensureGitCheckout(
+			repositoryUrl,
+			version,
+			incomingPath,
+			signal,
+			pinnedCommit,
+			manifestBlobSha,
+			packageFile,
+			onProgress
+		);
+		if (!/^[0-9a-f]{7,64}$/i.test(staging.commit)) {
+			throw new Error(`Cannot determine the resolved commit for ${version}.`);
+		}
+
+		const payloadPath = versionPayloadDestination(normalizedPluginRoot, staging.commit);
+		const payload = await withPayloadCheckoutLock(payloadPath, async () => {
+			if (await isDirectory(payloadPath)) {
+				await rm(incomingPath, { recursive: true, force: true });
+				return ensureGitCheckout(
+					repositoryUrl,
+					staging.commit,
+					payloadPath,
+					signal,
+					pinnedCommit,
+					manifestBlobSha,
+					packageFile,
+					onProgress
+				);
+			}
+
+			await mkdir(path.dirname(payloadPath), { recursive: true });
+			try {
+				await rename(incomingPath, payloadPath);
+			} catch (error) {
+				if (!(await isDirectory(payloadPath))) throw error;
+				await rm(incomingPath, { recursive: true, force: true });
+				return ensureGitCheckout(
+					repositoryUrl,
+					staging.commit,
+					payloadPath,
+					signal,
+					pinnedCommit,
+					manifestBlobSha,
+					packageFile,
+					onProgress
+				);
+			}
+			return staging;
+		});
+
+		return {
+			...payload,
+			payloadPath,
+			pluginRoot: normalizedPluginRoot
+		};
+	} catch (error) {
+		await rm(incomingPath, { recursive: true, force: true });
+		throw error;
+	}
+}
+
+async function withPayloadCheckoutLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
+	const normalizedKey = path.normalize(key).toLowerCase();
+	const previous = payloadCheckoutLocks.get(normalizedKey);
+	let release!: () => void;
+	const current = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	payloadCheckoutLocks.set(normalizedKey, current);
+
+	if (previous) await previous;
+	try {
+		return await operation();
+	} finally {
+		release();
+		if (payloadCheckoutLocks.get(normalizedKey) === current) {
+			payloadCheckoutLocks.delete(normalizedKey);
+		}
+	}
 }
 
 async function runGit(cwd: string | undefined, args: string[]): Promise<string> {

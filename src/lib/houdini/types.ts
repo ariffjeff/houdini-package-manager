@@ -139,6 +139,9 @@ export type HoudiniDiscoveryResponse = {
 		installId: string;
 		status: 'enabled' | 'disabled' | 'warning' | 'incompatible' | 'missing';
 		artifactVersion: string | null;
+		resolvedVersion?: string | null;
+		resolvedCommit?: string | null;
+		payloadPath?: string | null;
 		packageFile: string;
 		packagePath: string | null;
 		sourcePaths?: string[];
@@ -173,6 +176,7 @@ export type InstallPluginRequest = InstallPluginIdentity & {
 	includeHpmMetadata?: boolean;
 	pluginName?: string;
 	version: string;
+	resolvedCommit?: string;
 	installIds: string[];
 	destinationPath: string;
 };
@@ -180,6 +184,16 @@ export type InstallPluginRequest = InstallPluginIdentity & {
 export type InstallPluginResponse = {
 	message: string;
 	discovery: HoudiniDiscoveryResponse;
+	resolvedVersion: string;
+	resolvedCommit: string;
+	resolvedPath: string;
+	payloads: Array<{
+		installId: string;
+		packagePath: string;
+		payloadPath: string;
+		resolvedCommit: string;
+		resolvedVersion: string;
+	}>;
 };
 
 export type InstallProgress = {

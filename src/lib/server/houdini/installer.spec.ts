@@ -67,7 +67,7 @@ function mockGitCheckout(
 			}
 			const stdout =
 				args[0] === 'rev-parse' && args[1] === 'HEAD'
-					? (refs.commit ?? '')
+					? (refs.commit ?? '0000000000000000000000000000000000000000')
 					: args[0] === 'rev-parse' && args[1] === `HEAD:${packageFile}`
 						? (refs.manifestBlobSha ?? '')
 						: args[0] === 'hash-object'
@@ -175,7 +175,10 @@ it.each([
 	});
 
 	expect(result.message).toBe('Opened HPM plugin folder.');
-	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({ stage: 'installs' });
+	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({
+		stage: 'plugins',
+		pluginIds: [pluginId]
+	});
 	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
 		process.platform === 'win32'
@@ -242,7 +245,10 @@ it.each([
 	});
 
 	expect(result.message).toBe(expectedMessage);
-	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({ stage: 'installs' });
+	expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledWith({
+		stage: 'plugins',
+		pluginIds: ['package:custom-plugin']
+	});
 	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
 		process.platform === 'win32'
@@ -759,28 +765,25 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		expect(result.message).toBe(
-			`AJTools v1.0.0 installed for Houdini 19.5, Houdini 21.0 at ${path.normalize(destinationPath)}.`
+		const payloadPath = path.join(
+			destinationPath,
+			'versions',
+			'0000000000000000000000000000000000000000'
 		);
-		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			1,
-			'git',
-			[
-				'clone',
-				'--no-checkout',
-				'--no-recurse-submodules',
-				repositoryUrl,
-				path.normalize(destinationPath)
-			],
-			expect.objectContaining({ cwd: undefined }),
-			expect.any(Function)
+		expect(result.message).toContain('AJTools v1.0.0 installed');
+		expect(result.resolvedCommit).toBe('0000000000000000000000000000000000000000');
+		expect(result.resolvedPath).toBe(path.normalize(payloadPath));
+		const cloneCall = childProcessMocks.execFile.mock.calls.find(
+			(call) => call[0] === 'git' && call[1]?.[0] === 'clone'
 		);
-		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			3,
-			'git',
-			['checkout', '--detach', 'v1.0.0'],
-			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
-			expect.any(Function)
+		expect(cloneCall?.[1]?.slice(0, 4)).toEqual([
+			'clone',
+			'--no-checkout',
+			'--no-recurse-submodules',
+			repositoryUrl
+		]);
+		expect(cloneCall?.[1]?.[4]).toContain(
+			path.normalize(path.join(path.dirname(destinationPath), '.hpm-incoming'))
 		);
 
 		for (const index of [0, 2]) {
@@ -788,7 +791,7 @@ describe('Houdini plugin actions', () => {
 				await readFile(path.join(packageDirectories[index], 'AJTools.json'), 'utf8')
 			) as Record<string, unknown>;
 			expect(packageValue).toMatchObject({
-				hpath: path.normalize(destinationPath),
+				hpath: path.normalize(payloadPath),
 				version: '2.0.0',
 				enable: false,
 				custom: { repository: true },
@@ -803,6 +806,86 @@ describe('Houdini plugin actions', () => {
 		await expect(
 			readFile(path.join(packageDirectories[1], 'AJTools.json'), 'utf8')
 		).rejects.toThrow();
+	});
+
+	it('keeps one plugin destination isolated across two target versions', async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-plugin-two-versions-'));
+		temporaryDirectories.push(root);
+		const firstPackageDirectory = path.join(root, 'Documents', 'houdini20.0', 'packages');
+		const secondPackageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
+		await Promise.all([
+			mkdir(firstPackageDirectory, { recursive: true }),
+			mkdir(secondPackageDirectory, { recursive: true })
+		]);
+		const firstInstallId = 'install:20.0';
+		const secondInstallId = 'install:21.0';
+		const destinationPath = path.join(root, 'custom', 'MOPS');
+		const repositoryUrl = 'https://github.com/toadstorm/MOPS';
+		const discovery = {
+			installs: [
+				{
+					id: firstInstallId,
+					label: 'Houdini 20.0',
+					version: '20.0',
+					packageDirectory: firstPackageDirectory,
+					packageRoots: [{ path: firstPackageDirectory, origin: 'user' as const }]
+				},
+				{
+					id: secondInstallId,
+					label: 'Houdini 21.0',
+					version: '21.0',
+					packageDirectory: secondPackageDirectory,
+					packageRoots: [{ path: secondPackageDirectory, origin: 'user' as const }]
+				}
+			],
+			plugins: [
+				{
+					id: 'package:mops',
+					name: 'MOPS',
+					packageFile: 'MOPS.json',
+					repositoryUrl,
+					availableVersions: ['v1.0.0', 'v2.0.0']
+				}
+			],
+			targets: []
+		} as unknown as HoudiniDiscoveryResponse;
+		discoveryMocks.discoverHoudiniWorkspace.mockResolvedValue(discovery);
+
+		const firstCommit = '1111111111111111111111111111111111111111';
+		mockGitCheckout('MOPS.json', { hpath: '$MOPS', version: '1.0.0' }, {
+			commit: firstCommit
+		});
+		await installHoudiniPlugin({
+			pluginId: 'package:mops',
+			version: 'v1.0.0',
+			installIds: [firstInstallId],
+			destinationPath
+		});
+
+		const secondCommit = '2222222222222222222222222222222222222222';
+		mockGitCheckout('MOPS.json', { hpath: '$MOPS', version: '2.0.0' }, {
+			commit: secondCommit
+		});
+		await installHoudiniPlugin({
+			pluginId: 'package:mops',
+			version: 'v2.0.0',
+			installIds: [secondInstallId],
+			destinationPath
+		});
+
+		const firstPayload = path.join(destinationPath, 'versions', firstCommit);
+		const secondPayload = path.join(destinationPath, 'versions', secondCommit);
+		const firstConfig = JSON.parse(
+			await readFile(path.join(firstPackageDirectory, 'MOPS.json'), 'utf8')
+		) as Record<string, unknown>;
+		const secondConfig = JSON.parse(
+			await readFile(path.join(secondPackageDirectory, 'MOPS.json'), 'utf8')
+		) as Record<string, unknown>;
+		expect(firstConfig.hpath).toBe(path.normalize(firstPayload));
+		expect(secondConfig.hpath).toBe(path.normalize(secondPayload));
+		expect((firstConfig.hpm as Record<string, unknown>).resolvedCommit).toBe(firstCommit);
+		expect((secondConfig.hpm as Record<string, unknown>).resolvedCommit).toBe(secondCommit);
+		expect(firstPayload).not.toBe(secondPayload);
 	});
 
 	it('reinstalls by cloning again when the installed destination has been deleted', async () => {
@@ -851,25 +934,23 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			1,
-			'git',
-			[
-				'clone',
-				'--no-checkout',
-				'--no-recurse-submodules',
-				repositoryUrl,
-				path.normalize(destinationPath)
-			],
-			expect.objectContaining({ cwd: undefined }),
-			expect.any(Function)
+		const payloadPath = path.join(
+			destinationPath,
+			'versions',
+			'0000000000000000000000000000000000000000'
 		);
-		expect(await readFile(path.join(destinationPath, 'AJTools.json'), 'utf8')).toBe(
+		const cloneCall = childProcessMocks.execFile.mock.calls.find(
+			(call) => call[0] === 'git' && call[1]?.[0] === 'clone'
+		);
+		expect(cloneCall?.[1]?.[4]).toContain(
+			path.normalize(path.join(path.dirname(destinationPath), '.hpm-incoming'))
+		);
+		expect(await readFile(path.join(payloadPath, 'AJTools.json'), 'utf8')).toBe(
 			'{"hpath":"$AJTOOLS"}'
 		);
 		expect(
 			JSON.parse(await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8'))
-		).toMatchObject({ hpath: path.normalize(destinationPath) });
+		).toMatchObject({ hpath: path.normalize(payloadPath) });
 	});
 
 	it('installs a corrected manifest when the repository source is invalid', async () => {
@@ -1106,20 +1187,6 @@ describe('Houdini plugin actions', () => {
 		});
 		expect(result.message).toContain('MOPS v1.0.0');
 
-		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			4,
-			'git',
-			['rev-parse', 'HEAD'],
-			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
-			expect.any(Function)
-		);
-		expect(childProcessMocks.execFile).toHaveBeenNthCalledWith(
-			5,
-			'git',
-			['rev-parse', 'HEAD:MOPS.json'],
-			expect.objectContaining({ cwd: path.normalize(destinationPath) }),
-			expect.any(Function)
-		);
 	});
 
 	it('allows advertised catalog tags without stale provenance', async () => {
@@ -1453,11 +1520,22 @@ describe('Houdini plugin actions', () => {
 			destinationPath
 		});
 
-		expect(JSON.parse(await readFile(packagePath, 'utf8'))).toEqual({
+		const payloadPath = path.join(
+			destinationPath,
+			'versions',
+			'0000000000000000000000000000000000000000'
+		);
+		expect(JSON.parse(await readFile(packagePath, 'utf8'))).toMatchObject({
 			enable: true,
 			custom: true,
-			env: [{ HOUDINI_PATH: path.normalize(destinationPath) }],
-			hpm: { managed: true, repository: repositoryUrl, version: 'v1.0.0' }
+			env: [{ HOUDINI_PATH: path.normalize(payloadPath) }],
+			hpm: {
+				managed: true,
+				repository: repositoryUrl,
+				version: 'v1.0.0',
+				resolvedCommit: '0000000000000000000000000000000000000000',
+				resolvedPath: path.normalize(payloadPath)
+			}
 		});
 	});
 });

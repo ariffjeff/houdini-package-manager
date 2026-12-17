@@ -47,8 +47,21 @@ export async function runPluginAction(
 		const source = plugin.sources?.find(
 			(candidate) => samePath(candidate.path, request.sourcePath) && candidate.exists
 		);
-		if (!source) throw new Error(`${plugin.name} has no available source folder at that path.`);
-		await openPath(source.path);
+		if (source) {
+			await openPath(source.path);
+			return { message: `Opened ${plugin.name} source folder.` };
+		}
+		const versionSources =
+			plugin.sources?.filter(
+				(candidate) =>
+					candidate.exists &&
+					/[\\/]versions[\\/][0-9a-f]{7,64}(?:[\\/]|$)/i.test(candidate.path)
+			) ?? [];
+		if (versionSources.length === 1) {
+			await openPath(versionSources[0].path);
+			return { message: `Opened ${plugin.name} source folder.` };
+		}
+		throw new Error(`${plugin.name} has no available source folder at that path.`);
 		return { message: `Opened ${plugin.name} source folder.` };
 	}
 	if (request.action === 'open-package-folder') {
@@ -150,7 +163,10 @@ async function validateConfigPaths(
 	if (!config || typeof config !== 'object' || Array.isArray(config)) {
 		throw new Error('Config text must contain a JSON object.');
 	}
-	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const current = await scanHoudiniWorkspace({
+		stage: 'plugins',
+		pluginIds: [request.pluginId]
+	});
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 	const packageDirectory =
@@ -373,7 +389,10 @@ async function openHpmPluginFolder(
 		throw new Error('The plugin id cannot be used as an HPM folder name.');
 	}
 
-	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const current = await scanHoudiniWorkspace({
+		stage: 'plugins',
+		pluginIds: [request.pluginId]
+	});
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 	if (!install.userPreferences || !path.isAbsolute(install.userPreferences)) {
@@ -383,10 +402,22 @@ async function openHpmPluginFolder(
 	const pluginsDirectory = path.join(path.dirname(install.userPreferences), 'HPM', 'plugins');
 	await mkdir(pluginsDirectory, { recursive: true });
 	const pluginDirectory = path.join(pluginsDirectory, pluginSlug);
-	const target = (await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory;
+	const targetConfig = current.targets?.find(
+		(target) =>
+			target.pluginId === request.pluginId && target.installId === request.installId
+	);
+	const payloadPath =
+		targetConfig?.payloadPath && (await isDirectory(targetConfig.payloadPath))
+			? path.normalize(targetConfig.payloadPath)
+			: null;
+	const target = payloadPath ?? ((await isDirectory(pluginDirectory)) ? pluginDirectory : pluginsDirectory);
 	await openPath(target);
 	return {
-		message: target === pluginDirectory ? 'Opened HPM plugin folder.' : 'Opened HPM plugins folder.'
+		message: payloadPath
+			? 'Opened HPM plugin version folder.'
+			: target === pluginDirectory
+				? 'Opened HPM plugin folder.'
+				: 'Opened HPM plugins folder.'
 	};
 }
 
@@ -411,20 +442,36 @@ async function openInstallDestination(
 		throw new Error('A valid plugin destination action mode is required.');
 	}
 
-	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const current = await scanHoudiniWorkspace({
+		stage: 'plugins',
+		pluginIds: [request.pluginId]
+	});
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 
 	const destinationPath = path.normalize(request.destinationPath);
-	const destinationExists = await isDirectory(destinationPath);
-	const folderToOpen = destinationExists ? destinationPath : path.dirname(destinationPath);
+	const target = current.targets?.find(
+		(candidate) =>
+			candidate.pluginId === request.pluginId && candidate.installId === request.installId
+	);
+	const payloadPath =
+		target?.payloadPath && (await isDirectory(target.payloadPath))
+			? path.normalize(target.payloadPath)
+			: null;
+	const exactDestination = payloadPath ?? destinationPath;
+	const destinationExists = await isDirectory(exactDestination);
+	const folderToOpen = destinationExists ? exactDestination : path.dirname(exactDestination);
 	if (!destinationExists) await mkdir(folderToOpen, { recursive: true });
 	await openPath(folderToOpen, destinationExists ? request.mode : 'open');
 	return {
 		message: destinationExists
 			? request.mode === 'reveal'
-				? 'Revealed plugin installation folder.'
-				: 'Opened plugin installation folder.'
+				? payloadPath
+					? 'Revealed plugin version folder.'
+					: 'Revealed plugin installation folder.'
+				: payloadPath
+					? 'Opened plugin version folder.'
+					: 'Opened plugin installation folder.'
 			: 'Opened the parent folder for plugin installation.'
 	};
 }

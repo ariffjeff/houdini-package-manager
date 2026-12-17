@@ -28,6 +28,8 @@ export type InstallDialogOptions = {
 export type InstallDialogSelection = {
 	packageFile: string;
 	version: string;
+	resolvedCommit?: string;
+	resolvedPath?: string;
 	installIds: string[];
 	destinationPath: string;
 	includeHpmMetadata: boolean;

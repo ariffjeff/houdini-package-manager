@@ -786,7 +786,9 @@
 								/>
 								<span>
 									<strong
-										>{sourcePath === hpmPluginDestination ? 'HPM' : 'Discovered source'}</strong
+										>{sourcePath === hpmPluginDestination
+											? 'HPM versioned plugin root'
+											: 'Discovered source'}</strong
 									>
 									<small>{sourcePath}</small>
 								</span>

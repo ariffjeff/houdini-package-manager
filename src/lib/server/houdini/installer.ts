@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { discoverHoudiniWorkspace } from './discovery.js';
-import { ensureGitCheckout } from './git-checkout.js';
+import { ensureVersionedGitCheckout } from './git-checkout.js';
 import { getPluginCatalog } from '../../plugin-discovery/catalog.js';
 import { runHconfig } from './hconfig.js';
 import { runPluginAction, writableUserPackageDirectory } from './plugin-actions.js';
@@ -59,7 +59,7 @@ export async function installHoudiniPlugin(
 
 	const installs = selectInstalls(current.installs, request);
 	if (!installs.length) throw new Error('No Houdini install matched the requested scope.');
-	const repositoryPath = path.normalize(request.destinationPath);
+	const pluginRoot = path.normalize(request.destinationPath);
 	const selectedProvenance =
 		plugin.provenanceByVersion?.[request.version] ??
 		(request.version === plugin.pinnedCommit && plugin.pinnedCommit
@@ -73,16 +73,19 @@ export async function installHoudiniPlugin(
 						manifestBlobSha: plugin.manifestBlobSha
 					}
 				: undefined);
-	const provenance = await ensureGitCheckout(
+	const checkoutVersion = request.resolvedCommit ?? request.version;
+	const pinnedCommit = request.resolvedCommit ?? selectedProvenance?.commit;
+	const provenance = await ensureVersionedGitCheckout(
 		plugin.repositoryUrl,
-		request.version,
-		repositoryPath,
+		checkoutVersion,
+		pluginRoot,
 		signal,
-		selectedProvenance?.commit,
+		pinnedCommit,
 		selectedProvenance?.manifestBlobSha,
 		plugin.packageFile,
 		onProgress
 	);
+	const repositoryPath = provenance.payloadPath;
 	const manifestText =
 		request.correctedConfigText ??
 		(await readFile(path.join(repositoryPath, plugin.packageFile), 'utf8'));
@@ -99,6 +102,8 @@ export async function installHoudiniPlugin(
 						repository: plugin.repositoryUrl,
 						version: request.version,
 						...(provenance.commit ? { commit: provenance.commit } : {}),
+						resolvedCommit: provenance.commit,
+						resolvedPath: repositoryPath,
 						...(derivedContent
 							? {
 									contentSource:
@@ -141,6 +146,13 @@ export async function installHoudiniPlugin(
 		percentage: 0,
 		message: 'Installing package configuration…'
 	});
+	const payloads: Array<{
+		installId: string;
+		packagePath: string;
+		payloadPath: string;
+		resolvedCommit: string;
+		resolvedVersion: string;
+	}> = [];
 	for (const install of installs) {
 		throwIfAborted(signal);
 		const installIndex = installs.indexOf(install);
@@ -157,6 +169,13 @@ export async function installHoudiniPlugin(
 			existingTarget?.packagePath ?? path.join(packageDirectory, plugin.packageFile);
 		await mkdir(path.dirname(packagePath), { recursive: true });
 		await writeManagedPackage(packagePath, ingestion.config, signal, ingestion.text);
+		payloads.push({
+			installId: install.id,
+			packagePath,
+			payloadPath: repositoryPath,
+			resolvedCommit: provenance.commit,
+			resolvedVersion: request.version
+		});
 		onProgress?.({
 			stage: 'installing',
 			percentage: Math.round(((installIndex + 1) / installs.length) * 100),
@@ -179,7 +198,11 @@ export async function installHoudiniPlugin(
 			: '';
 	return {
 		message: `${plugin.name} ${request.version} installed for ${targetLabel} at ${repositoryPath}.${provenanceMessage}`,
-		discovery
+		discovery,
+		resolvedVersion: request.version,
+		resolvedCommit: provenance.commit,
+		resolvedPath: repositoryPath,
+		payloads
 	};
 }
 
@@ -231,6 +254,13 @@ export function validateInstallPluginRequest(request: InstallPluginRequest): voi
 		request.version.startsWith('-')
 	) {
 		throw new Error('A valid plugin version tag is required.');
+	}
+	if (
+		request.resolvedCommit !== undefined &&
+		(typeof request.resolvedCommit !== 'string' ||
+			!/^[0-9a-f]{7,64}$/i.test(request.resolvedCommit.trim()))
+	) {
+		throw new Error('A valid resolved plugin commit is required.');
 	}
 	if (
 		!Array.isArray(request.installIds) ||

@@ -26,6 +26,9 @@ export type ActivationTarget = {
 	installId: string;
 	status: ActivationStatus;
 	artifactVersion: string | null;
+	resolvedVersion?: string | null;
+	resolvedCommit?: string | null;
+	payloadPath?: string | null;
 	packageFile: string;
 	packagePath: string | null;
 	sourcePaths?: string[];

@@ -216,6 +216,7 @@
 		pluginId: string;
 		destinationPath: string;
 		installIds: [string, ...string[]];
+		resolvedPath?: string;
 	} {
 		return Boolean(
 			job.pluginId?.trim() && job.destinationPath?.trim() && job.installIds?.[0]?.trim()
@@ -224,7 +225,7 @@
 
 	async function openJobFolder(job: InstallJob | InstallHistoryItem): Promise<void> {
 		const pluginId = job.pluginId;
-		const destinationPath = job.destinationPath;
+		const destinationPath = job.resolvedPath ?? job.destinationPath;
 		const installId = job.installIds?.[0];
 		if (!pluginId || !destinationPath || !installId) return;
 
@@ -417,6 +418,9 @@
 							{#if job.version}
 								<p class="history-summary">Version {job.version}</p>
 							{/if}
+							{#if job.resolvedCommit}
+								<p class="history-summary">Resolved commit {job.resolvedCommit.slice(0, 12)}</p>
+							{/if}
 							{#if job.installLabels.length}
 								<p class="history-targets">
 									Houdini installations: {job.installLabels.join(', ')}
@@ -451,7 +455,7 @@
 											{/if}
 										</button>
 									{/if}
-									<code class="history-destination">{job.destinationPath}</code>
+									<code class="history-destination">{job.resolvedPath ?? job.destinationPath}</code>
 								</div>
 							{/if}
 							{#if job.status !== 'success' && job.message}
