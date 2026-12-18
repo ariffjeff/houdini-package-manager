@@ -1401,10 +1401,56 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('complementary').getByText('2', { exact: true }))
 			.toBeInTheDocument();
-		await expect.element(page.getByRole('button', { name: /MOPS/ })).toBeInTheDocument();
-		await expect.element(page.getByRole('button', { name: /qLib/ })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Select MOPS plugin', exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('button', { name: 'Select qLib plugin', exact: true }))
+			.toBeInTheDocument();
 		await expect.element(page.getByText('MOPS.json', { exact: true })).toBeInTheDocument();
 		await expect.element(page.getByText('qLib.json', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(
+				page.getByRole('button', {
+					name: 'Open config file MOPS.json for Houdini 21.0',
+					exact: true
+				})
+			)
+			.toBeInTheDocument();
+		await expect
+			.element(
+				page.getByRole('button', {
+					name: 'Open plugin folder MOPS for Houdini 21.0 at C:/Users/test/Desktop/DCC/MOPS',
+					exact: true
+				})
+			)
+			.toBeInTheDocument();
+		await page
+			.getByRole('button', {
+				name: 'Open config file MOPS.json for Houdini 21.0',
+				exact: true
+			})
+			.click();
+		await expect
+			.poll(() => pluginActionRequests.at(-1))
+			.toEqual({
+				action: 'open-config',
+				pluginId: 'package:mops',
+				installId: 'install:houdini-21.0-455-test'
+			});
+		await page
+			.getByRole('button', {
+				name: 'Open plugin folder MOPS for Houdini 21.0 at C:/Users/test/Desktop/DCC/MOPS',
+				exact: true
+			})
+			.click();
+		await expect
+			.poll(() => pluginActionRequests.at(-1))
+			.toEqual({
+				action: 'open-source',
+				pluginId: 'package:mops',
+				sourcePath: 'C:/Users/test/Desktop/DCC/MOPS'
+			});
 		const officialPackageGroup = page
 			.getByRole('complementary')
 			.getByText('Official Houdini packages', { exact: true });
@@ -1415,7 +1461,7 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Rescan Houdini 21.0' }).click();
 		await expect.poll(() => scanRequests.at(-1)).toEqual({ stage: 'installs' });
-		await page.getByRole('button', { name: /qLib 2\.4\.1/ }).click();
+		await page.getByRole('button', { name: 'Select qLib plugin', exact: true }).click();
 		await expect
 			.element(page.getByRole('heading', { name: 'qLib', exact: true }))
 			.toBeInTheDocument();

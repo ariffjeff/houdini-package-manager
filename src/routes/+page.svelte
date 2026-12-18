@@ -779,7 +779,9 @@
 	}
 
 	async function runSelectedPluginAction(request: PluginDetailAction) {
-		const plugin = selectedPlugin;
+		const plugin = request.pluginId
+			? (activationPlugins.find((candidate) => candidate.id === request.pluginId) ?? selectedPlugin)
+			: selectedPlugin;
 		if (!plugin || isScanActive || pluginActionState === 'working') return;
 
 		pluginActionState = 'working';

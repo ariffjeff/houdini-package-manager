@@ -11,9 +11,9 @@ export type PluginTargetGroup = {
 };
 
 export type PluginDetailAction =
-	| { action: 'open-config' | 'open-package-folder'; installId: string }
-	| { action: 'open-source'; sourcePath: string }
-	| { action: 'set-enabled'; installId: string; enabled: boolean };
+	| { action: 'open-config' | 'open-package-folder'; installId: string; pluginId?: string }
+	| { action: 'open-source'; sourcePath: string; pluginId?: string }
+	| { action: 'set-enabled'; installId: string; enabled: boolean; pluginId?: string };
 
 export function createPluginTargetGroups(
 	plugin: PluginRecord,

@@ -872,24 +872,71 @@
 				{@const targetPlugin = activationPlugins.find(
 					(item: PluginRecord) => item.id === target.pluginId
 				)}
-				<button
-					type="button"
-					class="target-item target-plugin-button"
-					onclick={() => onSelectPlugin(target.pluginId)}
-				>
-					<div>
-						<div class="target-summary">
-							<strong>{targetPlugin?.name}</strong>
-							<span class="target-artifact-version">
-								{target.artifactVersion ?? 'No artifact resolved'}
-							</span>
+				{@const existingSourcePath = targetPlugin?.sources?.find(
+					(source: PluginSource) => source.exists && target.sourcePaths?.includes(source.path)
+				)?.path}
+				<div class="target-item target-plugin-button">
+					<button
+						type="button"
+						class="target-plugin-main"
+						aria-label={`Select ${targetPlugin?.name ?? target.pluginId} plugin`}
+						onclick={() => onSelectPlugin(target.pluginId)}
+					>
+						<div>
+							<div class="target-summary">
+								<strong>{targetPlugin?.name}</strong>
+								<span class="target-artifact-version">
+									{target.artifactVersion ?? 'No artifact resolved'}
+								</span>
+							</div>
+							<small class="target-config-file">{target.packageFile}</small>
 						</div>
-						<small class="target-config-file">{target.packageFile}</small>
+					</button>
+					<div
+						class="target-plugin-actions"
+						aria-label={`${targetPlugin?.name ?? target.pluginId} target actions`}
+					>
+						<button
+							type="button"
+							class="node-action-button icon-action-button"
+							aria-label={`Open config file ${target.packageFile} for ${install.label}`}
+							data-tooltip="Open config file"
+							disabled={isScanActive || pluginActionState === 'working' || !target.packagePath}
+							onclick={(event) => {
+								stopActionPropagation(event);
+								void onPluginAction({
+									action: 'open-config',
+									installId: install.id,
+									pluginId: target.pluginId
+								});
+							}}
+						>
+							<FileCog size={18} strokeWidth={1.8} aria-hidden="true" />
+						</button>
+						<button
+							type="button"
+							class="node-action-button icon-action-button"
+							aria-label={`Open plugin folder ${targetPlugin?.name ?? target.pluginId} for ${install.label} at ${existingSourcePath ?? 'No configured path'}`}
+							data-tooltip={existingSourcePath ? 'Open plugin folder' : 'Plugin folder unavailable'}
+							disabled={isScanActive || pluginActionState === 'working' || !existingSourcePath}
+							onclick={(event) => {
+								stopActionPropagation(event);
+								if (existingSourcePath) {
+									void onPluginAction({
+										action: 'open-source',
+										sourcePath: existingSourcePath,
+										pluginId: target.pluginId
+									});
+								}
+							}}
+						>
+							<FolderHeart size={18} strokeWidth={1.8} aria-hidden="true" />
+						</button>
 					</div>
 					<span class={['status-pill', `status-${target.status}`]}
 						>{statusLabel(target.status)}</span
 					>
-				</button>
+				</div>
 			{/each}
 		</div>
 		{@const officialTargets = installTargets.filter(isOfficialTarget)}
@@ -1530,13 +1577,34 @@
 		color: inherit;
 		font: inherit;
 		text-align: left;
+	}
+
+	.target-plugin-main {
+		display: flex;
+		min-width: 0;
+		flex: 1 1 auto;
+		align-items: center;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
 		cursor: pointer;
 	}
 
-	.target-plugin-button:hover,
-	.target-plugin-button:focus-visible {
+	.target-plugin-main:hover,
+	.target-plugin-main:focus-visible,
+	.target-plugin-actions .node-action-button:hover,
+	.target-plugin-actions .node-action-button:focus-visible {
 		background: rgba(77, 167, 161, 0.08);
 		outline: none;
+	}
+
+	.target-plugin-actions {
+		display: flex;
+		flex: 0 0 auto;
+		align-items: center;
+		gap: 6px;
 	}
 
 	.target-section .target-item {
