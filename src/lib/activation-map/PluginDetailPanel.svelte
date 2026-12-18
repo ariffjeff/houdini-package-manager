@@ -878,6 +878,38 @@
 				<div class="target-item target-plugin-button">
 					<button
 						type="button"
+						class={[
+							'node-action-button',
+							'toggle-action',
+							'target-plugin-inline-toggle',
+							target.status === 'enabled' ? 'is-enabled' : 'is-disabled',
+							['warning', 'incompatible', 'missing'].includes(target.status)
+								? 'is-config-error'
+								: ''
+						]}
+						aria-label={`${target.status === 'enabled' ? 'Disable' : 'Enable'} ${targetPlugin?.name ?? target.pluginId} plugin for ${install.label}`}
+						data-tooltip={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin`}
+						disabled={isScanActive ||
+							pluginActionState === 'working' ||
+							['warning', 'incompatible', 'missing'].includes(target.status)}
+						onclick={(event) => {
+							stopActionPropagation(event);
+							void onPluginAction({
+								action: 'set-enabled',
+								installId: install.id,
+								pluginId: target.pluginId,
+								enabled: target.status !== 'enabled'
+							});
+						}}
+					>
+						{#if target.status === 'enabled'}
+							<Check class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
+						{:else}
+							<Square class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
+						{/if}
+					</button>
+					<button
+						type="button"
 						class="target-plugin-main"
 						aria-label={`Select ${targetPlugin?.name ?? target.pluginId} plugin`}
 						onclick={() => onSelectPlugin(target.pluginId)}

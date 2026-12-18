@@ -1412,6 +1412,28 @@ describe('activation workspace', () => {
 		await expect
 			.element(
 				page.getByRole('button', {
+					name: 'Disable MOPS plugin for Houdini 21.0',
+					exact: true
+				})
+			)
+			.toBeInTheDocument();
+		await page
+			.getByRole('button', {
+				name: 'Disable MOPS plugin for Houdini 21.0',
+				exact: true
+			})
+			.click();
+		await expect
+			.poll(() => pluginActionRequests.at(-1))
+			.toEqual({
+				action: 'set-enabled',
+				pluginId: 'package:mops',
+				installId: 'install:houdini-21.0-455-test',
+				enabled: false
+			});
+		await expect
+			.element(
+				page.getByRole('button', {
 					name: 'Open config file MOPS.json for Houdini 21.0',
 					exact: true
 				})
