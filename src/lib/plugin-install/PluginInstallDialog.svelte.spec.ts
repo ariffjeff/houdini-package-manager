@@ -161,6 +161,60 @@ function renderDialog(
 }
 
 describe('PluginInstallDialog.svelte', () => {
+	it('loads a missing plugin path in install mode instead of edit mode', async () => {
+		clientMocks.preflightPluginDestination.mockResolvedValue({
+			destinationPath: 'C:/removed/plugin',
+			exists: false,
+			fingerprint: '0'.repeat(64),
+			state: 'empty',
+			entries: [],
+			unsafeEntries: []
+		});
+		const onModeChange = vi.fn();
+
+		renderDialog(vi.fn(), {
+			mode: 'edit',
+			onModeChange,
+			editContext: {
+				pluginId: 'github:example/houdini-tools',
+				installId: install.id,
+				packageFile: 'houdini-tools.json',
+				currentVersion: 'v1.0.0'
+			},
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'missing',
+					artifactVersion: 'v1.0.0',
+					resolvedVersion: 'v1.0.0',
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/packages/houdini-tools.json',
+					sourcePaths: ['C:/removed/plugin'],
+					missingPaths: ['C:/removed/plugin'],
+					origin: 'user',
+					note: ''
+				}
+			],
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/removed/plugin","enable":true}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await vi.waitFor(() => expect(onModeChange).toHaveBeenCalledWith('install'));
+		await expect
+			.element(page.getByRole('heading', { name: 'Configure Houdini Tools', exact: true }))
+			.toBeVisible();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Custom plugin destination', exact: true }))
+			.toHaveValue('C:/removed/plugin');
+	});
+
 	it('switches from edit to install for a different version and back for the loaded version', async () => {
 		const onModeChange = vi.fn();
 		renderDialog(vi.fn(), {
@@ -1439,8 +1493,6 @@ describe('PluginInstallDialog.svelte', () => {
 					packageFile: 'houdini-tools.json',
 					packagePath: 'C:/packages/houdini-tools.json',
 					sourcePaths: [],
-					stalePaths: ['C:/removed/plugin'],
-					missingPaths: ['C:/removed/plugin'],
 					origin: 'user',
 					note: ''
 				}

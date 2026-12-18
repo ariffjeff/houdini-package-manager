@@ -760,6 +760,26 @@
 		return separatorIndex > 0 ? normalized.slice(0, separatorIndex) : normalized;
 	}
 
+	function configuredDestinationIsMissing(configuredDestination: string): boolean {
+		if (!editContext) return false;
+		const target = targets.find(
+			(candidate) =>
+				candidate.pluginId === editContext.pluginId &&
+				candidate.installId === editContext.installId &&
+				candidate.packageFile === editContext.packageFile
+		);
+		if (!target) return false;
+		if (target.status === 'missing') return true;
+
+		const normalizedDestination = normalizeConfigurePath(configuredDestination);
+		const missingPaths = [...(target.missingPaths ?? []), ...(target.stalePaths ?? [])].map(
+			(sourcePath) => normalizeConfigurePath(sourcePath)
+		);
+		if (missingPaths.some((sourcePath) => sourcePath === normalizedDestination)) return true;
+
+		return false;
+	}
+
 	function destinationKindForPath(destination: string): ConfigureDestinationKind {
 		const normalizedDestination = normalizeConfigurePath(destination);
 		if (
@@ -1090,6 +1110,19 @@
 			manifestFixState.migrateLegacyPath = initialConfigureState.manifestFixState.migrateLegacyPath;
 			manifestFixState.legacyPathAlias = initialConfigureState.manifestFixState.legacyPathAlias;
 		}
+		if (mode === 'edit') {
+			const startupDestination =
+				draft.destinationChoice === 'custom'
+					? draft.customDestination.trim()
+					: draft.destinationChoice.trim();
+			if (configuredDestinationIsMissing(startupDestination || configuredDestination)) {
+				mode = 'install';
+				editDestinationOverride = '';
+				draft.destinationChoice = 'custom';
+				draft.customDestination = startupDestination || configuredDestination;
+				onModeChange?.('install');
+			}
+		}
 		initialPackageFile = packageFile;
 		initialDraftVersion =
 			mode === 'edit'
@@ -1115,7 +1148,8 @@
 		scheduleLivePathValidation(draft.manifestText);
 		scheduleHpmFolderPreflight();
 		scheduleDestinationPreflight(
-			draft.destinationChoice === 'custom' ? draft.customDestination : draft.destinationChoice
+			draft.destinationChoice === 'custom' ? draft.customDestination : draft.destinationChoice,
+			false
 		);
 	}
 

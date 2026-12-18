@@ -152,10 +152,35 @@
 			const ownerRepository = plugin.repositoryUrl?.match(
 				/github\.com[/:]([^/]+)\/([^/#]+)(?:\.git)?(?:\/|$)/i
 			);
+			const normalizedSourcePaths = (target.sourcePaths ?? []).map((sourcePath) =>
+				sourcePath.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+			);
+			const normalizedPayloadPath = target.payloadPath
+				?.trim()
+				.replace(/\\/g, '/')
+				.replace(/\/+$/, '')
+				.toLowerCase();
+			const existingSourcePath =
+				normalizedSourcePaths.length > 0 &&
+				(plugin.sources ?? []).some(
+					(source) =>
+						source.exists &&
+						(normalizedSourcePaths.includes(
+							source.path.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+						) ||
+							(normalizedPayloadPath &&
+								normalizedPayloadPath ===
+									source.path.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()))
+				);
+			const missingConfiguredSource =
+				target.status === 'missing' ||
+				Boolean(target.missingPaths?.length) ||
+				normalizedSourcePaths.length === 0 ||
+				(normalizedSourcePaths.length > 0 && !existingSourcePath);
 			const candidate: PluginDiscoveryCandidate = {
 				id: plugin.id,
 				source: 'github',
-				mode: 'edit',
+				mode: missingConfiguredSource ? 'install' : 'edit',
 				editContext: {
 					pluginId,
 					installId,
