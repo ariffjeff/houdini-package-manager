@@ -22,6 +22,8 @@ export type ConfigureModeDecision = {
 export type ConfigureModeInput = {
 	currentMode: 'install' | 'edit';
 	editContext?: ConfigureDialogEditContext | null;
+	pluginId: string;
+	packageFile: string;
 	selectedVersion: string;
 	destinationKind: ConfigureDestinationKind;
 	destinationPath: string;
@@ -77,28 +79,26 @@ function targetPaths(target: ActivationTarget): string[] {
 
 function findMatchingTarget(input: ConfigureModeInput): ActivationTarget | undefined {
 	const editContext = input.editContext;
-	if (!editContext) return undefined;
-
+	if (editContext) {
+		return input.targets.find(
+			(target) =>
+				target.pluginId === editContext.pluginId &&
+				target.installId === editContext.installId &&
+				target.packageFile === editContext.packageFile
+		);
+	}
+	const installIds = new Set(input.selectedInstallIds);
 	return input.targets.find(
 		(target) =>
-			target.pluginId === editContext.pluginId &&
-			target.installId === editContext.installId &&
-			target.packageFile === editContext.packageFile
+			target.pluginId === input.pluginId &&
+			target.packageFile === input.packageFile &&
+			installIds.has(target.installId)
 	);
 }
 
 export function resolveConfigureMode(input: ConfigureModeInput): ConfigureModeDecision {
 	const destinationPath = input.destinationPath.trim();
 	const fallbackDestination = destinationPath || input.hpmDestination;
-
-	if (!input.editContext) {
-		return {
-			mode: 'install',
-			reason: 'no-edit-context',
-			pending: false,
-			effectiveDestination: fallbackDestination
-		};
-	}
 
 	if (input.destinationExists === null) {
 		return {

@@ -1342,6 +1342,53 @@ describe('PluginInstallDialog.svelte', () => {
 		});
 	});
 
+	it('switches from install to edit when a selected target already owns the selected existing path and version', async () => {
+		clientMocks.preflightPluginDestination.mockResolvedValue({
+			destinationPath: discoveredSource,
+			exists: true,
+			fingerprint: '0'.repeat(64),
+			state: 'known-git',
+			entries: [],
+			unsafeEntries: []
+		});
+		const onModeChange = vi.fn();
+		renderDialog(vi.fn(), {
+			mode: 'install',
+			onModeChange,
+			versions: [{ value: 'v1.0.0', kind: 'tag', isInstalled: true }],
+			targets: [
+				{
+					pluginId: 'github:example/houdini-tools',
+					installId: install.id,
+					status: 'enabled',
+					artifactVersion: 'v1.0.0',
+					resolvedVersion: 'v1.0.0',
+					resolvedCommit: 'a1b2c3d',
+					payloadPath: discoveredSource,
+					packageFile: 'houdini-tools.json',
+					packagePath: 'C:/plugins/houdini-tools.json',
+					sourcePaths: [discoveredSource],
+					origin: 'user',
+					note: ''
+				}
+			],
+			manifestPreflight: {
+				'houdini-tools.json': {
+					content: '{"hpath":"C:/Users/test/Desktop/plugins/ajtools"}',
+					recognized: true,
+					fatal: false,
+					issues: []
+				}
+			}
+		});
+
+		await page.getByRole('checkbox', { name: /Houdini 21\.0/ }).click();
+		await page.getByRole('radio', { name: /Discovered source/ }).click();
+
+		await vi.waitFor(() => expect(onModeChange).toHaveBeenCalledWith('edit'));
+		await expect.element(page.getByRole('radio', { name: /Discovered source/ })).toBeChecked();
+	});
+
 	it('switches back to edit when an existing HPM payload matches the selected target and version', async () => {
 		clientMocks.preflightPluginDestination.mockResolvedValue({
 			destinationPath: hpmDestination,

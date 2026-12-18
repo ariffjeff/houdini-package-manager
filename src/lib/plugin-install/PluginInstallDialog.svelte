@@ -123,6 +123,7 @@
 	} = $props();
 
 	let mode = $state<ConfigureDialogMode>('install');
+	let effectiveEditContext = $state<ConfigureDialogEditContext | null>(null);
 
 	let draft = $state<InstallDraft>({
 		packageFile: '',
@@ -194,13 +195,13 @@
 			showNonTaggedCommits
 				? versions.map((version) => ({
 						...version,
-						isInstalled: mode === 'edit' && editContext?.currentVersion === version.value
+						isInstalled: mode === 'edit' && effectiveEditContext?.currentVersion === version.value
 					}))
 				: versions
 						.filter((version: InstallVersionOption) => version.kind === 'tag')
 						.map((version) => ({
 							...version,
-							isInstalled: mode === 'edit' && editContext?.currentVersion === version.value
+							isInstalled: mode === 'edit' && effectiveEditContext?.currentVersion === version.value
 						}))
 		)
 	);
@@ -313,7 +314,9 @@
 			(target: ActivationTarget) =>
 				target.pluginId === plugin.id &&
 				target.packageFile === draft.packageFile &&
-				(mode !== 'edit' || !editContext || target.installId === editContext.installId)
+				(mode !== 'edit' ||
+					!(effectiveEditContext ?? editContext) ||
+					target.installId === (effectiveEditContext ?? editContext)?.installId)
 		);
 		if (relevantTargets.some((target: ActivationTarget) => target.hpmMetadataInvalid)) {
 			return 'HPM metadata is not in the standard structure. Recommended action: enable Refresh HPM metadata.';
@@ -540,11 +543,13 @@
 			manifestFixState.staleHpmMetadata &&
 			manifestFixState.applyHpmMetadataRefresh
 		) {
-			const existingTarget = targetForInstall(editContext?.installId ?? '');
+			const activeEditContext = effectiveEditContext ?? editContext;
+			const existingTarget = targetForInstall(activeEditContext?.installId ?? '');
 			return refreshHpmMetadataPreviewText(sourceText, {
 				managed: true,
 				repository: plugin.repositoryUrl ?? '',
-				version: existingTarget?.resolvedVersion ?? editContext?.currentVersion ?? requestedVersion,
+				version:
+					existingTarget?.resolvedVersion ?? activeEditContext?.currentVersion ?? requestedVersion,
 				...(existingTarget?.resolvedCommit
 					? { resolvedCommit: existingTarget.resolvedCommit }
 					: {}),
@@ -715,6 +720,7 @@
 
 	onMount(() => {
 		mode = propMode;
+		effectiveEditContext = editContext ?? null;
 		resetDraft();
 		const persistOnPageExit = () => {
 			const snapshot = configureStateSnapshot();
@@ -761,12 +767,13 @@
 	}
 
 	function configuredDestinationIsMissing(configuredDestination: string): boolean {
-		if (!editContext) return false;
+		const activeEditContext = effectiveEditContext ?? editContext;
+		if (!activeEditContext) return false;
 		const target = targets.find(
 			(candidate) =>
-				candidate.pluginId === editContext.pluginId &&
-				candidate.installId === editContext.installId &&
-				candidate.packageFile === editContext.packageFile
+				candidate.pluginId === activeEditContext.pluginId &&
+				candidate.installId === activeEditContext.installId &&
+				candidate.packageFile === activeEditContext.packageFile
 		);
 		if (!target) return false;
 		if (target.status === 'missing') return true;
@@ -827,7 +834,9 @@
 		const selectedVersion = draft.version || requestedVersion;
 		const decision = resolveConfigureMode({
 			currentMode: mode,
-			editContext,
+			editContext: effectiveEditContext,
+			pluginId: plugin.id,
+			packageFile: draft.packageFile,
 			selectedVersion,
 			destinationKind,
 			destinationPath,
@@ -841,6 +850,15 @@
 
 		if (decision.mode === 'edit') {
 			editDestinationOverride = decision.effectiveDestination;
+			if (decision.target) {
+				effectiveEditContext = {
+					pluginId: decision.target.pluginId,
+					installId: decision.target.installId,
+					packageFile: decision.target.packageFile,
+					currentVersion:
+						decision.target.resolvedVersion ?? decision.target.artifactVersion ?? draft.version
+				};
+			}
 		} else {
 			editDestinationOverride = '';
 			if (options.defaultToHpmOnInstall && hpmPluginDestination) {
@@ -944,7 +962,10 @@
 	}
 
 	function scheduleLivePathValidation(explicitText?: string) {
-		const installId = editContext?.installId ?? draft.selectedInstallIds[0] ?? installs[0]?.id;
+		const installId =
+			(effectiveEditContext ?? editContext)?.installId ??
+			draft.selectedInstallIds[0] ??
+			installs[0]?.id;
 		const pluginId = plugin?.id;
 		const text = explicitText ?? installPreviewText;
 		if (!pluginId || !installId || !text.trim()) {
@@ -1028,14 +1049,15 @@
 	}
 
 	function resetDraft() {
+		const activeEditContext = effectiveEditContext ?? editContext;
 		const existingSource =
 			mode === 'edit'
-				? editContext
+				? activeEditContext
 					? (targets.find(
 							(target: ActivationTarget) =>
 								target.pluginId === plugin.id &&
-								target.installId === editContext?.installId &&
-								target.packageFile === (editContext?.packageFile ?? draft.packageFile)
+								target.installId === activeEditContext.installId &&
+								target.packageFile === (activeEditContext.packageFile ?? draft.packageFile)
 						)?.sourcePaths?.[0] ??
 						existingPluginPathOptions[0] ??
 						hpmPluginDestination)
@@ -1043,7 +1065,7 @@
 				: hpmPluginDestination;
 		const packageFile =
 			mode === 'edit'
-				? (editContext?.packageFile ?? plugin.packageFile ?? packageFiles[0] ?? '')
+				? (activeEditContext?.packageFile ?? plugin.packageFile ?? packageFiles[0] ?? '')
 				: (plugin.packageFile ?? packageFiles[0] ?? '');
 		const manifestText = plugin.manifestPreflight?.[packageFile]?.content ?? '';
 		const configuredDestination =
@@ -1051,14 +1073,16 @@
 				? hpmPluginDestination
 				: configuredPluginDestination(manifestText, evaluatedVariables, existingSource ?? '');
 		if (mode === 'edit') {
-			const editVersion = versions.find((version) => version.value === editContext?.currentVersion);
+			const editVersion = versions.find(
+				(version) => version.value === activeEditContext?.currentVersion
+			);
 			showNonTaggedCommits = editVersion?.kind === 'commit';
 		}
 		const currentVersion =
 			mode === 'edit'
-				? (visibleVersions.find((version) => version.value === editContext?.currentVersion)
+				? (visibleVersions.find((version) => version.value === activeEditContext?.currentVersion)
 						?.value ??
-					editContext?.currentVersion ??
+					activeEditContext?.currentVersion ??
 					'')
 				: '';
 		const baselineDestinationChoice = destinationChoiceForPath(configuredDestination);
@@ -1069,7 +1093,8 @@
 				mode === 'edit'
 					? currentVersion || visibleVersions[0]?.value || ''
 					: (visibleVersions[0]?.value ?? ''),
-			selectedInstallIds: mode === 'edit' && editContext?.installId ? [editContext.installId] : [],
+			selectedInstallIds:
+				mode === 'edit' && activeEditContext?.installId ? [activeEditContext.installId] : [],
 			destinationChoice: baselineDestinationChoice,
 			customDestination: configuredDestination,
 			manifestText,
@@ -1129,7 +1154,7 @@
 				? currentVersion || visibleVersions[0]?.value || ''
 				: (visibleVersions[0]?.value ?? '');
 		initialSelectedInstallIds =
-			mode === 'edit' && editContext?.installId ? [editContext.installId] : [];
+			mode === 'edit' && activeEditContext?.installId ? [activeEditContext.installId] : [];
 		initialDestinationChoice = baselineDestinationChoice;
 		initialCustomDestination = configuredDestination;
 		initialIncludeHpmMetadata =
@@ -1380,7 +1405,10 @@
 		) {
 			draft.version =
 				versions.find((version: InstallVersionOption) => version.kind === 'tag')?.value ?? '';
-			if (mode === 'edit' && editContext?.currentVersion !== draft.version) {
+			if (
+				mode === 'edit' &&
+				(effectiveEditContext ?? editContext)?.currentVersion !== draft.version
+			) {
 				mode = 'install';
 				onModeChange?.('install');
 			}
@@ -1390,7 +1418,9 @@
 	function selectVersion(version: string) {
 		draft.version = version;
 		const editTarget =
-			mode === 'edit' && editContext ? targetForInstall(editContext.installId) : undefined;
+			mode === 'edit' && (effectiveEditContext ?? editContext)
+				? targetForInstall((effectiveEditContext ?? editContext)?.installId ?? '')
+				: undefined;
 		if (mode === 'edit' && (!editTarget || !selectedVersionMatchesTarget(version, editTarget))) {
 			editDestinationOverride = '';
 			mode = 'install';
@@ -1626,17 +1656,24 @@
 						managed: true,
 						repository: plugin.repositoryUrl ?? '',
 						version:
-							targetForInstall(editContext?.installId ?? '')?.resolvedVersion ??
-							editContext?.currentVersion ??
+							targetForInstall((effectiveEditContext ?? editContext)?.installId ?? '')
+								?.resolvedVersion ??
+							(effectiveEditContext ?? editContext)?.currentVersion ??
 							requestedVersion,
-						...(targetForInstall(editContext?.installId ?? '')?.resolvedCommit
+						...(targetForInstall((effectiveEditContext ?? editContext)?.installId ?? '')
+							?.resolvedCommit
 							? {
-									resolvedCommit: targetForInstall(editContext?.installId ?? '')?.resolvedCommit
+									resolvedCommit: targetForInstall(
+										(effectiveEditContext ?? editContext)?.installId ?? ''
+									)?.resolvedCommit
 								}
 							: {}),
-						...(targetForInstall(editContext?.installId ?? '')?.payloadPath
+						...(targetForInstall((effectiveEditContext ?? editContext)?.installId ?? '')
+							?.payloadPath
 							? {
-									resolvedPath: targetForInstall(editContext?.installId ?? '')?.payloadPath
+									resolvedPath: targetForInstall(
+										(effectiveEditContext ?? editContext)?.installId ?? ''
+									)?.payloadPath
 								}
 							: {})
 					})

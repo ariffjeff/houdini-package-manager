@@ -33,6 +33,8 @@ function input(overrides: Partial<ConfigureModeInput> = {}): ConfigureModeInput 
 	return {
 		currentMode: 'edit',
 		editContext,
+		pluginId: 'github:example/houdini-tools',
+		packageFile: 'houdini-tools.json',
 		selectedVersion: 'v1.12',
 		destinationKind: 'existing',
 		destinationPath: target.payloadPath!,
@@ -46,7 +48,9 @@ function input(overrides: Partial<ConfigureModeInput> = {}): ConfigureModeInput 
 
 describe('configure mode resolver', () => {
 	it('uses install mode without an edit context', () => {
-		expect(resolveConfigureMode(input({ editContext: null })).mode).toBe('install');
+		expect(resolveConfigureMode(input({ editContext: null, selectedInstallIds: [] })).mode).toBe(
+			'install'
+		);
 	});
 
 	it('preserves the current mode while destination evidence is pending', () => {
@@ -143,6 +147,21 @@ describe('configure mode resolver', () => {
 		expect(decision).toMatchObject({
 			mode: 'install',
 			reason: 'no-matching-target'
+		});
+	});
+
+	it('uses edit mode from install mode for a selected target with an existing matching path and version', () => {
+		const decision = resolveConfigureMode(
+			input({
+				currentMode: 'install',
+				editContext: null,
+				selectedInstallIds: ['install:21.0']
+			})
+		);
+		expect(decision).toMatchObject({
+			mode: 'edit',
+			reason: 'matching-target',
+			effectiveDestination: target.payloadPath
 		});
 	});
 
