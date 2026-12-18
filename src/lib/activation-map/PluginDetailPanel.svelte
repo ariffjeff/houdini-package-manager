@@ -884,6 +884,7 @@
 								{target.artifactVersion ?? 'No artifact resolved'}
 							</span>
 						</div>
+						<small class="target-config-file">{target.packageFile}</small>
 					</div>
 					<span class={['status-pill', `status-${target.status}`]}
 						>{statusLabel(target.status)}</span
@@ -1781,6 +1782,13 @@
 	}
 
 	.target-plugin-location {
+		max-width: min(42vw, 420px);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.target-config-file {
 		max-width: min(42vw, 420px);
 		overflow: hidden;
 		text-overflow: ellipsis;

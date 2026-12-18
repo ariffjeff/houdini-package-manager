@@ -1403,6 +1403,8 @@ describe('activation workspace', () => {
 			.toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: /MOPS/ })).toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: /qLib/ })).toBeInTheDocument();
+		await expect.element(page.getByText('MOPS.json', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('qLib.json', { exact: true })).toBeInTheDocument();
 		const officialPackageGroup = page
 			.getByRole('complementary')
 			.getByText('Official Houdini packages', { exact: true });
