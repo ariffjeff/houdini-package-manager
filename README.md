@@ -1,5 +1,7 @@
+![HPM art](src\lib\assets\hpm.v1.768p.png)
+
 # Houdini Package Manager
-A desktop package manager for SideFX Houdini. Manage your plugins with ease.
+A standalone package manager app for SideFX Houdini. Install and manage plugins with ease.
 
 Download from [houpm.com](https://houpm.com)
 
