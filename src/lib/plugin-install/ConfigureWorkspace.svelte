@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
 	import { onMount, tick, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -122,6 +123,34 @@
 			) ?? [])
 		])
 	]);
+	let loadPaths = $derived.by(() => {
+		const choices = new SvelteMap<string, Choice>();
+		const normalize = (path: string) => path.replaceAll('\\', '/').replace(/\/$/, '');
+		function add(folder: string | undefined, label: string, group: string) {
+			if (!folder) return;
+			const value = normalize(folder);
+			if (!value || choices.has(value)) return;
+			choices.set(value, { value, detail: value, label, group });
+		}
+		const directory = draft?.revision?.directory ?? currentVersion?.directory;
+		const underRoot = directory && root && normalize(directory).startsWith(normalize(root) + '/');
+		add(directory, underRoot ? 'HPM · Current checkout' : 'Current checkout', 'Selected');
+		for (const version of versions)
+			add(version.directory, version.repository.split('/').at(-1) + ' · ' + version.version, 'HPM');
+		for (const plugin of current?.plugins ?? []) {
+			for (const source of plugin.sources ?? []) {
+				if (source.exists)
+					add(
+						source.path,
+						plugin.name || source.path,
+						root && normalize(source.path).startsWith(normalize(root) + '/') ? 'HPM' : 'Library'
+					);
+			}
+		}
+		for (const target of targets)
+			for (const path of target.sourcePaths ?? []) add(path, target.packageFile, 'Used');
+		return [...choices.values()];
+	});
 	function githubUrl(raw: string) {
 		try {
 			return parseGithubRepositoryUrl(raw).url;
@@ -990,6 +1019,7 @@
 							{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
 								<PackageEditor
 									{registerIssues}
+									{loadPaths}
 									text={d.text}
 									original={d.original}
 									source={d.source}

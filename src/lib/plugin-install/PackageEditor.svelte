@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import { CircleCheck, CircleAlert } from '@lucide/svelte';
+	import type { Choice } from './SearchPicker.svelte';
 	import PlatformPicker from '../houdini/PlatformPicker.svelte';
 	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
 	import PackageConfigControls from '../live-json-editor/PackageConfigControls.svelte';
@@ -22,6 +23,7 @@
 		source,
 		checkout,
 		packageNames = [],
+		loadPaths,
 		registerIssues,
 		onchange
 	}: {
@@ -31,6 +33,7 @@
 		source?: string;
 		checkout?: string;
 		packageNames?: string[];
+		loadPaths: Choice[];
 		registerIssues: (panel: Snippet) => () => void;
 		onchange: (s: string) => void;
 	} = $props();
@@ -275,6 +278,7 @@
 			<PackageRules config={inspection.config} {text} {versions} {onchange} />
 			<PackageConfigControls
 				standalone
+				{loadPaths}
 				{versions}
 				{packageNames}
 				config={inspection.config}

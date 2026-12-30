@@ -47,9 +47,11 @@
 			return tokens.every((t) => label.includes(t));
 		});
 	});
+	let opened = $state(false);
 	let request = 0;
 	async function open() {
 		const key = ++request;
+		opened = true;
 		search = group = error = '';
 		remote = [];
 		loading = !!load;
@@ -90,7 +92,10 @@
 		dialog = node;
 	}}
 	aria-labelledby={id}
-	onclose={() => request++}
+	onclose={() => {
+		request++;
+		opened = false;
+	}}
 >
 	<header>
 		<h2 {id}>{title}</h2>
@@ -126,30 +131,31 @@
 	<p role="status">
 		{loading ? 'Fetching versions…' : visible.length + ' of ' + results.length + ' results'}
 	</p>
-	<div class="results">
-		{#each visible as item (item.group + '|' + item.value)}
-			<button type="button" aria-pressed={item.value === selected} onclick={() => choose(item)}>
-				<span class="type">{item.group}</span><span
-					><strong>{item.label}</strong><small>{item.detail}</small></span
-				>
-				{#if item.value === selected}<Check size={17} />{/if}
-			</button>
-		{:else}
-			{#if !loading}<p>
-					{manual
-						? 'Enter a tag, branch or full commit hash.'
-						: 'Try another search or clear the selected filter.'}
-				</p>{/if}
-		{/each}
-	</div>
-	{#if manual && search.trim() && !results.some((r) => r.value === search.trim())}
-		<button
-			class="manual"
-			type="button"
-			onclick={() =>
-				choose({ label: search.trim(), value: search.trim(), group: 'Ref', detail: '' })}
-			>Use “{search.trim()}” as a Git ref</button
-		>
+	{#if opened}<div class="results">
+			{#each visible as item (item.group + '|' + item.value)}
+				<button type="button" aria-pressed={item.value === selected} onclick={() => choose(item)}>
+					<span class="type">{item.group}</span><span
+						><strong>{item.label}</strong><small>{item.detail}</small></span
+					>
+					{#if item.value === selected}<Check size={17} />{/if}
+				</button>
+			{:else}
+				{#if !loading}<p>
+						{manual
+							? 'Enter a tag, branch or full commit hash.'
+							: 'Try another search or clear the selected filter.'}
+					</p>{/if}
+			{/each}
+		</div>
+		{#if manual && search.trim() && !results.some((r) => r.value === search.trim())}
+			<button
+				class="manual"
+				type="button"
+				onclick={() =>
+					choose({ label: search.trim(), value: search.trim(), group: 'Ref', detail: '' })}
+				>Use “{search.trim()}” as a Git ref</button
+			>
+		{/if}
 	{/if}
 </dialog>
 

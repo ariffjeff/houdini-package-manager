@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EnableControl from './EnableControl.svelte';
+	import SearchPicker, { type Choice } from '../plugin-install/SearchPicker.svelte';
 	import HoudiniCondition from '../houdini/HoudiniCondition.svelte';
 	import { isObject } from '../houdini/package-evaluation';
 	const dependencyId = $props.id();
@@ -24,6 +26,7 @@
 		standalone?: boolean;
 		versions?: string[];
 		packageNames?: string[];
+		loadPaths?: Choice[];
 		config: Record<string, unknown>;
 		disabled?: boolean;
 		onChange?: (config: Record<string, unknown>) => void;
@@ -158,6 +161,7 @@
 		standalone = false,
 		versions = [],
 		packageNames = [],
+		loadPaths = [],
 		config = $bindable(),
 		disabled = false,
 		onChange,
@@ -356,7 +360,7 @@
 			const item = Object.values(value)[0];
 			if (typeof item === 'string') return item;
 		}
-		return '';
+		return undefined;
 	}
 	function listValues(value: string | string[]): string[] {
 		return typeof value === 'string' ? [value] : value;
@@ -749,6 +753,19 @@
 			<section class="package-config-card">
 				<strong>Load path</strong>
 				{#if typeof config.hpath === 'string'}
+					<SearchPicker
+						title="Load paths"
+						trigger="Choose load path"
+						items={loadPaths}
+						selected={config.hpath}
+						disabled={disabled || !loadPaths.length}
+						onchoose={(item) => onChange?.({ ...config, hpath: item.value })}
+					/>
+					<p class="package-config-hint">
+						{loadPaths.length
+							? 'Pick a plugin folder or enter a path or variable below.'
+							: 'Enter a path or variable. Scan Library or select a plugin to see available folders.'}
+					</p>
 					<label class="package-config-field"
 						><span>hpath</span><input
 							value={config.hpath}
@@ -985,7 +1002,10 @@
 					class={[
 						'package-config-card',
 						{
-							'is-boolean-card': control.kind === 'boolean' && typeof currentValue === 'boolean',
+							'is-boolean-card':
+								!(standalone && control.key === 'enable') &&
+								control.kind === 'boolean' &&
+								typeof currentValue === 'boolean',
 							'hpm-controller-highlight':
 								highlightedControllerId === `package-control-${control.key}` ||
 								(control.kind === 'environment' && highlightedControllerId === 'package-env')
@@ -993,7 +1013,7 @@
 					]}
 					aria-labelledby={`${control.key}-control-title`}
 					onpointerdown={(event) =>
-						control.kind === 'boolean'
+						control.kind === 'boolean' && !(standalone && control.key === 'enable')
 							? toggleBooleanCard(control, currentValue, event)
 							: undefined}
 				>
@@ -1037,7 +1057,14 @@
 
 					{#if present && control.kind === 'boolean'}
 						<div class="package-config-control-body">
-							{#if typeof currentValue === 'boolean'}
+							{#if standalone && control.key === 'enable'}
+								<EnableControl
+									value={currentValue}
+									{versions}
+									{disabled}
+									onchange={(value) => commitConfigValue('enable', value)}
+								/>
+							{:else if typeof currentValue === 'boolean'}
 								<CheckboxToggle
 									checked={currentValue}
 									ariaLabel={control.label}
@@ -1126,39 +1153,70 @@
 						</div>
 					{:else if present && control.kind === 'list'}
 						{@const dependency = control.key === 'requires' || control.key === 'recommends'}
+						{@const item = singleDependency(currentValue)}
 						<div class="package-config-control-body">
-							{#if dependency && standalone}
-								{@const item = singleDependency(currentValue)}
-								{#if item.trim()}
-									<details class="conditional-rule">
-										<summary
-											>{isObject(currentValue)
-												? 'Change condition'
-												: 'Limit to Houdini versions or OS'}</summary
-										>
-										<p class="package-config-hint">
-											Applies only to {item}. The package itself keeps its enable rule.
-										</p>
-										<HoudiniCondition
-											{versions}
-											{disabled}
-											action={'Set ' + control.key + ' condition'}
-											onapply={(expr) => commitConfigValue(control.key, { [expr]: item })}
-										/>
-										{#if isObject(currentValue)}<button
-												type="button"
-												class="package-config-button"
-												{disabled}
-												onclick={() => commitConfigValue(control.key, item)}
-												>Remove condition</button
-											>{/if}
-									</details>
-								{:else}<p class="package-config-hint">
-										Use a package filename without .json. A single dependency can have a version or
-										platform condition.
+							{#if dependency && standalone && item !== undefined}
+								{@const condition = isObject(currentValue) ? Object.keys(currentValue)[0] : ''}
+								{@const setName = (name: string) =>
+									commitConfigValue(
+										control.key,
+										condition ? { [condition]: name } : Array.isArray(currentValue) ? [name] : name
+									)}
+								<label class="package-config-field"
+									><span>Package name</span><input
+										list={dependencyId}
+										value={item}
+										placeholder="Filename without .json"
+										{disabled}
+										oninput={(e) => setName(e.currentTarget.value)}
+									/></label
+								>
+								{#if packageNames.length}
+									<SearchPicker
+										title="Installed packages"
+										trigger="Choose package"
+										items={packageNames.map((name) => ({
+											label: name,
+											value: name,
+											group: 'Package',
+											detail: name + '.json'
+										}))}
+										selected={item}
+										{disabled}
+										onchoose={(choice) => setName(choice.value)}
+									/>
+								{/if}
+								{#if condition}
+									<code class="rule">{condition}</code>
+									<button
+										type="button"
+										class="package-config-button"
+										{disabled}
+										onclick={() => commitConfigValue(control.key, item)}>Remove condition</button
+									>
+								{:else}
+									<button
+										type="button"
+										class="package-config-button"
+										disabled={disabled || !item.trim()}
+										onclick={() => addListItem(control.key)}>Add another package</button
+									>
+								{/if}
+								<p class="package-config-hint">
+									Limit when this dependency applies. The package name stays separate from the
+									Houdini version.
+								</p>
+								<HoudiniCondition
+									{versions}
+									{disabled}
+									ready={!!item.trim()}
+									action={'Set ' + control.key + ' condition'}
+									onapply={(expr) => commitConfigValue(control.key, { [expr]: item.trim() })}
+								/>
+							{:else if isSimpleStringListValue(currentValue)}
+								{#if dependency && standalone}<p class="package-config-hint">
+										A list applies to all builds. Use one package to set a condition.
 									</p>{/if}
-							{/if}
-							{#if isSimpleStringListValue(currentValue)}
 								{@const values = listValues(currentValue)}
 								<div class="package-config-list-editor">
 									{#if values.length}
@@ -1513,18 +1571,8 @@
 </div>
 
 <style>
-	.conditional-rule {
-		margin: 0.5rem 0;
-		min-width: 0;
-	}
-	.conditional-rule summary {
-		cursor: pointer;
-		font-size: 0.84rem;
-		color: var(--text);
-		padding: 0.4rem 0;
-	}
-	.conditional-rule summary:hover {
-		color: var(--accent-orange);
+	.rule {
+		overflow-wrap: anywhere;
 	}
 	.package-config-controls {
 		display: grid;

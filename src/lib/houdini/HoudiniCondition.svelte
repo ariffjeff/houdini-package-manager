@@ -4,11 +4,13 @@
 	let {
 		versions = [],
 		action = 'Use condition',
+		ready = true,
 		disabled = false,
 		onapply
 	}: {
 		versions?: string[];
 		action?: string;
+		ready?: boolean;
 		disabled?: boolean;
 		onapply: (expression: string) => void;
 	} = $props();
@@ -76,9 +78,9 @@
 	<div class="choices">
 		<button
 			type="button"
-			disabled={!result.expression}
+			disabled={!ready || !result.expression}
 			onclick={() => {
-				if (result.expression) onapply(result.expression);
+				if (ready && result.expression) onapply(result.expression);
 			}}>{action}</button
 		>
 		<button

@@ -73,7 +73,7 @@
 
 <details>
 	<summary>Version and platform rules</summary>
-	<p>Limit an individual value or explicitly set the rule for loading the entire package.</p>
+	<p>Limit an individual path or environment value. Use Enable for the whole package.</p>
 	<label
 		>Rule applies to
 		<select bind:value={selected}>
@@ -81,7 +81,6 @@
 			{#each list as row (JSON.stringify(row.path))}<option value={JSON.stringify(row.path)}
 					>{row.label} · {row.value}</option
 				>{/each}
-			<option value="enable">Whole package · enable</option>
 		</select></label
 	>
 	{#if entry}
@@ -94,14 +93,6 @@
 			{versions}
 			action={item.condition ? 'Replace entry condition' : 'Set entry condition'}
 			onapply={(expr) => change(item, expr)}
-		/>
-	{:else if selected === 'enable'}
-		<p>This replaces the current enable rule. Draft targets are still applied during review.</p>
-		<code>{JSON.stringify(config.enable ?? true)}</code>
-		<HoudiniCondition
-			{versions}
-			action="Replace package enable rule"
-			onapply={(expr) => onchange(changeKey(text, ['enable'], expr))}
 		/>
 	{/if}
 </details>

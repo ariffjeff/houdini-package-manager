@@ -26,7 +26,14 @@ const existing = {
 };
 const data = {
 	installs,
-	plugins: [{ id: 'm', repositoryUrl: repo }],
+	plugins: [
+		{
+			id: 'm',
+			name: 'MOPS',
+			repositoryUrl: repo,
+			sources: [{ exists: true, path: 'C:/plugins/example/MOPS/versions/v1' }]
+		}
+	],
 	targets: [existing, { ...existing, installId: '559' }]
 };
 beforeEach(() => {
@@ -190,7 +197,7 @@ it('previews platform-specific paths without changing JSON and limits only the s
 	await expect
 		.element(page.getByText('Required package Core was not found in the scan.'))
 		.toBeVisible();
-	await page.getByText('Limit to Houdini versions or OS').click();
+
 	await page.getByLabelText('From', { exact: true }).fill('20.5');
 	await page.getByLabelText('Through', { exact: true }).fill('21.0.559');
 	await page.getByRole('button', { name: 'Set requires condition' }).click();
@@ -364,4 +371,47 @@ it('keeps original issues in the sidebar after repair and removes newly fixed is
 	await input.fill('{"hpath":"C:/tools"}');
 	await expect.element(issues.getByText(/Required package NewPlugin/)).not.toBeInTheDocument();
 	await expect.element(issues.getByLabelText('Fixed')).toBeVisible();
+});
+
+it('switches Enable from a boolean to a condition and back without changing individual paths', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const mode = page.getByRole('combobox', { name: 'Load package' });
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"enable":true,"hpath":"$TOOLS"}');
+	await mode.selectOptions('condition');
+	await page.getByRole('button', { name: 'Only 21.0.559' }).click();
+	await page.getByRole('button', { name: 'Set enable condition' }).click();
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
+		enable: "houdini_version == '21.0.559'",
+		hpath: '$TOOLS'
+	});
+	await mode.selectOptions('off');
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
+		enable: false,
+		hpath: '$TOOLS'
+	});
+});
+it('offers the range tool immediately for recommends and keeps a manually entered path editable', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"recommends":"","hpath":"$OLD"}');
+	await expect
+		.element(page.getByRole('button', { name: 'Set recommends condition' }))
+		.toBeDisabled();
+	await page.getByRole('button', { name: 'Choose package' }).click();
+	await page.getByRole('dialog').getByText('MOPS', { exact: true }).click();
+	await page.getByRole('button', { name: 'Only 21.0', exact: true }).click();
+	await page.getByRole('button', { name: 'Set recommends condition' }).click();
+	await page.getByRole('button', { name: 'Choose load path' }).click();
+	await page.getByText('C:/plugins/example/MOPS/versions/v1', { exact: true }).click();
+	await expect
+		.element(page.getByLabelText('hpath', { exact: true }))
+		.toHaveValue('C:/plugins/example/MOPS/versions/v1');
+	await page.getByLabelText('hpath', { exact: true }).fill('$MOPS');
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
+		recommends: { "houdini_version == '21.0'": 'MOPS' },
+		hpath: '$MOPS'
+	});
 });
