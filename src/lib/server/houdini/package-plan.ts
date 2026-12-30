@@ -153,8 +153,7 @@ export async function reviewPackages(
 							'.'
 					);
 			} else if (!source && config.enable !== false) {
-				const condition = scopeExpression(draft.scopes);
-				text = changeKey(text, ['enable'], intersectEnable(config.enable, condition));
+				text = changeKey(text, ['enable'], intersectEnable(config.enable, draft.scopes));
 			}
 			const value = configObject(text);
 			const repo =
@@ -198,9 +197,14 @@ export async function reviewPackages(
 						t.installId === install.id &&
 						t.sourcePaths?.some((p) => paths.some((x) => key(x) === key(p)))
 				);
-				const identity = repo ?? (inferred ? plugins.get(inferred.pluginId)?.repositoryUrl : null);
+				const checkout = versions.find((v) => paths.some((p) => within(v.directory, p)));
+				const identity =
+					revision?.repository ??
+					checkout?.repository ??
+					(inferred ? plugins.get(inferred.pluginId)?.repositoryUrl : null) ??
+					repo;
 				if (!identity) continue;
-				const claim = identity.toLowerCase() + '|' + install.id;
+				const claim = identity.toLowerCase().replace(/\.git$/, '') + '|' + install.id;
 				if (claims.has(claim))
 					throw Error(
 						'These drafts would activate the same plugin twice on ' + fullVersion(install)

@@ -11,26 +11,43 @@ export function scopeExpression(scopes: string[]) {
 		throw Error('Select a valid Houdini version or build.');
 	return [...new Set(scopes)].map((s) => "houdini_version == '" + s + "'").join(' or ');
 }
-export function intersectEnable(rule: unknown, condition: string) {
+function complement(scopes: string[]) {
+	return [...new Set(scopes)].map((s) => "houdini_version != '" + s + "'").join(' and ');
+}
+// SideFX also allows a condition that disables the package when it is true.
+// Preserve that representation by combining its condition with the opposite scope.
+function combine(rule: unknown, operation: 'and' | 'or', condition: string, opposite: string) {
+	if (typeof rule === 'string' && rule.trim())
+		return '(' + rule + ') ' + operation + ' (' + condition + ')';
+	if (rule && typeof rule === 'object' && !Array.isArray(rule)) {
+		const entries = Object.entries(rule);
+		if (entries.length === 1 && entries[0][0].trim() && entries[0][1] === false) {
+			const key =
+				'(' + entries[0][0] + ') ' + (operation === 'and' ? 'or' : 'and') + ' (' + opposite + ')';
+			return { [key]: false };
+		}
+	}
+	throw Error(
+		'This package uses a complex conditional map. Edit its enable rule explicitly before switching versions.'
+	);
+}
+export function intersectEnable(rule: unknown, scopes: string[]) {
+	const condition = scopeExpression(scopes);
 	if (rule === false) return false;
 	if (rule === undefined || rule === true) return condition;
-	if (typeof rule === 'string' && rule.trim()) return '(' + rule + ') and (' + condition + ')';
-	throw Error(
-		'This package uses a conditional map. Edit its enable rule explicitly before switching versions.'
-	);
+	return combine(rule, 'and', condition, complement(scopes));
 }
 export function includeScopes(rule: unknown, scopes: string[]) {
 	const condition = scopeExpression(scopes);
 	if (rule === undefined || rule === true) return rule;
 	if (rule === false) return condition;
-	if (typeof rule === 'string' && rule.trim()) return '(' + rule + ') or (' + condition + ')';
-	throw Error(
-		'This package uses a conditional map. Edit its enable rule explicitly before switching versions.'
-	);
+	return combine(rule, 'or', condition, complement(scopes));
 }
 export function excludeScopes(rule: unknown, scopes: string[]) {
-	scopeExpression(scopes);
-	return intersectEnable(rule, scopes.map((s) => "houdini_version != '" + s + "'").join(' and '));
+	const opposite = scopeExpression(scopes);
+	if (rule === false) return false;
+	if (rule === undefined || rule === true) return complement(scopes);
+	return combine(rule, 'and', complement(scopes), opposite);
 }
 
 // Only decide expressions whose inputs are known. Native package diagnostics take

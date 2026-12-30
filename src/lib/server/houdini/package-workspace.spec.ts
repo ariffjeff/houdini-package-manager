@@ -25,7 +25,7 @@ afterEach(async () => {
 	for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
-async function fixture() {
+async function fixture(invertedRule = false) {
 	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-swap-'));
 	temporary.push(root);
 	vi.stubEnv('HPM_DISCOVERY_SNAPSHOT_PATH', path.join(root, 'state', 'snapshot.json'));
@@ -49,7 +49,11 @@ async function fixture() {
 	await rename(stage, second);
 	const original =
 		JSON.stringify(
-			{ env: [{ HPM_TEST_PLUGIN: first.replaceAll('\\', '/') }], hpath: '$HPM_TEST_PLUGIN' },
+			{
+				...(invertedRule ? { enable: { "houdini_os == 'linux'": false } } : {}),
+				env: [{ HPM_TEST_PLUGIN: first.replaceAll('\\', '/') }],
+				hpath: '$HPM_TEST_PLUGIN'
+			},
 			null,
 			2
 		) + '\r\n';
@@ -163,7 +167,7 @@ const native = [process.env.HPM_TEST_HFS_440, process.env.HPM_TEST_HFS_559];
 it.runIf(native.every(Boolean))(
 	'loads the planned version in Houdini 21.0.440 and 21.0.559',
 	async () => {
-		const { root, first, second, apply, packages } = await fixture();
+		const { root, first, second, apply, packages } = await fixture(true);
 		async function loaded(hfs: string) {
 			const { stdout } = await run(path.join(hfs, 'bin', 'hconfig.exe'), [], {
 				cwd: hfs,

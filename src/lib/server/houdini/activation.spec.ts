@@ -18,9 +18,12 @@ it('preserves the platform rule and leaves future builds on v1', () => {
 	}
 	expect(evaluateEnable(rule, { houdini_version: '21.0.440', houdini_os: 'linux' })).toBe(false);
 	expect(evaluateEnable(rule, { houdini_version: '21.0.440' })).toBeUndefined();
-	expect(() => excludeScopes({ "houdini_version == '20'": false }, ['20.5'])).toThrow(
-		/conditional/
-	);
+	expect(excludeScopes({ "houdini_os == 'linux'": false }, ['21.0.559'])).toEqual({
+		"(houdini_os == 'linux') or (houdini_version == '21.0.559')": false
+	});
+	expect(() =>
+		excludeScopes({ "houdini_version == '20'": false, "houdini_os == 'linux'": true }, ['20.5'])
+	).toThrow(/conditional/);
 });
 it('resolves conditional env entries and path operations per build', () => {
 	const p = path.join(os.tmpdir(), 'packages');
