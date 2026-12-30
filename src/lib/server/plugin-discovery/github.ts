@@ -220,7 +220,7 @@ export async function fetchGithubCommitDate(
 	);
 }
 
-function isPossiblePackageFile(filePath: string): boolean {
+export function isPossiblePackageFile(filePath: string): boolean {
 	const normalized = filePath.toLowerCase();
 	if (!normalized.endsWith('.json')) return false;
 	const fileName = normalized.split('/').at(-1) ?? normalized;

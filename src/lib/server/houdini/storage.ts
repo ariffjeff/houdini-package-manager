@@ -9,6 +9,7 @@ import { versionPayloadDestination, ensureVersionedGitCheckout } from './git-che
 import {
 	parseGithubRepositoryUrl,
 	githubRevision,
+	isPossiblePackageFile,
 	fetchGithubFile
 } from '../plugin-discovery/github.js';
 import { configObject, changeKey, retarget } from '../../houdini/config-text.js';
@@ -70,13 +71,14 @@ async function directories(root: string) {
 	}
 }
 async function git(directory: string, ...args: string[]) {
-	return (
+	const result = (
 		await run('git', ['-C', directory, ...args], {
 			windowsHide: true,
 			timeout: 8000,
 			encoding: 'utf8'
 		})
-	).stdout.trim();
+	).stdout;
+	return args[0] === 'show' ? result : result.trim();
 }
 export async function inventory(
 	current: HoudiniDiscoveryResponse,
@@ -125,25 +127,28 @@ export async function prepareRevision(
 	current: HoudiniDiscoveryResponse
 ): Promise<Revision> {
 	const prefs = await settings(current);
-	if (request.local) {
-		const local = (await inventory(current, prefs)).find((v) => v.directory === request.local);
-		if (!local) throw Error('This checkout is no longer available.');
-		return {
-			...local,
-			ref: local.version,
-			root: path.dirname(path.dirname(local.directory)),
-			local: true,
-			files: [],
-			manifest: '',
-			generated: true,
-			text: JSON.stringify({ hpath: local.directory.replaceAll('\\', '/') }, null, 2)
-		};
-	}
-	const { repository, commit, files } = await githubRevision(request.repository, request.ref);
-	const root = absolute(
-		request.root || path.join(prefs.root, repository.owner, repository.repository)
-	);
-	const directory = versionPayloadDestination(root, commit, request.ref);
+	const local = request.local
+		? (await inventory(current, prefs)).find((v) => v.directory === request.local)
+		: undefined;
+	if (request.local && !local) throw Error('This checkout is no longer available.');
+	if (request.commit && !/^[a-f0-9]{40}$/i.test(request.commit))
+		throw Error('Reload the selected revision.');
+	const { repository, commit, files } = local
+		? {
+				repository: parseGithubRepositoryUrl(local.repository),
+				commit: local.commit,
+				files: (await git(local.directory, 'ls-tree', '-rz', '--name-only', local.commit))
+					.split('\0')
+					.filter(isPossiblePackageFile)
+			}
+		: await githubRevision(request.repository, request.commit ?? request.ref);
+	if (request.commit && request.commit !== commit)
+		throw Error('The selected checkout has changed. Reload it before editing.');
+	const root = local
+		? path.dirname(path.dirname(local.directory))
+		: absolute(request.root || path.join(prefs.root, repository.owner, repository.repository));
+	const ref = local?.version ?? request.ref;
+	const directory = local?.directory ?? versionPayloadDestination(root, commit, ref);
 	let manifest = request.manifest ?? '';
 	let text = '';
 	if (manifest && !files.includes(manifest))
@@ -151,7 +156,9 @@ export async function prepareRevision(
 	if (request.manifest !== '') {
 		const choices = manifest ? [manifest] : files.slice(0, 12);
 		for (const file of choices) {
-			const raw = await fetchGithubFile(repository, commit, file);
+			const raw = local
+				? await git(directory, 'show', commit + ':' + file)
+				: await fetchGithubFile(repository, commit, file);
 			if (!manifest && !inspectPackageConfig(raw).recognized) continue;
 			manifest = file;
 			text = raw;
@@ -167,7 +174,8 @@ export async function prepareRevision(
 	if (!manifest) text = JSON.stringify({ hpath: directory.replaceAll('\\', '/') }, null, 2);
 	return {
 		repository: repository.url,
-		ref: request.ref,
+		ref,
+		local: !!local,
 		root,
 		directory,
 		commit,

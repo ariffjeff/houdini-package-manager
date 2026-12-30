@@ -56,8 +56,7 @@
 	let quickScope = $state('');
 	let queuedId = $state('');
 	let repoOptions = $state<string[]>([]),
-		showRepo = $state(false),
-		localFile = $state('');
+		showRepo = $state(false);
 	let review = $state<PackageReview>(),
 		batch = $state<PackageDraft[]>([]);
 	let draft = $derived(drafts.find((d) => d.id === active));
@@ -125,7 +124,6 @@
 		review = undefined;
 		error = '';
 		message = '';
-		localFile = '';
 	}
 	function add(input: Partial<PackageDraft> = {}) {
 		const next: PackageDraft = {
@@ -185,6 +183,7 @@
 			text,
 			revision: d.revision,
 			starter: d.starter,
+			starterPath: d.starterPath,
 			needsChoice: d.needsChoice
 		});
 	}
@@ -210,20 +209,28 @@
 			text: r.text,
 			original: r.text,
 			needsChoice: local.length > 0,
+			starterPath: local[0]?.packagePath ?? '',
 			starter: undefined
 		};
-		if (previous) Object.assign(previous, change);
+		if (previous) Object.assign(previous, change, { file: previous.file });
 		else add(change);
-		localFile = local[0]?.packagePath ?? '';
 	}
 	async function start(manifest?: string, previous?: PackageDraft, local?: StoredVersion) {
+		if (
+			previous &&
+			previous.text !== previous.original &&
+			!window.confirm('Replace this draft’s edits with a different manifest?')
+		)
+			return;
 		const loaded = await workspace({
 			action: 'revision',
 			repository: previous?.revision?.repository ?? repository,
 			ref: previous?.revision?.ref ?? ref,
 			root: previous?.revision?.root ?? (destination.trim() || undefined),
 			manifest,
-			local: local?.directory
+			commit: previous?.revision?.commit,
+			local:
+				local?.directory ?? (previous?.revision?.local ? previous.revision.directory : undefined)
 		});
 		if (loaded.revision) {
 			prepare(loaded.revision, previous);
@@ -232,7 +239,13 @@
 	}
 	async function chooseStarter(d: PackageDraft, choice: 'upstream' | 'local') {
 		if (!d.revision) return;
-		const baseline = choice === 'local' ? await loadFile(localFile) : d.revision.text;
+		if (
+			d.starter &&
+			d.text !== d.original &&
+			!window.confirm('Replace this draft’s edits with the selected starting config?')
+		)
+			return;
+		const baseline = choice === 'local' ? await loadFile(d.starterPath ?? '') : d.revision.text;
 		d.original = baseline;
 		d.text =
 			choice === 'local' ? retarget(withoutMetadata(baseline), d.revision.directory) : baseline;
@@ -750,9 +763,9 @@
 													<h3>Choose your starting config</h3>
 													<label
 														>Existing file<select
-															value={localFile}
+															value={d.starterPath}
 															onchange={(e) => {
-																localFile = e.currentTarget.value;
+																d.starterPath = e.currentTarget.value;
 																d.starter = undefined;
 															}}
 														>
@@ -771,7 +784,7 @@
 														<button
 															aria-pressed={d.starter === 'local'}
 															onclick={() => {
-																localFile ||= related[0]?.packagePath ?? '';
+																d.starterPath ||= related[0]?.packagePath ?? '';
 																void job('Reading local config', () => chooseStarter(d, 'local'));
 															}}>Copy local settings</button
 														>

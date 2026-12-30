@@ -28,6 +28,7 @@ export type PackageDraft = {
 	removeVersion?: string;
 	starter?: 'upstream' | 'local';
 	needsChoice?: boolean;
+	starterPath?: string;
 };
 export type FileChange = { path: string; before: string | null; after: string | null };
 export type PackageReview = {
@@ -61,6 +62,7 @@ export type WorkspaceRequest =
 			ref: string;
 			root?: string;
 			manifest?: string;
+			commit?: string;
 			local?: string;
 	  }
 	| { action: 'review' | 'apply'; drafts: PackageDraft[]; digest?: string };

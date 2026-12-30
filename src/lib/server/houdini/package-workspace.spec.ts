@@ -22,6 +22,7 @@ const run = promisify(execFile);
 const temporary: string[] = [];
 afterEach(async () => {
 	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
 	for (const dir of temporary.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
@@ -91,6 +92,13 @@ async function fixture(invertedRule = false) {
 		repository,
 		ref: 'v2',
 		local: second
+	});
+	expect(revision).toMatchObject({
+		local: true,
+		commit,
+		manifest: 'Tool.json',
+		generated: false,
+		text: '{"hpath":"$TOOL"}'
 	});
 	const text = JSON.stringify({
 		env: [{ HPM_TEST_PLUGIN: second.replaceAll('\\', '/') }],
@@ -195,3 +203,38 @@ it.runIf(native.every(Boolean))(
 	},
 	60000
 );
+
+it('reads the manifest from the selected GitHub commit, preserves expressions and omits HPM metadata', async () => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-remote-'));
+	temporary.push(root);
+	vi.stubEnv('HPM_DISCOVERY_SNAPSHOT_PATH', path.join(root, 'state', 'snapshot.json'));
+	const empty = { installs: [], plugins: [], targets: [] } as unknown as HoudiniDiscoveryResponse;
+	vi.mocked(loadHoudiniDiscoverySnapshot).mockResolvedValue(empty);
+	const sha = '6'.repeat(40);
+	const urls: string[] = [];
+	vi.stubGlobal('fetch', async (url: string) => {
+		urls.push(url);
+		if (url.endsWith('/commits/release%2F2')) return Response.json({ sha });
+		if (url.endsWith('/git/trees/' + sha + '?recursive=1'))
+			return Response.json({ tree: [{ type: 'blob', path: 'config/Tool.json' }] });
+		if (url.endsWith('/' + sha + '/config/Tool.json'))
+			return Response.json({
+				env: [{ TOOL: 'D:/upstream' }],
+				hpath: '$TOOL',
+				hpm: { obsolete: true }
+			});
+		throw Error('Wrong revision: ' + url);
+	});
+	const { revision } = await packageWorkspace({
+		action: 'revision',
+		repository: 'https://github.com/example/Tool',
+		ref: 'release/2',
+		root
+	});
+	expect(urls).toHaveLength(3);
+	expect(revision?.commit).toBe(sha);
+	expect(JSON.parse(revision!.text)).toEqual({
+		env: [{ TOOL: path.join(root, 'versions', '6666666-release-2').replaceAll('\\', '/') }],
+		hpath: '$TOOL'
+	});
+});

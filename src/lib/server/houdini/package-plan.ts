@@ -87,6 +87,10 @@ export async function reviewPackages(
 		if (revision) {
 			validateRevision(revision);
 			checkouts.add(revision.directory);
+			if (versions.some((v) => key(v.directory) === key(revision.directory) && !v.clean))
+				warnings.add(
+					'Review local changes in the existing checkout before using it. ' + revision.directory
+				);
 		}
 		if (draft.downloadOnly) {
 			if (!revision) throw Error('Select a version to download.');
@@ -281,6 +285,18 @@ export async function reviewPackages(
 			continue;
 		const after = changeKey(before, ['enable'], excludeScopes(enable, [...scopes]));
 		add({ path: target.packagePath, before, after });
+		const rule = configObject(after).enable;
+		for (const i of current.installs) {
+			if (!targets.some((t) => t.installId === i.id && key(t.packagePath) === id)) continue;
+			const state = evaluateEnable(rule, buildVariables(i));
+			evaluated.push(
+				fullVersion(i) +
+					' · ' +
+					target.packageFile +
+					' · ' +
+					(state === undefined ? 'Conditional' : state ? 'Enabled' : 'Disabled')
+			);
+		}
 		warnings.add(
 			'Preserve ' +
 				target.packageFile +
