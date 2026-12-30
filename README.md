@@ -10,15 +10,19 @@ HPM treats each Houdini package JSON file as one config. Several Houdini builds 
 The plugin files live in a separate Git checkout. One repository can have several checkouts and several configs.
 Library groups known Git sources by repository and shows the version for each detected build.
 
-1. Run a Library scan. To edit an existing package, open its exact file in **Configure**.
+1. Run a Library scan. In **Configure**, use **Open config** to search by file, folder or Houdini build.
 2. For a new version, stage a repository in **Discover** or choose **From GitHub** in Configure.
-   Choose a tag, branch or commit. HPM resolves the selection to a commit before reading the manifest.
+   Discover opens the recommended version as a draft. **Change version** lets you search tags, branches
+   and recent commits or enter an older Git ref. HPM pins the commit before reading the manifest.
 3. Choose the version's manifest or copy settings from an existing file when prompted.
    If the repository has no recognized manifest, check the generated load path against the plugin's instructions.
    **Blank config** opens the same editor for a package you write yourself.
-4. Select the Houdini versions and review the files HPM will create or change.
-   **Review all** checks multiple drafts together. **Quick install** applies a simple, conflict-free install immediately.
-5. Restart Houdini after applying changes. Rescan Library to pick up edits made outside HPM.
+4. Use **Preview only** to check a version, OS or compiler without editing the file. Use **Version and
+   platform rules** to restrict an individual value or the whole package. Preview results are estimates.
+5. Select the target builds. **Review changes** checks the current draft. **Review all** checks multiple
+   drafts together. **Quick setup** preselects a whole series. Expand each file in the inline summary
+   and click **Apply changes** when ready. Editing a reviewed draft clears the summary.
+6. Restart Houdini after applying changes. Rescan Library to pick up edits made outside HPM.
 
 ### Example with two MOPS versions
 

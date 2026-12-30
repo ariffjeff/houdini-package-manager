@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import {
@@ -37,6 +37,9 @@
 	import { sortAndMarkLatestVersionOptions } from '../activation-map/plugin-detail';
 	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
 	import BuildPicker from './BuildPicker.svelte';
+	import SearchPicker, { type Choice } from './SearchPicker.svelte';
+	import FolderField from './FolderField.svelte';
+	import { parseGithubRepositoryUrl } from '../plugin-discovery/repository-url';
 	import PackageEditor from './PackageEditor.svelte';
 	const draftKey = 'hpm.package-drafts.v2';
 	let info = $state<WorkspaceInfo>(),
@@ -57,20 +60,105 @@
 	let queuedId = $state('');
 	let repoOptions = $state<string[]>([]),
 		showRepo = $state(false);
-	let review = $state<PackageReview>(),
+	let inspected = $state<PackageReview>(),
 		batch = $state<PackageDraft[]>([]);
+	let review = $derived(
+		inspected &&
+			batch.every(
+				(saved) => JSON.stringify(drafts.find((d) => d.id === saved.id)) === JSON.stringify(saved)
+			)
+			? inspected
+			: undefined
+	);
 	let draft = $derived(drafts.find((d) => d.id === active));
 	let installs = $derived(current?.installs ?? []);
 	let series = $derived([...new Set(installs.map((i) => i.version))]);
 	let targets = $derived(current?.targets ?? []);
-	let existing = $derived(
-		targets.filter(
-			(t, index) =>
-				t.origin === 'user' &&
-				t.packagePath &&
-				targets.findIndex((x) => x.packagePath === t.packagePath) === index
-		)
+	let existing = $derived.by(() => {
+		return [
+			...new Map(
+				targets.filter((t) => t.origin === 'user' && t.packagePath).map((t) => [t.packagePath, t])
+			).values()
+		];
+	});
+	let fileChoices = $derived(
+		existing
+			.map((t) => {
+				const ids = new Set(
+					targets
+						.filter((target) => target.packagePath === t.packagePath)
+						.map((target) => target.installId)
+				);
+				const builds = installs.filter((i) => ids.has(i.id));
+				const install = builds[0];
+				return {
+					value: t.packagePath!,
+					label: t.packageFile,
+					group: install?.version ?? 'Other',
+					detail: [builds.map(fullVersion).join(', '), t.resolvedVersion, t.packagePath]
+						.filter(Boolean)
+						.join(' · ')
+				};
+			})
+			.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
 	);
+	let inventoryLoading = $state(false),
+		inventoryReady = $state(false),
+		generation = 0;
+	let repoHash = $state('');
+	let location = $derived(draft?.revision?.root ?? '');
+	let locations = $derived([
+		...new Set([
+			...(info?.settings.locations ?? []),
+			...(current?.plugins.flatMap(
+				(p) => p.sources?.filter((s) => s.exists).map((s) => s.path) ?? []
+			) ?? [])
+		])
+	]);
+	function githubUrl(raw: string) {
+		try {
+			return parseGithubRepositoryUrl(raw).url;
+		} catch {
+			return '';
+		}
+	}
+	async function refs(url: string): Promise<Choice[]> {
+		const { choices } = await workspace({ action: 'refs', repository: url });
+		return (choices ?? []).map((c) => ({
+			label: c.kind === 'Commit' ? c.sha.slice(0, 12) : c.ref,
+			detail: c.summary ?? c.sha.slice(0, 12),
+			value: c.ref,
+			group: c.kind,
+			hash: c.sha
+		}));
+	}
+	function options(values: string[]): Choice[] {
+		return [...new Set(values)].map((v) => ({
+			label: v,
+			value: v,
+			detail: 'Available version',
+			group: 'Saved'
+		}));
+	}
+	function fetchInventory() {
+		if (!(storage || draft?.source) || !ready || inventoryLoading || inventoryReady) return;
+		const token = generation;
+		inventoryLoading = true;
+		workspace({ action: 'inventory' })
+			.then((data) => {
+				if (info && generation === token) info.versions = data.versions ?? info.versions;
+			})
+			.catch((e) => {
+				if (token === generation) error = String(e);
+			})
+			.finally(() => {
+				if (token === generation) {
+					inventoryReady = true;
+					inventoryLoading = false;
+				}
+			});
+	}
+	$effect(fetchInventory);
 	let related = $derived(
 		existing.filter(
 			(t) =>
@@ -111,7 +199,10 @@
 			.finally(() => (busy = ''));
 	}
 	async function refresh() {
-		const data = await workspace({ action: 'info' });
+		const data = await workspace({ action: 'info', light: true });
+		generation++;
+		inventoryReady = false;
+		inventoryLoading = false;
 		current = data.discovery;
 		info = data.info;
 		root = info?.settings.root ?? '';
@@ -121,7 +212,7 @@
 		active = id;
 		storage = false;
 		showRepo = false;
-		review = undefined;
+		inspected = undefined;
 		error = '';
 		message = '';
 	}
@@ -146,6 +237,7 @@
 		select('');
 		queuedId = '';
 		quickScope = series.length === 1 ? series[0] : '';
+		repoHash = '';
 		repository = url;
 		ref = initial || options[0] || 'HEAD';
 		repoOptions = options;
@@ -212,25 +304,37 @@
 			starterPath: local[0]?.packagePath ?? '',
 			starter: undefined
 		};
-		if (previous) Object.assign(previous, change, { file: previous.file });
+		if (previous)
+			Object.assign(previous, change, {
+				file: previous.revision?.ref === r.ref ? previous.file : change.file
+			});
 		else add(change);
 	}
-	async function start(manifest?: string, previous?: PackageDraft, local?: StoredVersion) {
+	async function start(
+		manifest?: string,
+		previous?: PackageDraft,
+		local?: StoredVersion,
+		version?: Choice,
+		folder?: string
+	) {
 		if (
 			previous &&
 			previous.text !== previous.original &&
-			!window.confirm('Replace this draft’s edits with a different manifest?')
+			!window.confirm('Replace this draft’s edits with a fresh manifest?')
 		)
 			return;
 		const loaded = await workspace({
 			action: 'revision',
 			repository: previous?.revision?.repository ?? repository,
-			ref: previous?.revision?.ref ?? ref,
-			root: previous?.revision?.root ?? (destination.trim() || undefined),
+			ref: version?.value ?? previous?.revision?.ref ?? ref,
+			root: folder ?? previous?.revision?.root ?? (destination.trim() || undefined),
 			manifest,
-			commit: previous?.revision?.commit,
+			commit: version
+				? version.hash
+				: (previous?.revision?.commit ?? (!local ? repoHash || undefined : undefined)),
 			local:
-				local?.directory ?? (previous?.revision?.local ? previous.revision.directory : undefined)
+				local?.directory ??
+				(previous?.revision?.local && !version ? previous.revision.directory : undefined)
 		});
 		if (loaded.revision) {
 			prepare(loaded.revision, previous);
@@ -252,9 +356,11 @@
 		d.starter = choice;
 	}
 	async function inspect(list: PackageDraft[]) {
+		inspected = undefined;
 		batch = $state.snapshot(list);
-		review = (await workspace({ action: 'review', drafts: batch })).review;
-		window.scrollTo({ top: 0 });
+		inspected = (await workspace({ action: 'review', drafts: batch })).review;
+		await tick();
+		document.getElementById('file-summary')?.focus({ preventScroll: true });
 	}
 	async function apply() {
 		if (!review) return;
@@ -313,21 +419,33 @@
 		}
 
 		await inspect([next]);
-		if (
-			review &&
-			review.files.length === 1 &&
-			!review.warnings.length &&
-			!review.files[0].before &&
-			review.evaluated.every((s) => s.includes('Enabled'))
-		)
-			await apply();
 	}
-	function openQueued(queued: PluginDiscoveryCandidate) {
+	async function openRecommended() {
+		showRepo = false;
+		busy = 'Preparing ' + (repository.split('/').at(-1) ?? 'plugin') + ' · ' + ref;
+		try {
+			await start();
+		} catch (e) {
+			showRepo = true;
+			throw e;
+		}
+	}
+	async function openQueued(queued: PluginDiscoveryCandidate) {
+		const sorted = sortAndMarkLatestVersionOptions(queued.versions);
+		const recommended =
+			queued.pinnedTag ||
+			queued.pinnedCommit ||
+			queued.versions.find((v) => v.isLatest)?.value ||
+			sorted[0]?.value ||
+			queued.defaultBranch;
 		repoForm(
 			queued.repositoryUrl,
-			sortAndMarkLatestVersionOptions(queued.versions).map((v) => v.value)
+			sorted.map((v) => v.value),
+			recommended
 		);
+		repoHash = queued.provenanceByVersion?.[recommended]?.commit ?? queued.pinnedCommit ?? '';
 		queuedId = queued.id;
+		await openRecommended();
 	}
 	function unstage(id: string) {
 		pluginDiscoveryState.installQueue = pluginDiscoveryState.installQueue.filter(
@@ -365,6 +483,7 @@
 					current?.plugins.find((p) => p.repositoryUrl === url)?.availableVersions,
 					params.get('ref') ?? ''
 				);
+				await openRecommended();
 				return;
 			}
 			if (params.has('storage')) {
@@ -372,7 +491,7 @@
 				return;
 			}
 			const queued = pluginDiscoveryState.installCandidate;
-			if (queued) openQueued(queued);
+			if (queued) await openQueued(queued);
 		});
 	});
 </script>
@@ -395,41 +514,26 @@
 							void job('Restoring files', undo);
 					}}><Undo2 /> Undo last change</button
 				>{/if}
-			{#if review}
-				<button
+			<button
+				disabled={!!busy}
+				aria-pressed={storage}
+				onclick={() => {
+					inspected = undefined;
+					storage = !storage;
+					showRepo = false;
+				}}><FolderOpen /> Storage &amp; versions</button
+			>
+			{#if drafts.length > 1 && !review && !storage && !showRepo}<button
 					disabled={!!busy}
-					onclick={() => {
-						review = undefined;
-						error = '';
-					}}>Back to drafts</button
-				>
-				<button
+					onclick={() => job('Checking drafts', () => inspect(drafts))}
+					>Review all ({drafts.length})</button
+				>{/if}
+			{#if draft && !storage && !review}<button
 					class="primary"
 					disabled={!!busy}
-					onclick={() => job('Applying changes and rescanning', apply)}
-					><Check />Apply changes</button
-				>
-			{:else}
-				<button
-					disabled={!!busy}
-					aria-pressed={storage}
-					onclick={() => {
-						storage = !storage;
-						showRepo = false;
-					}}><FolderOpen /> Storage &amp; versions</button
-				>
-				{#if drafts.length > 1}<button
-						disabled={!!busy}
-						onclick={() => job('Checking drafts', () => inspect(drafts))}
-						>Review all ({drafts.length})</button
-					>{/if}
-				{#if draft && !storage}<button
-						class="primary"
-						disabled={!!busy}
-						onclick={() => job('Checking files', () => inspect([draft!]))}
-						>Review changes <ArrowRight /></button
-					>{/if}
-			{/if}
+					onclick={() => job('Checking files', () => inspect([draft!]))}
+					>Review changes <ArrowRight /></button
+				>{/if}
 		</div>
 	</header>
 	{#if busy}<p class="notice" role="status">{busy}…</p>{/if}
@@ -439,408 +543,474 @@
 	{#if message}<p class="notice" role="status">{message}</p>{/if}
 	{#if ready}
 		<fieldset class="body" disabled={!!busy}>
-			{#if review}
-				<section class="review">
-					<h2>Review {batch.length} {batch.length === 1 ? 'draft' : 'drafts'}</h2>
-					<p>
-						Check each final file and the builds it affects. Applying replaces the last undo point.
-					</p>
-					{#each review.warnings as warning (warning)}<p class="warn">{warning}</p>{/each}
-					{#each review.checkouts as folder (folder)}<div class="line">
-							<Download /> Download or reuse <code>{folder}</code>
-						</div>{/each}
-					{#each review.removals as folder (folder)}<div class="line warn">
-							Archive version <code>{folder}</code>
-						</div>{/each}
-					{#each review.evaluated as value, i (i)}<p>{value}</p>{/each}
-					{#each review.files as file (file.path)}
-						<div class="change">
-							<h3>
-								{file.after === null ? 'Remove' : file.before === null ? 'Create' : 'Edit'}
-								<code>{file.path}</code>
-							</h3>
-							{#if file.after !== null}
-								<ConfigPreviewPanel originalText={file.before ?? ''} previewText={file.after} />
-							{:else}<pre>{file.before}</pre>{/if}
-						</div>
+			<div class="columns">
+				<aside>
+					<h2>Drafts <span>{drafts.length}</span></h2>
+					{#each drafts as entry (entry.id)}
+						<button
+							class="item"
+							aria-pressed={!storage && entry.id === active}
+							onclick={() => select(entry.id)}
+							><FileJson /><span
+								>{entry.downloadOnly ? entry.name : entry.file}<small
+									>{entry.remove
+										? 'Remove'
+										: entry.source
+											? 'Edit'
+											: (entry.revision?.ref ?? 'New')}
+									{entry.scopes.join(', ')}</small
+								></span
+							></button
+						>
 					{/each}
-				</section>
-			{:else}
-				<div class="columns">
-					<aside>
-						<h2>Drafts <span>{drafts.length}</span></h2>
-						{#each drafts as entry (entry.id)}
-							<button
-								class="item"
-								aria-pressed={!storage && entry.id === active}
-								onclick={() => select(entry.id)}
-								><FileJson /><span
-									>{entry.downloadOnly ? entry.name : entry.file}<small
-										>{entry.remove
-											? 'Remove'
-											: entry.source
-												? 'Edit'
-												: (entry.revision?.ref ?? 'New')}
-										{entry.scopes.join(', ')}</small
-									></span
-								></button
-							>
-						{/each}
-						<button onclick={() => add()}><Plus /> Blank config</button>
-						<button onclick={() => repoForm('')}><GitBranch /> From GitHub</button>
-						<a href={resolve('discover')}>Discover plugins <ArrowRight /></a>
-						{#if pluginDiscoveryState.installQueue.length}
-							<h2>Staged from Discover</h2>
-							{#each pluginDiscoveryState.installQueue as candidate (candidate.id)}
-								<div class="line">
-									<button
-										class="item"
-										aria-pressed={showRepo && queuedId === candidate.id}
-										onclick={() => openQueued(candidate)}>{candidate.name}</button
-									>
-									<button
-										aria-label={'Unstage ' + candidate.name}
-										onclick={() => unstage(candidate.id)}><Trash2 /></button
-									>
-								</div>
-							{/each}
-						{/if}
-						<h2>Existing files</h2>
-						{#each existing as target (target.packagePath)}
-							<button
-								class="item"
-								title={target.packagePath ?? ''}
-								onclick={() => job('Opening config', () => editFile(target.packagePath!))}
-								><FileJson /><span
-									>{target.packageFile}<small
-										>{installs.find((i) => i.id === target.installId)?.version} · {target.resolvedVersion ??
-											target.status}</small
-									></span
-								></button
-							>
-						{:else}<p>No user configs found.</p>{/each}
-					</aside>
-					<div class="main">
-						{#if storage}
-							<section class="panel">
-								<h2>Plugin storage</h2>
-								<label>Default plugins folder<input bind:value={root} /></label>
-								<label class="line"
-									><input type="checkbox" bind:checked={auto} /> Automatically archive a clean version
-									when I remove its last config</label
-								>
-								<p>
-									Archives stay under the plugin folder. Modified and referenced checkouts are
-									protected.
-								</p>
+					<button onclick={() => add()}><Plus /> Blank config</button>
+					<button onclick={() => repoForm('')}><GitBranch /> From GitHub</button>
+					<a href={resolve('discover')}>Discover plugins <ArrowRight /></a>
+					{#if pluginDiscoveryState.installQueue.length}
+						<h2>Staged from Discover</h2>
+						{#each pluginDiscoveryState.installQueue as candidate (candidate.id)}
+							<div class="line">
 								<button
-									onclick={() =>
-										job('Saving settings', async () => {
-											await workspace({ action: 'settings', root, automaticCleanup: auto });
-											await refresh();
-											message = 'Storage settings saved.';
-										})}>Save preferences</button
+									class="item"
+									aria-pressed={showRepo && queuedId === candidate.id}
+									onclick={() => job('Preparing plugin', () => openQueued(candidate))}
+									>{candidate.name}</button
 								>
-							</section>
-							<section class="panel">
-								<h2>Downloaded versions</h2>
-								{#each versions as v (v.directory)}
-									<div class="version">
-										<div>
-											<strong>{v.repository.split('/').at(-1)} · {v.version}</strong>
-											<small>{v.commit.slice(0, 10)}</small>
-											<p class={{ warn: !v.references.length }}>
-												{v.references.length
-													? v.references.length + ' config(s)'
-													: 'Installed · No config found'}{!v.clean ? ' · Local changes' : ''}
-											</p>
-											<code>{v.directory}</code>
-										</div>
-										<div class="actions">
-											<button
-												onclick={() =>
-													job('Reading checkout', () => start(undefined, undefined, v))}
-												>Configure</button
-											>
-											<button
-												disabled={!!v.references.length || !v.clean}
-												onclick={() =>
-													add({
-														file: v.version,
-														name: v.version,
-														remove: true,
-														removeVersion: v.directory
-													})}>Archive</button
-											>
-										</div>
+								<button
+									aria-label={'Unstage ' + candidate.name}
+									onclick={() => unstage(candidate.id)}><Trash2 /></button
+								>
+							</div>
+						{/each}
+					{/if}
+					<h2>Existing files</h2>
+					<SearchPicker
+						title="Package files"
+						trigger={'Open config (' + existing.length + ')'}
+						items={fileChoices}
+						selected={draft?.source}
+						disabled={!existing.length}
+						onchoose={(item) => job('Opening config', () => editFile(item.value))}
+					/>
+					{#if !existing.length}<p>No user configs found.</p>{/if}
+				</aside>
+				<div class="main">
+					{#if review}
+						<section class="review" aria-label="Checked changes" id="file-summary" tabindex="-1">
+							<h2>Review {batch.length} {batch.length === 1 ? 'draft' : 'drafts'}</h2>
+							<p>
+								Check the final files below. Editing a reviewed draft clears this summary. Applying
+								replaces the previous undo point.
+							</p>
+							{#each review.warnings as warning (warning)}<p class="warn">{warning}</p>{/each}
+							{#each review.checkouts as folder (folder)}<div class="line">
+									<Download /> Download or reuse <code>{folder}</code>
+								</div>{/each}
+							{#each review.removals as folder (folder)}<div class="line warn">
+									Archive version <code>{folder}</code>
+								</div>{/each}
+							{#if review.evaluated.length}<div class="effects">
+									{#each review.evaluated as value, i (i)}<p>{value}</p>{/each}
+								</div>{/if}
+							{#each review.files as file (file.path)}
+								<details class="change">
+									<summary>
+										{file.after === null ? 'Remove' : file.before === null ? 'Create' : 'Edit'}
+										<code>{file.path}</code>
+									</summary>
+									{#if file.after !== null}
+										<ConfigPreviewPanel originalText={file.before ?? ''} previewText={file.after} />
+									{:else}<pre>{file.before}</pre>{/if}
+								</details>
+							{/each}
+							<div class="actions">
+								<button
+									class="primary"
+									disabled={!!busy}
+									onclick={() => job('Applying changes and rescanning', apply)}
+									><Check />Apply changes</button
+								>
+								<button
+									disabled={!!busy}
+									onclick={() => {
+										inspected = undefined;
+										error = '';
+									}}>Dismiss summary</button
+								>
+							</div>
+						</section>{/if}
+					{#if storage}
+						<section class="panel">
+							<h2>Plugin storage</h2>
+							<FolderField label="Default plugins folder" bind:value={root} {locations} />
+							<label class="line"
+								><input type="checkbox" bind:checked={auto} /> Automatically archive a clean version when
+								I remove its last config</label
+							>
+							<p>
+								Archives stay under the plugin folder. Modified and referenced checkouts are
+								protected.
+							</p>
+							<button
+								onclick={() =>
+									job('Saving settings', async () => {
+										await workspace({ action: 'settings', root, automaticCleanup: auto });
+										await refresh();
+										message = 'Storage settings saved.';
+									})}>Save preferences</button
+							>
+						</section>
+						<section class="panel">
+							<h2>Downloaded versions</h2>
+							{#if inventoryLoading}<p role="status">Checking local Git versions…</p>{/if}
+							{#each versions as v (v.directory)}
+								<div class="version">
+									<div>
+										<strong>{v.repository.split('/').at(-1)} · {v.version}</strong>
+										<small>{v.commit.slice(0, 10)}</small>
+										<p class={{ warn: !v.references.length }}>
+											{v.references.length
+												? v.references.length + ' config(s)'
+												: 'Installed · No config found'}{!v.clean ? ' · Local changes' : ''}
+										</p>
+										<code>{v.directory}</code>
 									</div>
-								{:else}<p>
+									<div class="actions">
+										<button
+											onclick={() => job('Reading checkout', () => start(undefined, undefined, v))}
+											>Configure</button
+										>
+										<button
+											disabled={!!v.references.length || !v.clean}
+											onclick={() =>
+												add({
+													file: v.version,
+													name: v.version,
+													remove: true,
+													removeVersion: v.directory
+												})}>Archive</button
+										>
+									</div>
+								</div>
+							{:else}{#if !inventoryLoading}<p>
 										No managed checkouts found. Download a plugin version from GitHub to get
 										started.
-									</p>{/each}
-							</section>
-						{:else if showRepo}
-							<section class="panel">
-								<h2>Install from GitHub</h2>
-								<label
-									>Public repository<input
-										bind:value={repository}
-										placeholder="https://github.com/owner/plugin"
-									/></label
+									</p>{/if}{/each}
+						</section>
+					{:else if showRepo}
+						<section class="panel">
+							<h2>Install from GitHub</h2>
+							<label
+								>Public repository<input
+									bind:value={repository}
+									oninput={() => {
+										ref = 'HEAD';
+										repoHash = '';
+										repoOptions = [];
+										queuedId = '';
+									}}
+									placeholder="https://github.com/owner/plugin"
+								/></label
+							>
+							<div class="actions">
+								<SearchPicker
+									title="GitHub versions"
+									trigger={'Choose version · ' + ref}
+									selected={ref}
+									items={options(repoOptions)}
+									manual
+									disabled={!githubUrl(repository)}
+									load={() => refs(repository)}
+									onchoose={(item) => {
+										ref = item.value;
+										repoHash = item.hash ?? '';
+									}}
+								/>
+								{#if githubUrl(repository)}<a
+										href={githubUrl(repository)}
+										target="_blank"
+										rel="noopener noreferrer">Open GitHub ↗</a
+									>{/if}
+							</div>
+							<FolderField
+								label="Custom plugin folder (optional)"
+								{locations}
+								bind:value={destination}
+								placeholder={root + '/owner/plugin'}
+							/>
+							<p>
+								Choose a GitHub version or keep HEAD for the default branch. Quick setup preselects
+								a whole series for review.
+							</p>
+							<div class="actions">
+								<button
+									class="primary"
+									disabled={!repository.trim() || !ref.trim()}
+									onclick={() => job('Loading revision', () => start())}
+									>Configure revision <ArrowRight /></button
 								>
-								<label
-									>Tag, branch or commit<input
-										bind:value={ref}
-										list="refs"
-										placeholder="main"
-									/></label
-								>
-								<datalist id="refs"
-									>{#each repoOptions as option (option)}<option value={option}
-										></option>{/each}</datalist
-								>
-								<label
-									>Custom plugin folder (optional)<input
-										bind:value={destination}
-										placeholder={root + '/owner/plugin'}
-									/></label
-								>
-								<p>
-									HPM resolves this revision before loading its manifest. Each version gets its own
-									checkout. Quick install applies a single conflict-free manifest immediately. Other
-									cases open a draft for review.
-								</p>
-								<div class="actions">
-									<button
-										class="primary"
-										disabled={!repository.trim() || !ref.trim()}
-										onclick={() => job('Loading revision', () => start())}
-										>Configure revision <ArrowRight /></button
-									>
-									{#if series.length}
-										{#if series.length > 1}
-											<select aria-label="Quick install target" bind:value={quickScope}
-												><option value="">Choose a series</option
-												>{#each series as version (version)}<option value={version}
-														>{version}</option
-													>{/each}</select
-											>
-										{/if}
-										<button
-											disabled={!quickScope || !repository.trim() || !ref.trim()}
-											onclick={() => job('Checking quick install', quickInstall)}
-											>Quick install{quickScope ? ' for ' + quickScope : ''}</button
+								{#if series.length}
+									{#if series.length > 1}
+										<select aria-label="Quick setup target" bind:value={quickScope}
+											><option value="">Choose a series</option
+											>{#each series as version (version)}<option value={version}>{version}</option
+												>{/each}</select
 										>
 									{/if}
-								</div>
-							</section>
-						{:else if draft}
-							{@const d = draft}
-							{#key d.id}
-								<section class="panel">
-									<div class="heading">
-										<h2>
-											{d.remove
-												? 'Remove'
-												: d.source
-													? 'Edit config'
-													: d.revision
-														? d.name + ' · ' + d.revision.ref
-														: 'Create config'}
-										</h2>
-										<div class="actions">
-											{#if !d.remove}
-												<button onclick={() => duplicate(d)}><Copy /> Duplicate</button>
-												{#if source}
-													{@const plugin = current?.plugins.find((p) => p.id === source?.pluginId)}
-													{#if plugin?.repositoryUrl}<button
-															onclick={() =>
-																repoForm(plugin.repositoryUrl!, plugin.availableVersions)}
-															>Install another version</button
-														>{/if}
-												{/if}
-											{/if}
-											<button
-												onclick={() => {
-													if (
-														window.confirm('Discard this draft? Files on disk will stay unchanged.')
-													)
-														discard(d.id);
-												}}><Trash2 /> Discard</button
-											>
-										</div>
-									</div>
-									{#if d.source}
-										<code>{d.source}</code>
-										<p>
-											Affects {scopeInstalls.map(fullVersion).join(', ')}. Editing this file
-											preserves its existing rules unless you change them.
-										</p>
+									<button
+										disabled={!quickScope || !repository.trim() || !ref.trim()}
+										onclick={() => job('Checking quick install', quickInstall)}
+										>Quick setup{quickScope ? ' for ' + quickScope : ''}</button
+									>
+								{/if}
+							</div>
+						</section>
+					{:else if draft}
+						{@const d = draft}
+						{#key d.id}
+							<section class="panel">
+								<div class="heading">
+									<h2>
+										{d.remove
+											? 'Remove'
+											: d.source
+												? 'Edit config'
+												: d.revision
+													? d.name + ' · ' + d.revision.ref
+													: 'Create config'}
+									</h2>
+									<div class="actions">
 										{#if !d.remove}
-											<label
-												>Activation
-												<select
-													value={d.activation ?? ''}
-													onchange={(e) => {
-														d.activation =
-															e.currentTarget.value === 'enable'
-																? 'enable'
-																: e.currentTarget.value === 'disable'
-																	? 'disable'
-																	: undefined;
-														if (!d.activation) d.scopes = [];
-													}}
-												>
-													<option value="">Use the JSON rule</option>
-													<option value="enable">Activate on selected builds</option>
-													<option value="disable">Disable on selected builds</option>
-												</select></label
-											>
-											{#if d.activation}
-												<p>
-													{d.activation === 'enable'
-														? 'This overrides the enable rule on the selected builds. Review any other versions HPM will disable.'
-														: 'Only the selected builds will be excluded from this file.'}
-												</p>
-												<BuildPicker
-													installs={scopeInstalls}
-													selection={d.scopes}
-													onchange={(values) => (d.scopes = values)}
-												/>
+											<button onclick={() => duplicate(d)}><Copy /> Duplicate</button>
+											{#if source}
+												{@const plugin = current?.plugins.find((p) => p.id === source?.pluginId)}
+												{#if plugin?.repositoryUrl && githubUrl(plugin.repositoryUrl)}
+													<a
+														href={githubUrl(plugin.repositoryUrl)}
+														target="_blank"
+														rel="noopener noreferrer">Open GitHub ↗</a
+													><button
+														onclick={() =>
+															job('Preparing version', async () => {
+																repoForm(plugin.repositoryUrl!, plugin.availableVersions);
+																await openRecommended();
+															})}>Install another version</button
+													>{/if}
 											{/if}
 										{/if}
-										<label class="line"
-											><input type="checkbox" bind:checked={d.remove} /> Remove config</label
+										<button
+											onclick={() => {
+												if (
+													window.confirm('Discard this draft? Files on disk will stay unchanged.')
+												)
+													discard(d.id);
+											}}><Trash2 /> Discard</button
 										>
-										{#if currentVersion}
-											{@const version = currentVersion}
-											<label class="line"
-												><input
-													type="checkbox"
-													checked={!!d.removeVersion}
-													onchange={(e) =>
-														(d.removeVersion = e.currentTarget.checked
-															? version.directory
-															: undefined)}
-												/> Archive plugin files when unreferenced</label
+									</div>
+								</div>
+								{#if d.source}
+									<code>{d.source}</code>
+									<p>
+										Affects {scopeInstalls.map(fullVersion).join(', ')}. Editing this file preserves
+										its existing rules unless you change them.
+									</p>
+									{#if !d.remove}
+										<label
+											>Activation
+											<select
+												value={d.activation ?? ''}
+												onchange={(e) => {
+													d.activation =
+														e.currentTarget.value === 'enable'
+															? 'enable'
+															: e.currentTarget.value === 'disable'
+																? 'disable'
+																: undefined;
+													if (!d.activation) d.scopes = [];
+												}}
 											>
-										{/if}
-									{:else if d.remove}
-										<p>Archive this version after checking all references</p>
-										<code>{d.removeVersion}</code>
-									{:else}
-										{#if d.revision}
-											{@const r = d.revision}
-											<p>{r.repository} · {r.commit.slice(0, 12)}</p>
-											<code>{r.directory}</code>
-											{#if !r.local}
-												<label class="line"
-													><input type="checkbox" bind:checked={d.downloadOnly} /> Download only, without
-													a package config</label
-												>
-											{/if}
-											{#if !d.downloadOnly}
-												{#if r.files.length}
-													<label
-														>Source manifest<select
-															value={r.manifest}
-															onchange={(e) => {
-																const value = e.currentTarget.value;
-																void job('Loading manifest', () => start(value, d));
-															}}
-														>
-															<option value="">Generate a config</option>
-															{#each r.files as file (file)}<option value={file}>{file}</option
-																>{/each}</select
-														></label
-													>
-												{/if}
-												{#if r.generated}<p class="warn">
-														Generated config. Check that the load path points to the directory
-														containing Houdini resources.
-													</p>{/if}
-												{#if d.needsChoice}
-													<h3>Choose your starting config</h3>
-													<label
-														>Existing file<select
-															value={d.starterPath}
-															onchange={(e) => {
-																d.starterPath = e.currentTarget.value;
-																d.starter = undefined;
-															}}
-														>
-															{#each related as t (t.packagePath)}<option value={t.packagePath}
-																	>{t.packagePath}</option
-																>{/each}
-														</select></label
-													>
-													<div class="actions">
-														<button
-															aria-pressed={d.starter === 'upstream'}
-															onclick={() =>
-																job('Loading source', () => chooseStarter(d, 'upstream'))}
-															>{r.generated ? 'Generated config' : 'Version manifest'}</button
-														>
-														<button
-															aria-pressed={d.starter === 'local'}
-															onclick={() => {
-																d.starterPath ||= related[0]?.packagePath ?? '';
-																void job('Reading local config', () => chooseStarter(d, 'local'));
-															}}>Copy local settings</button
-														>
-													</div>
-												{/if}
-											{/if}
-										{/if}
-										{#if !d.downloadOnly}
-											<label
-												>Package filename<input
-													bind:value={d.file}
-													placeholder="Plugin.json"
-												/></label
-											>
+												<option value="">Use the JSON rule</option>
+												<option value="enable">Activate on selected builds</option>
+												<option value="disable">Disable on selected builds</option>
+											</select></label
+										>
+										{#if d.activation}
+											<p>
+												{d.activation === 'enable'
+													? 'This overrides the enable rule on the selected builds. Review any other versions HPM will disable.'
+													: 'Only the selected builds will be excluded from this file.'}
+											</p>
 											<BuildPicker
-												{installs}
+												installs={scopeInstalls}
 												selection={d.scopes}
 												onchange={(values) => (d.scopes = values)}
 											/>
 										{/if}
 									{/if}
-								</section>
-								{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
-									<PackageEditor
-										text={d.text}
-										original={d.original}
-										source={d.source}
-										checkout={d.revision?.directory}
-										packageNames={[
-											...new Set(
-												targets
-													.filter((t) => t.packagePath && t.packagePath !== d.source)
-													.map((t) => t.packageFile.replace(/\.json$/i, ''))
-											)
-										].sort()}
-										installs={scopeInstalls.length ? scopeInstalls : installs}
-										onchange={(value) => (d.text = value)}
-									/>
+									<label class="line"
+										><input type="checkbox" bind:checked={d.remove} /> Remove config</label
+									>
+									{#if currentVersion}
+										{@const version = currentVersion}
+										<label class="line"
+											><input
+												type="checkbox"
+												checked={!!d.removeVersion}
+												onchange={(e) =>
+													(d.removeVersion = e.currentTarget.checked
+														? version.directory
+														: undefined)}
+											/> Archive plugin files when unreferenced</label
+										>
+									{/if}
+								{:else if d.remove}
+									<p>Archive this version after checking all references</p>
+									<code>{d.removeVersion}</code>
+								{:else}
+									{#if d.revision}
+										{@const r = d.revision}
+										<p>{r.repository} · {r.commit.slice(0, 12)}</p>
+										<div class="actions">
+											<a href={githubUrl(r.repository)} target="_blank" rel="noopener noreferrer"
+												>Open GitHub ↗</a
+											>
+											<SearchPicker
+												title="GitHub versions"
+												trigger={'Change version · ' + r.ref}
+												selected={r.ref}
+												items={options([
+													r.ref,
+													...(current?.plugins.find((p) => p.repositoryUrl === r.repository)
+														?.availableVersions ?? [])
+												])}
+												manual
+												load={() => refs(r.repository)}
+												onchoose={(item) =>
+													job('Loading ' + item.value, () => start(undefined, d, undefined, item))}
+											/>
+										</div>
+										{#if !r.local}
+											<details>
+												<summary>Change plugin folder</summary>
+												<FolderField label="Plugin folder" bind:value={location} {locations} />
+												<button
+													disabled={!location.trim() || location === r.root}
+													onclick={() =>
+														job('Updating checkout location', () =>
+															start(r.manifest, d, undefined, undefined, location.trim())
+														)}>Use this folder</button
+												>
+											</details>
+										{/if}
+										<code>{r.directory}</code>
+										{#if !r.local}
+											<label class="line"
+												><input type="checkbox" bind:checked={d.downloadOnly} /> Download only, without
+												a package config</label
+											>
+										{/if}
+										{#if !d.downloadOnly}
+											{#if r.files.length}
+												<label
+													>Source manifest<select
+														value={r.manifest}
+														onchange={(e) => {
+															const value = e.currentTarget.value;
+															void job('Loading manifest', () => start(value, d));
+														}}
+													>
+														<option value="">Generate a config</option>
+														{#each r.files as file (file)}<option value={file}>{file}</option
+															>{/each}</select
+													></label
+												>
+											{/if}
+											{#if r.generated}<p class="warn">
+													Generated config. Check that the load path points to the directory
+													containing Houdini resources.
+												</p>{/if}
+											{#if d.needsChoice}
+												<h3>Choose your starting config</h3>
+												<label
+													>Existing file<select
+														value={d.starterPath}
+														onchange={(e) => {
+															d.starterPath = e.currentTarget.value;
+															d.starter = undefined;
+														}}
+													>
+														{#each related as t (t.packagePath)}<option value={t.packagePath}
+																>{t.packagePath}</option
+															>{/each}
+													</select></label
+												>
+												<div class="actions">
+													<button
+														aria-pressed={d.starter === 'upstream'}
+														onclick={() =>
+															job('Loading source', () => chooseStarter(d, 'upstream'))}
+														>{r.generated ? 'Generated config' : 'Version manifest'}</button
+													>
+													<button
+														aria-pressed={d.starter === 'local'}
+														onclick={() => {
+															d.starterPath ||= related[0]?.packagePath ?? '';
+															void job('Reading local config', () => chooseStarter(d, 'local'));
+														}}>Copy local settings</button
+													>
+												</div>
+											{/if}
+										{/if}
+									{/if}
+									{#if !d.downloadOnly}
+										<label
+											>Package filename<input
+												bind:value={d.file}
+												placeholder="Plugin.json"
+											/></label
+										>
+										<BuildPicker
+											{installs}
+											selection={d.scopes}
+											onchange={(values) => (d.scopes = values)}
+										/>
+									{/if}
 								{/if}
-							{/key}
-						{:else}
-							<section class="panel empty">
-								<FileJson />
-								<h2>Choose a configuration</h2>
-								<p>
-									Edit a package from the list, create a local config or install a GitHub plugin.
-								</p>
-								<div class="actions">
-									<button class="primary" onclick={() => repoForm('')}>Install from GitHub</button
-									><button onclick={() => add()}>Create config</button>
-								</div>
 							</section>
-						{/if}
-					</div>
+							{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
+								<PackageEditor
+									text={d.text}
+									original={d.original}
+									source={d.source}
+									checkout={d.revision?.directory}
+									packageNames={[
+										...new Set(
+											targets
+												.filter((t) => t.packagePath && t.packagePath !== d.source)
+												.map((t) => t.packageFile.replace(/\.json$/i, ''))
+										)
+									].sort()}
+									installs={scopeInstalls.length ? scopeInstalls : installs}
+									onchange={(value) => (d.text = value)}
+								/>
+							{/if}
+						{/key}
+					{:else}
+						<section class="panel empty">
+							<FileJson />
+							<h2>Choose a configuration</h2>
+							<p>
+								Use Open config to edit an existing file, start a blank config or choose a GitHub
+								plugin.
+							</p>
+							<div class="actions">
+								<button class="primary" onclick={() => repoForm('')}>Install from GitHub</button
+								><button onclick={() => add()}>Create config</button>
+							</div>
+						</section>
+					{/if}
 				</div>
-			{/if}
+			</div>
 		</fieldset>
 	{/if}
 </div>
@@ -1043,7 +1213,19 @@
 		border-top: 1px solid var(--line);
 		padding-top: 0.9rem;
 	}
-	.change h3 {
+	summary {
+		cursor: pointer;
+		overflow-wrap: anywhere;
+	}
+	.effects {
+		max-height: 10rem;
+		overflow: auto;
+		font-size: 0.84rem;
+	}
+	.review {
+		border-color: var(--accent-orange);
+	}
+	.change summary {
 		margin-bottom: 0.7rem;
 	}
 	code,
