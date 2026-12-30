@@ -4,6 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ConfigureWorkspace from './ConfigureWorkspace.svelte';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../houdini/workspace', () => ({ workspace: api }));
+vi.mock('../houdini/client', () => ({
+	runHoudiniPluginAction: async () => ({ configText: '{"enable":false,"hpath":"$MOPS"}' })
+}));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/configure') } }));
 const installs = ['440', '559'].map((build) => ({
 	id: build,
@@ -19,7 +22,11 @@ const existing = {
 	pluginId: 'm',
 	installId: '440'
 };
-const data = { installs, plugins: [{ id: 'm', repositoryUrl: repo }], targets: [existing] };
+const data = {
+	installs,
+	plugins: [{ id: 'm', repositoryUrl: repo }],
+	targets: [existing, { ...existing, installId: '559' }]
+};
 beforeEach(() => {
 	localStorage.removeItem('hpm.package-drafts.v2');
 	api.mockReset().mockImplementation(async (req) => {
@@ -90,4 +97,24 @@ it('keeps independent blank drafts and restores hand-written variable references
 	await expect
 		.element(page.getByLabelText('Corrected package manifest JSON'))
 		.toHaveValue('{"hpath":"$TOOLS"}');
+});
+
+it('selects a specific build to reactivate a stored config with no download', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: /MOPS\.json/ }).click();
+	await page.getByRole('combobox', { name: 'Activation' }).selectOptions('enable');
+	await page.getByRole('button', { name: '21.0.559', exact: true }).click();
+	await page.getByRole('button', { name: 'Review changes' }).click();
+	await expect.element(page.getByText('21.0.559 will load v2')).toBeVisible();
+	expect(api.mock.calls.at(-1)?.[0]).toMatchObject({
+		action: 'review',
+		drafts: [
+			{
+				activation: 'enable',
+				source: existing.packagePath,
+				scopes: ['21.0.559'],
+				text: '{"enable":false,"hpath":"$MOPS"}'
+			}
+		]
+	});
 });

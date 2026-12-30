@@ -663,6 +663,39 @@
 											Affects {scopeInstalls.map(fullVersion).join(', ')}. Editing this file
 											preserves its existing rules unless you change them.
 										</p>
+										{#if !d.remove}
+											<label
+												>Activation
+												<select
+													value={d.activation ?? ''}
+													onchange={(e) => {
+														d.activation =
+															e.currentTarget.value === 'enable'
+																? 'enable'
+																: e.currentTarget.value === 'disable'
+																	? 'disable'
+																	: undefined;
+														if (!d.activation) d.scopes = [];
+													}}
+												>
+													<option value="">Use the JSON rule</option>
+													<option value="enable">Activate on selected builds</option>
+													<option value="disable">Disable on selected builds</option>
+												</select></label
+											>
+											{#if d.activation}
+												<p>
+													{d.activation === 'enable'
+														? 'This overrides the enable rule on the selected builds. Review any other versions HPM will disable.'
+														: 'Only the selected builds will be excluded from this file.'}
+												</p>
+												<BuildPicker
+													installs={scopeInstalls}
+													selection={d.scopes}
+													onchange={(values) => (d.scopes = values)}
+												/>
+											{/if}
+										{/if}
 										<label class="line"
 											><input type="checkbox" bind:checked={d.remove} /> Remove config</label
 										>

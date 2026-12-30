@@ -105,3 +105,71 @@ it('restores earlier files when a later write fails and keeps user edits', async
 	expect(await readFile(old, 'utf8')).toBe('{"user":true}');
 	await expect(readFile(path.join(root, draft.file))).rejects.toMatchObject({ code: 'ENOENT' });
 });
+
+it('reactivates an existing version on one build while keeping the other config for future builds', async () => {
+	const { current, draft, root, old, original } = await setup();
+	const second = path.join(root, draft.file);
+	const stored = '{"enable":false,"hpath":"$MOPS"}';
+	await writeFile(second, stored);
+	current.targets.push(
+		...current.targets.map((t) => ({
+			...t,
+			packageFile: draft.file,
+			packagePath: second,
+			enabled: false
+		}))
+	);
+	const edit: PackageDraft = {
+		...draft,
+		revision: undefined,
+		source: second,
+		sourceText: stored,
+		text: stored,
+		activation: 'enable'
+	};
+	const plan = await reviewPackages(current, [edit]);
+	expect(plan.checkouts).toEqual([]);
+	expect(JSON.parse(plan.files.find((f) => f.path === second)!.after!)).toEqual({
+		enable: "houdini_version == '21.0.559'",
+		hpath: '$MOPS'
+	});
+	expect(JSON.parse(plan.files.find((f) => f.path === old)!.after!).enable).toBe(
+		"(houdini_os == 'windows') and (houdini_version != '21.0.559')"
+	);
+	expect(await readFile(old, 'utf8')).toBe(original);
+	await expect(reviewPackages(current, [{ ...edit, scopes: ['20.5'] }])).rejects.toThrow(
+		/reads this file/
+	);
+});
+it('can exclude a series from an existing config and repair malformed JSON in place', async () => {
+	const { current, draft, old, original } = await setup();
+	const edit: PackageDraft = {
+		...draft,
+		file: 'MOPS.json',
+		revision: undefined,
+		source: old,
+		sourceText: original,
+		text: original,
+		activation: 'disable',
+		scopes: ['21.0']
+	};
+	const plan = await reviewPackages(current, [edit]);
+	expect(JSON.parse(plan.files[0].after!).enable).toBe(
+		"(houdini_os == 'windows') and (houdini_version != '21.0')"
+	);
+	await writeFile(old, '{"env":');
+	const repaired = await reviewPackages(current, [
+		{ ...edit, activation: undefined, sourceText: '{"env":' }
+	]);
+	expect(repaired.files).toEqual([{ path: old, before: '{"env":', after: original }]);
+});
+it('does not displace a whole series when the incoming config only covers one build', async () => {
+	const { current, draft } = await setup();
+	const text = JSON.stringify({
+		...JSON.parse(draft.text),
+		enable: "houdini_version == '21.0.559'"
+	});
+	await expect(reviewPackages(current, [{ ...draft, text, scopes: ['21.0'] }])).rejects.toThrow(
+		/only part/
+	);
+});

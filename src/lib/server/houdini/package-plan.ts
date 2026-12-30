@@ -13,6 +13,7 @@ import {
 	excludeScopes,
 	fullVersion,
 	intersectEnable,
+	includeScopes,
 	matchesScope,
 	scopeExpression
 } from '../../houdini/activation.js';
@@ -137,7 +138,21 @@ export async function reviewPackages(
 			if (!source && (await optionalText(file)) !== null)
 				throw Error('A file already exists at ' + file + '. Edit it or choose another name.');
 			let text = draft.text;
-			if (!source && config.enable !== false) {
+			if (source && draft.activation) {
+				if (!draft.scopes.every((s) => installs.some((i) => matchesScope(i, s))))
+					throw Error('Select a build which reads this file.');
+				const updated =
+					draft.activation === 'enable'
+						? includeScopes(config.enable, draft.scopes)
+						: excludeScopes(config.enable, draft.scopes);
+				if (updated !== config.enable) text = changeKey(text, ['enable'], updated);
+				if (draft.activation === 'enable' && typeof config.enable === 'string')
+					warnings.add(
+						'Activation overrides the existing enable rule for the selected builds of ' +
+							filename +
+							'.'
+					);
+			} else if (!source && config.enable !== false) {
 				const condition = scopeExpression(draft.scopes);
 				text = changeKey(text, ['enable'], intersectEnable(config.enable, condition));
 			}
@@ -145,7 +160,7 @@ export async function reviewPackages(
 			const repo =
 				revision?.repository ?? (source ? plugins.get(source.pluginId)?.repositoryUrl : null);
 			const affected = installs.filter(
-				(i) => source || draft.scopes.some((s) => matchesScope(i, s))
+				(i) => (source && !draft.activation) || draft.scopes.some((s) => matchesScope(i, s))
 			);
 			for (const install of installs) {
 				const vars = buildVariables(install);
@@ -171,7 +186,13 @@ export async function reviewPackages(
 				);
 				if (active === undefined)
 					warnings.add('Unresolved expression in ' + filename + '. Verify this rule with Houdini.');
-				if (active === false) continue;
+				if (active === false) {
+					if (revision && affected.includes(install))
+						warnings.add(
+							filename + ' is disabled on ' + fullVersion(install) + ' by its enable rule.'
+						);
+					continue;
+				}
 				const inferred = targets.find(
 					(t) =>
 						t.installId === install.id &&
@@ -191,7 +212,9 @@ export async function reviewPackages(
 					if (!url || !sameRepository(url, identity)) continue;
 					const otherValue = configObject(original.get(key(other.packagePath))!);
 					if (otherValue.enable === false) continue;
-					if (source || !revision) {
+					const switching =
+						affected.includes(install) && (revision || draft.activation === 'enable');
+					if (!switching) {
 						if (
 							evaluateEnable(otherValue.enable, vars) !== false &&
 							!drafts.some(
@@ -203,19 +226,35 @@ export async function reviewPackages(
 							throw Error(
 								'Another config can activate this plugin on ' +
 									fullVersion(install) +
-									'. Disable it in the same review or use Switch version.'
+									'. Disable it in the same review or select Activate on selected builds.'
 							);
 						continue;
 					}
 					if (active === undefined)
 						throw Error('Cannot safely switch versions until the new enable rule is resolved.');
+					const overlapping = draft.scopes.filter((s) => matchesScope(install, s));
+					if (
+						overlapping.some((s) =>
+							installs.some(
+								(i) =>
+									matchesScope(i, s) && evaluateEnable(value.enable, buildVariables(i)) !== true
+							)
+						)
+					)
+						throw Error(
+							'The enable rule covers only part of this series. Select specific builds to keep the other version active.'
+						);
+					if (
+						overlapping.every((s) => s.split('.').length === 3) &&
+						evaluateEnable(otherValue.enable, vars) === false
+					)
+						continue;
 					writable(other);
 					const entry = pending.get(key(other.packagePath)) ?? {
 						target: other,
 						scopes: new Set<string>()
 					};
-					for (const scope of draft.scopes)
-						if (matchesScope(install, scope)) entry.scopes.add(scope);
+					for (const scope of overlapping) entry.scopes.add(scope);
 					pending.set(key(other.packagePath), entry);
 				}
 			}
@@ -226,6 +265,16 @@ export async function reviewPackages(
 		if (files.get(id)?.after === null) continue;
 		const before = original.get(id)!;
 		const enable = configObject(before).enable;
+		const prior = files.get(id)?.after;
+		if (
+			prior &&
+			current.installs.every(
+				(i) =>
+					![...scopes].some((s) => matchesScope(i, s)) ||
+					evaluateEnable(configObject(prior).enable, buildVariables(i)) === false
+			)
+		)
+			continue;
 		const after = changeKey(before, ['enable'], excludeScopes(enable, [...scopes]));
 		add({ path: target.packagePath, before, after });
 		warnings.add(

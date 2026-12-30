@@ -19,6 +19,15 @@ export function intersectEnable(rule: unknown, condition: string) {
 		'This package uses a conditional map. Edit its enable rule explicitly before switching versions.'
 	);
 }
+export function includeScopes(rule: unknown, scopes: string[]) {
+	const condition = scopeExpression(scopes);
+	if (rule === undefined || rule === true) return rule;
+	if (rule === false) return condition;
+	if (typeof rule === 'string' && rule.trim()) return '(' + rule + ') or (' + condition + ')';
+	throw Error(
+		'This package uses a conditional map. Edit its enable rule explicitly before switching versions.'
+	);
+}
 export function excludeScopes(rule: unknown, scopes: string[]) {
 	scopeExpression(scopes);
 	return intersectEnable(rule, scopes.map((s) => "houdini_version != '" + s + "'").join(' and '));

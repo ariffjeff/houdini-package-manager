@@ -21,6 +21,7 @@ export type PackageDraft = {
 	scopes: string[];
 	source?: string;
 	sourceText?: string;
+	activation?: 'enable' | 'disable';
 	revision?: Revision;
 	downloadOnly?: boolean;
 	remove?: boolean;
