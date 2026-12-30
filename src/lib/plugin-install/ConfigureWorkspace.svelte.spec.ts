@@ -308,3 +308,24 @@ it('checks a simple quick setup for a whole series and waits for explicit approv
 		.toHaveValue('{"hpath":"$TOOL"}');
 	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
 });
+
+it('toggles and restores conditional load paths without altering HOUDINI_PATH in env', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const edit = page.getByLabelText('Corrected package manifest JSON');
+	const path = page.getByRole('button', { name: 'Top-level load paths' });
+	const env = [{ HOUDINI_PATH: '$BASE/common' }];
+	const config = { hpath: [{ "houdini_os == 'linux'": '$BASE/linux', method: 'append' }], env };
+	await edit.fill(JSON.stringify(config));
+	await path.click();
+	await expect.element(path).toHaveAttribute('aria-pressed', 'false');
+	expect(JSON.parse((edit.element() as HTMLTextAreaElement).value)).toEqual({ env });
+	await path.click();
+	await expect.element(path).toHaveAttribute('aria-pressed', 'true');
+	expect(JSON.parse((edit.element() as HTMLTextAreaElement).value)).toEqual(config);
+	await edit.fill('{"hpath":"$BASE"}');
+	await page.getByLabelText('hpath', { exact: true }).fill('$BASE/common');
+	expect(JSON.parse((edit.element() as HTMLTextAreaElement).value)).toEqual({
+		hpath: '$BASE/common'
+	});
+});

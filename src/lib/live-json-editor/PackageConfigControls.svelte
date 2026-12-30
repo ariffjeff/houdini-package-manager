@@ -213,6 +213,9 @@
 		if (hasConfigValue('path') || hasConfigValue('hpath') || hasConfigValue('HOUDINI_PATH')) {
 			return true;
 		}
+		// In Configure the Path control owns only top-level keys. The environment
+		// editor owns env entries, including HOUDINI_PATH.
+		if (standalone) return false;
 		if (Array.isArray(config.env)) {
 			return config.env.some(
 				(entry) =>
@@ -233,12 +236,17 @@
 		const present = hasPathConfigValue();
 		const nextConfig = clonePackageConfig(config);
 		if (present) {
-			for (const key of ['path', 'hpath', 'HOUDINI_PATH']) {
+			preservedPathValues = {};
+			for (const key of destinationKeys) {
 				if (Object.prototype.hasOwnProperty.call(nextConfig, key)) {
 					preservedPathValues[key] = cloneControlValue(nextConfig[key]);
 					delete nextConfig[key];
 				}
 			}
+		} else if (standalone) {
+			if (Object.keys(preservedPathValues).length)
+				Object.assign(nextConfig, clonePackageConfig(preservedPathValues));
+			else nextConfig.hpath = '';
 		} else {
 			const preservedAliasValue = hasPreservedPathValue(pathAlias)
 				? cloneControlValue(preservedPathValues[pathAlias])
@@ -705,8 +713,10 @@
 						'package-config-keyword',
 						{ 'is-active': pathGroupVisible && hasPathConfigValue() }
 					]}
-					title="Choose where the plugin source is installed."
-					aria-label="Path: Choose plugin destination"
+					title={standalone
+						? 'Add or remove top-level load paths. Environment entries are kept.'
+						: 'Choose where the plugin source is installed.'}
+					aria-label={standalone ? 'Top-level load paths' : 'Path: Choose plugin destination'}
 					aria-pressed={pathGroupVisible}
 					{disabled}
 					onclick={togglePathControl}
@@ -739,15 +749,17 @@
 			<section class="package-config-card">
 				<strong>Load path</strong>
 				{#if typeof config.hpath === 'string'}
-					<label
-						>hpath<input
+					<label class="package-config-field"
+						><span>hpath</span><input
 							value={config.hpath}
 							{disabled}
 							oninput={(e) => onChange?.({ ...config, hpath: e.currentTarget.value })}
 						/></label
 					>
 				{:else}
-					<p>Use the JSON editor to change path arrays, conditions and environment references.</p>
+					<p>
+						Use Version and platform rules for individual entries. Edit path arrays in Package JSON.
+					</p>
 				{/if}
 			</section>
 		{:else if pathGroupVisible}
@@ -2172,7 +2184,7 @@
 
 	.package-config-environment-table {
 		width: 100%;
-		min-width: 440px;
+		min-width: 280px;
 		border-collapse: collapse;
 		table-layout: fixed;
 		color: var(--text-muted);
@@ -2201,7 +2213,7 @@
 	}
 
 	.package-config-environment-table th:last-child {
-		width: 44px;
+		width: 58px;
 	}
 
 	.package-config-environment-table tbody tr:last-child > * {
