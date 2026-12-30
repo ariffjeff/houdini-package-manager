@@ -173,3 +173,43 @@ it('does not displace a whole series when the incoming config only covers one bu
 		/only part/
 	);
 });
+
+it('only checks dependencies on builds losing the referenced package and honors simultaneous edits', async () => {
+	const { current, draft, root } = await setup();
+	const file = path.join(root, 'Consumer.json');
+	current.targets.push(
+		...current.targets.map((t) => ({
+			...t,
+			pluginId: 'consumer',
+			packagePath: file,
+			packageFile: 'Consumer.json'
+		}))
+	);
+	const optional = JSON.stringify({
+		requires: { "houdini_version == '21.0.440'": 'MOPS' },
+		recommends: { "houdini_os == 'windows'": 'MOPS' }
+	});
+	await writeFile(file, optional);
+	const plan = await reviewPackages(current, [draft]);
+	expect(plan.warnings).toContainEqual(
+		expect.stringMatching(/consumer.json recommends MOPS on Houdini 21\.0\.559/i)
+	);
+	const dependent = JSON.stringify({ requires: { "houdini_version >= '21.0.559'": 'MOPS' } });
+	await writeFile(file, dependent);
+	await expect(reviewPackages(current, [draft])).rejects.toThrow(
+		/requires MOPS on Houdini 21\.0\.559/
+	);
+	const edit = {
+		id: 'consumer',
+		name: 'Consumer',
+		file: 'Consumer.json',
+		source: file,
+		sourceText: dependent,
+		original: dependent,
+		text: JSON.stringify({ enable: false, requires: 'MOPS' }),
+		scopes: []
+	};
+	const concurrent = await reviewPackages(current, [draft, edit]);
+	expect(concurrent.files).toHaveLength(3);
+	expect(concurrent.warnings.join(' ')).not.toMatch(/consumer/i);
+});

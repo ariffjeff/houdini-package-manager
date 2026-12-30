@@ -184,6 +184,9 @@ it('previews platform-specific paths without changing JSON and limits only the s
 	summary.click();
 	await expect.element(page.getByText('/tools/linux', { exact: true })).toBeVisible();
 	await expect.element(edit).toHaveValue(JSON.stringify(config));
+	await expect
+		.element(page.getByText('Required package Core was not found in the scan.'))
+		.toBeVisible();
 	await page.getByText('Limit to Houdini versions or OS').click();
 	await page.getByLabelText('From', { exact: true }).fill('20.5');
 	await page.getByLabelText('Through', { exact: true }).fill('21.0.559');
@@ -194,6 +197,10 @@ it('previews platform-specific paths without changing JSON and limits only the s
 			...config,
 			requires: { "houdini_version >= '20.5' and houdini_version <= '21.0.559'": 'Core' }
 		});
+	await page.getByLabelText('Houdini version', { exact: true }).fill('22.0.508');
+	await expect
+		.element(page.getByText('Required package Core was not found in the scan.'))
+		.not.toBeInTheDocument();
 });
 it('reports deprecated paths live and preserves variables when fixing one', async () => {
 	render(ConfigureWorkspace);

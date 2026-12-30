@@ -3,7 +3,7 @@
 	import PackageConfigControls from '../live-json-editor/PackageConfigControls.svelte';
 	import PackageRules from './PackageRules.svelte';
 	import { runHoudiniPluginAction } from '../houdini/client';
-	import { evaluatePackage } from '../houdini/package-evaluation';
+	import { evaluatePackage, packageDependencies } from '../houdini/package-evaluation';
 	import {
 		findConfigErrorRanges,
 		updatePackageConfigText
@@ -111,6 +111,25 @@
 		if (!inspection.config) return list;
 		const refs = findConfigErrorRanges(text, result.variables).filter((r) => r.kind === 'variable');
 		for (const ref of refs) list.push(ref.description);
+		if (enabled !== false) {
+			const known = new Set(
+				(installation?.packageFiles ?? packageNames).map((file) =>
+					file.replace(/\.json$/i, '').toLowerCase()
+				)
+			);
+			for (const key of ['requires', 'recommends'] as const)
+				for (const dependency of packageDependencies(inspection.config[key], variables)) {
+					if (dependency.conditional)
+						list.push('Unresolved ' + key + ' condition for ' + dependency.name + '.');
+					else if (!known.has(dependency.name.toLowerCase()))
+						list.push(
+							(key === 'requires' ? 'Required' : 'Recommended') +
+								' package ' +
+								dependency.name +
+								' was not found in the scan.'
+						);
+				}
+		}
 		if (checked?.error) list.push(checked.error);
 		for (const p of checked?.missing ?? []) list.push('Missing folder · ' + p);
 		if (result.unknowns.length || enabled === undefined)
@@ -185,7 +204,7 @@
 	<div class="controls">
 		{#if inspection.config}
 			{#if 'hpm' in inspection.config}
-				<p>Legacy HPM metadata can cause Houdini diagnostics.</p>
+				<p>This file contains legacy HPM metadata. New configs omit it.</p>
 				<button type="button" onclick={() => onchange(changeKey(text, ['hpm'], undefined))}
 					>Remove HPM metadata</button
 				>

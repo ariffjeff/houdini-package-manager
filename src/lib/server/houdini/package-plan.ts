@@ -7,6 +7,7 @@ import type {
 	FileChange,
 	StoredVersion
 } from '../../houdini/workspace.js';
+import { packageDependencies } from '../../houdini/package-evaluation.js';
 import { changeKey, configObject } from '../../houdini/config-text.js';
 import {
 	evaluateEnable,
@@ -24,14 +25,6 @@ import { key, optionalText, validateRevision, within } from './storage.js';
 type Target = HoudiniDiscoveryResponse['targets'][number];
 export function buildVariables(i: HoudiniInstall) {
 	return { ...i.variables, houdini_version: fullVersion(i), houdini_os: i.platform?.toLowerCase() };
-}
-function needsPackage(raw: unknown, name: string): boolean {
-	if (typeof raw === 'string') return raw.toLowerCase() === name.toLowerCase();
-	return (
-		!!raw &&
-		typeof raw === 'object' &&
-		Object.values(raw).some((value) => needsPackage(value, name))
-	);
 }
 function sameRepository(a: string, b: string) {
 	return a.toLowerCase().replace(/\.git$/, '') === b.toLowerCase().replace(/\.git$/, '');
@@ -51,7 +44,9 @@ export async function reviewPackages(
 		(t): t is Target & { packagePath: string } => !!t.packagePath
 	);
 	const original = new Map<string, string>();
+	const packagesByInstall = new Map(current.installs.map((i) => [i.id, new Set<string>()]));
 	for (const t of targets) {
+		packagesByInstall.get(t.installId)?.add(key(t.packagePath));
 		if (original.has(key(t.packagePath))) continue;
 		const raw = await optionalText(t.packagePath);
 		if (raw === null) throw Error('A config was moved or deleted. Rescan the Library.');
@@ -166,6 +161,7 @@ export async function reviewPackages(
 				(i) => (source && !draft.activation) || draft.scopes.some((s) => matchesScope(i, s))
 			);
 			for (const install of installs) {
+				packagesByInstall.get(install.id)?.add(id);
 				const vars = buildVariables(install);
 				const active = evaluateEnable(value.enable, vars);
 				const paths = resolvePackagePaths(value, vars, path.dirname(file));
@@ -305,28 +301,59 @@ export async function reviewPackages(
 				' from its activation.'
 		);
 	}
-	for (const change of files.values()) {
-		if (!change.before) continue;
-		const name = path.basename(change.path, '.json');
-		if (change.after) {
+	// Check only builds that lose an active package. Shared files can have
+	// different enable and dependency rules for every build in that folder.
+	for (const install of current.installs) {
+		const ids = packagesByInstall.get(install.id)!;
+		const vars = buildVariables(install);
+		const lost = new Set<string>();
+		for (const [id, change] of files) {
+			if (!ids.has(id) || !change.before) continue;
+			const after = change.after === null ? null : configObject(change.after);
+			if (after && evaluateEnable(after.enable, vars) === true) continue;
 			try {
-				if (configObject(change.after).enable === configObject(change.before).enable) continue;
-			} catch {
-				/* A previously invalid file can now be repaired. */
-			}
-		}
-		for (const [id, raw] of original) {
-			if (files.get(id)?.after === null) continue;
-			let obj;
-			try {
-				obj = configObject(files.get(id)?.after ?? raw);
+				const before = configObject(change.before);
+				if (
+					evaluateEnable(before.enable, vars) === false ||
+					(after && JSON.stringify(before.enable) === JSON.stringify(after.enable))
+				)
+					continue;
 			} catch {
 				continue;
 			}
-			if (needsPackage(obj.requires, name))
-				throw Error(path.basename(id) + ' requires ' + name + '. Review that dependency first.');
-			if (needsPackage(obj.recommends, name))
-				warnings.add(path.basename(id) + ' recommends ' + name + '.');
+			lost.add(path.parse(id).name.toLowerCase());
+		}
+		if (!lost.size) continue;
+		const remaining = new Map<string, Record<string, unknown>>();
+		for (const id of ids) {
+			const raw = files.has(id) ? files.get(id)!.after : original.get(id);
+			if (!raw) continue;
+			let config;
+			try {
+				config = configObject(raw);
+			} catch {
+				continue;
+			}
+			const enabled = evaluateEnable(config.enable, vars);
+			if (enabled === false) continue;
+			if (enabled === true) lost.delete(path.parse(id).name.toLowerCase());
+			remaining.set(id, config);
+		}
+		for (const [id, config] of remaining) {
+			for (const field of ['requires', 'recommends'] as const) {
+				for (const dependency of packageDependencies(config[field], vars)) {
+					if (!lost.has(dependency.name.toLowerCase())) continue;
+					const describe =
+						path.basename(id) +
+						(dependency.conditional ? ' may depend on ' : ' ' + field + ' ') +
+						dependency.name +
+						' on Houdini ' +
+						fullVersion(install) +
+						'.';
+					if (field === 'requires') throw Error(describe + ' Review that dependency first.');
+					warnings.add(describe);
+				}
+			}
 		}
 	}
 	const removals: string[] = [];

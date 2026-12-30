@@ -45,6 +45,24 @@ export function targetExpression(rule: PackageRule) {
 export function isObject(v: unknown): v is Record<string, unknown> {
 	return !!v && typeof v === 'object' && !Array.isArray(v);
 }
+// Keep an unresolved condition distinct from one that is known to be false.
+export function packageDependencies(
+	raw: unknown,
+	variables: Variables
+): { name: string; conditional: boolean }[] {
+	if (typeof raw === 'string') return raw.trim() ? [{ name: raw.trim(), conditional: false }] : [];
+	if (Array.isArray(raw)) return raw.flatMap((item) => packageDependencies(item, variables));
+	if (!isObject(raw)) return [];
+	return Object.entries(raw).flatMap(([expression, value]) => {
+		const applies = conditionMatches(expression, variables);
+		if (applies === false) return [];
+		return packageDependencies(value, variables).map((item) => ({
+			...item,
+			conditional: item.conditional || applies === undefined
+		}));
+	});
+}
+
 export const operationKeys = new Set(['value', 'method', 'process_order']);
 export function expandPackageValue(value: string, vars: Variables) {
 	let result = value;
