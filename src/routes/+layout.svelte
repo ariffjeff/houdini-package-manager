@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import ActivityConsole from '#lib/activity/ActivityConsole.svelte';
@@ -25,6 +25,11 @@
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
+{#if navigating.to}<div class="route-progress" role="status">
+		<progress aria-label="Opening page"></progress><span
+			>Opening {navigating.to.url.pathname.split('/').filter(Boolean).at(-1) || 'Library'}…</span
+		>
+	</div>{/if}
 <div class={['app-shell', { 'has-activity-footer': showActivityFooter }]}>
 	<div class="app-content">
 		{@render children()}
@@ -38,6 +43,34 @@
 <SettingsDialog />
 
 <style>
+	.route-progress {
+		position: fixed;
+		inset: 0 0 auto;
+		pointer-events: none;
+		z-index: 10000;
+		color: var(--text);
+		font-size: 0.82rem;
+	}
+	.route-progress progress {
+		display: block;
+		width: 100%;
+		height: 4px;
+		accent-color: var(--accent-orange);
+	}
+	.route-progress span {
+		position: absolute;
+		right: 1.25rem;
+		top: 0.55rem;
+		background: var(--page);
+		border: 1px solid var(--line-strong);
+		border-radius: 6px;
+		padding: 0.35rem 0.75rem;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.route-progress progress {
+			visibility: hidden;
+		}
+	}
 	.app-shell {
 		display: flex;
 		min-height: 100dvh;

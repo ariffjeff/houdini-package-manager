@@ -189,8 +189,7 @@
 	}
 
 	.activation-node.is-dimmed {
-		opacity: 0.62;
-		filter: brightness(0.72);
+		filter: brightness(0.62) saturate(0.72);
 	}
 
 	.node-warning-icon {
