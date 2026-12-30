@@ -1,12 +1,62 @@
 # Houdini Package Manager
+
 A desktop package manager for SideFX Houdini. Manage your plugins with ease.
 
 Download from [houpm.com](https://houpm.com)
 
+## Managing versions in the TypeScript app
+
+HPM treats each Houdini package JSON file as one config. Several Houdini builds can read the same file.
+The plugin files live in a separate Git checkout. One repository can have several checkouts and several configs.
+Library groups known Git sources by repository and shows the version for each detected build.
+
+1. Run a Library scan. To edit an existing package, open its exact file in **Configure**.
+2. For a new version, stage a repository in **Discover** or choose **From GitHub** in Configure.
+   Choose a tag, branch or commit. HPM resolves the selection to a commit before reading the manifest.
+3. Choose the version's manifest or copy settings from an existing file when prompted.
+   If the repository has no recognized manifest, check the generated load path against the plugin's instructions.
+   **Blank config** opens the same editor for a package you write yourself.
+4. Select the Houdini versions and review the files HPM will create or change.
+   **Review all** checks multiple drafts together. **Quick install** applies a simple, conflict-free install immediately.
+5. Restart Houdini after applying changes. Rescan Library to pick up edits made outside HPM.
+
+### Example with two MOPS versions
+
+Suppose v1 runs on all 21.0 builds. To try v2 on 21.0.559, select only **21.0.559** in the v2 draft.
+The review should show a new file enabling v2 for that build and an edit excluding it from v1.
+Other 21.0 builds, including future ones that read the same folder, keep v1.
+Selecting **21.0** targets the whole series. A major version selection covers the detected series in that major version.
+New preference folders need their own config.
+
+To switch back later, open the v1 file, select **Activate on selected builds**, choose **21.0.559** and review.
+The activation override takes precedence over that file's existing enable rule on the selected builds.
+Inspect any existing platform or environment restrictions before applying.
+
+### Storage and recovery
+
+- **Storage & versions** lists Git checkouts under the configured storage locations, including downloads without a config.
+  Downloading alone leaves Houdini's package files alone.
+- **Remove config** removes the selected JSON file for every build that reads it.
+  **Archive** moves an unused, clean checkout into the plugin's archive folder. Automatic archiving is optional.
+- **Undo last change** restores the last applied Configure file change and associated archived versions.
+  Downloads stay on disk. If a file has changed since the review or apply step, HPM stops so you can inspect it.
+- **Migrate** copies or moves the original file with its existing rules. To change those rules for another series,
+  duplicate the file in Configure and review the resulting JSON.
+
+### Checking what Houdini loads
+
+Keep variables such as `$MOPS` in the JSON. HPM's evaluation is a preview.
+Complex expressions, shared package roots, and sources without a recognized Git remote may require manual inspection.
+For native diagnostics, set `HOUDINI_PACKAGE_VERBOSE=1` in a shell and run the target build's `hconfig`.
+See [SideFX's Houdini packages reference](https://www.sidefx.com/docs/houdini/ref/plugins.html).
+Legacy `hpm` fields can be removed explicitly in Configure. HPM omits them from new files.
+
 ## Legacy Python App
+
 - **PyPI repository**: <https://pypi.org/project/houdini-package-manager>
 
 ## License
+
 This project is licensed under the `PolyForm Noncommercial License 1.0.0`.
 
 You may use, modify, and share this software for noncommercial purposes.
