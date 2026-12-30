@@ -201,10 +201,12 @@ async function validateConfigPaths(
 	if (!config || typeof config !== 'object' || Array.isArray(config)) {
 		throw new Error('Config text must contain a JSON object.');
 	}
-	const current = await scanHoudiniWorkspace({
-		stage: 'plugins',
-		...(request.pluginId ? { pluginIds: [request.pluginId] } : {})
-	});
+	const current =
+		(await loadHoudiniDiscoverySnapshot()) ??
+		(await scanHoudiniWorkspace({
+			stage: 'plugins',
+			...(request.pluginId ? { pluginIds: [request.pluginId] } : {})
+		}));
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 	const packageDirectory =
@@ -212,7 +214,11 @@ async function validateConfigPaths(
 	if (!packageDirectory) throw new Error('The Houdini install has no package directory.');
 	const resolvedEntries = resolvePackagePathEntries(
 		config as Record<string, unknown>,
-		install.variables,
+		{
+			...install.variables,
+			houdini_version: install.version + '.' + install.build,
+			houdini_os: install.platform.toLowerCase()
+		},
 		packageDirectory
 	);
 	const missingPaths = await findMissingPackagePaths(

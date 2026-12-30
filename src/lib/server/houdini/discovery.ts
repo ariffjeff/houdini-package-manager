@@ -1,4 +1,5 @@
-import { conditionMatches, evaluateEnable } from '../../houdini/activation.js';
+import { evaluatePackage } from '../../houdini/package-evaluation.js';
+import { evaluateEnable } from '../../houdini/activation.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -1437,43 +1438,18 @@ export function resolvePackagePathEntries(
 	variables: Record<string, string>,
 	packageDirectory: string
 ): Array<{ raw: string; resolved: string }> {
-	const packageVariables: Record<string, string> = {
-		...variables,
-		HOUDINI_PACKAGE_PATH: packageDirectory
-	};
-	const env: Record<string, string[]> = {};
-	for (const row of Array.isArray(value.env) ? value.env : [value.env]) {
-		if (!isRecord(row)) continue;
-		for (const [name, raw] of Object.entries(
-			typeof row.var === 'string' ? { [row.var]: row.value } : row
-		)) {
-			const entries = stringValues(raw, packageVariables).map((v) =>
-				expandPackagePath(v, packageVariables)
-			);
-			if (!entries.length) continue;
-			const method = isRecord(raw) ? raw.method : undefined;
-			const prior = env[name] ?? [];
-			env[name] =
-				method === 'append'
-					? [...prior, ...entries]
-					: method === 'replace'
-						? entries
-						: [...entries, ...prior];
-			packageVariables[name] = env[name].join(pathDelimiter);
-		}
-	}
-	const rawPaths = [
-		...stringValues(value.path, packageVariables),
-		...stringValues(value.hpath, packageVariables),
-		...stringValues(value.HOUDINI_PATH, packageVariables)
-	];
-
-	for (const key of ['HOUDINI_PATH', 'HOUDINI_OTLSCAN_PATH', 'HOUDINI_TOOLBAR_PATH']) {
-		rawPaths.push(...(env[key] ?? []));
-	}
-
-	return rawPaths
-		.map((entry) => expandPackagePath(entry, packageVariables))
+	const { paths, rawPaths } = evaluatePackage(
+		value,
+		{ ...variables, HOUDINI_PACKAGE_PATH: packageDirectory },
+		pathDelimiter
+	);
+	return paths
+		.map((entry) =>
+			entry
+				.trim()
+				.replace(/(?:;&|;)+$/, '')
+				.replace(/[/\\]+$/, '')
+		)
 		.map((entry) => (path.isAbsolute(entry) ? entry : path.resolve(packageDirectory, entry)))
 		.map((entry) => path.normalize(entry))
 		.map((resolved, index) => ({ raw: rawPaths[index], resolved }))
@@ -1569,16 +1545,6 @@ function collectVariableReferences(value: unknown, references: Set<string>): voi
 	}
 }
 
-function stringValues(value: unknown, variables: Record<string, string>): string[] {
-	if (typeof value === 'string') return [value];
-	if (Array.isArray(value)) return value.flatMap((item) => stringValues(item, variables));
-	if (!isRecord(value)) return [];
-	if ('value' in value) return stringValues(value.value, variables);
-	return Object.entries(value).flatMap(([condition, entry]) =>
-		conditionMatches(condition, variables) ? stringValues(entry, variables) : []
-	);
-}
-
 export function shouldWarnForLegacyPath(version: string, value: Record<string, unknown>): boolean {
 	const [major, minor] = version.split('.').map(Number);
 	if (!hasPathKeyword(value)) return false;
@@ -1588,23 +1554,6 @@ export function shouldWarnForLegacyPath(version: string, value: Record<string, u
 
 function hasPathKeyword(value: Record<string, unknown>): boolean {
 	return Object.prototype.hasOwnProperty.call(value, 'path');
-}
-
-function expandPackagePath(value: string, variables: Record<string, string>): string {
-	let expanded = value.trim();
-
-	for (let pass = 0; pass < 8; pass += 1) {
-		const next = expanded
-			.replace(/\$\{(\w+)-([^{}]*)\}/g, (_, name, fallback) => variables[name] ?? fallback)
-			.replace(
-				/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)|%([A-Za-z_][A-Za-z0-9_]*)%/g,
-				(match, braced, dollar, percent) => variables[braced ?? dollar ?? percent] ?? match
-			);
-		if (next === expanded) break;
-		expanded = next;
-	}
-
-	return expanded.replace(/(?:;&|;)+$/, '').replace(/[/\\]+$/, '');
 }
 
 function splitHoudiniPath(value: string | undefined, variables: Record<string, string>): string[] {

@@ -74,6 +74,9 @@ export function conditionMatches(
 			right = rhs.slice(1, -1);
 		if (typeof left !== 'string') return undefined;
 		let n = left === right ? 0 : left < right ? -1 : 1;
+		if (name === 'houdini_platform_build' || name === 'houdini_python') {
+			n = left.localeCompare(right, 'en', { numeric: true });
+		}
 		if (name === 'houdini_version') {
 			if (!/^\d+(\.\d+){0,2}$/.test(right) || !/^\d+(\.\d+){1,2}$/.test(left)) return undefined;
 			const parts = left.split('.').map(Number);

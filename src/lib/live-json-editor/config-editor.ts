@@ -1,3 +1,4 @@
+import { evaluatePackage } from '../houdini/package-evaluation';
 import {
 	applyPackageConfigFixes,
 	findPathAliasLocationIssue,
@@ -490,30 +491,13 @@ function evaluatedConfigVariables(
 	);
 	try {
 		const config = JSON.parse(text) as { env?: unknown };
-		const addEnvEntry = (entry: unknown): void => {
-			if (!isJsonRecord(entry)) return;
-			if (typeof entry.var === 'string') {
-				if (typeof entry.value === 'string')
-					evaluatedVariables[entry.var] = normalizeConfigPathValue(entry.value);
-				else if (Array.isArray(entry.value)) {
-					evaluatedVariables[entry.var] = entry.value
-						.filter((value): value is string => typeof value === 'string')
-						.map(normalizeConfigPathValue)
-						.join(';');
-				}
-			}
-			for (const [name, value] of Object.entries(entry)) {
-				if (name !== 'var' && name !== 'value' && name !== 'method' && typeof value === 'string') {
-					evaluatedVariables[name] = normalizeConfigPathValue(value);
-				}
-			}
-		};
-		if (Array.isArray(config.env)) config.env.forEach(addEnvEntry);
-		else if (isJsonRecord(config.env)) {
-			for (const [name, value] of Object.entries(config.env)) {
-				if (typeof value === 'string') evaluatedVariables[name] = normalizeConfigPathValue(value);
-			}
-		}
+		const result = evaluatePackage(
+			config,
+			evaluatedVariables,
+			variables.houdini_os && variables.houdini_os !== 'windows' ? ':' : ';'
+		);
+		for (const [key, value] of Object.entries(result.variables))
+			evaluatedVariables[key] = normalizeConfigPathValue(value);
 	} catch {
 		// Continue with external variables while the draft is temporarily invalid JSON.
 	}
