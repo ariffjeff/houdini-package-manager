@@ -527,7 +527,7 @@ it('opens a package config through the Windows shell association', async () => {
 	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
 		installs: [{ id: installId, variables: {} }],
 		plugins: [{ id: pluginId, name: 'AJTools' }],
-		targets: [{ pluginId, installId, packagePath, packageFile: 'AJTools.json' }]
+		targets: [{ pluginId, installId, origin: 'user', packagePath, packageFile: 'AJTools.json' }]
 	} as unknown as HoudiniDiscoveryResponse);
 	const child = new EventEmitter() as EventEmitter & { unref: ReturnType<typeof vi.fn> };
 	child.unref = vi.fn();
@@ -562,7 +562,7 @@ it('loads and updates a package config source without replacing other keys', asy
 	const discovery = {
 		installs: [{ id: installId, label: 'Houdini 19.5' }],
 		plugins: [{ id: pluginId, name: 'AJTools' }],
-		targets: [{ pluginId, installId, packagePath, packageFile: 'AJTools.json' }]
+		targets: [{ pluginId, installId, origin: 'user', packagePath, packageFile: 'AJTools.json' }]
 	} as unknown as HoudiniDiscoveryResponse;
 	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue(discovery);
 
@@ -602,7 +602,7 @@ it('migrates path to hpath and removes the competing HOUDINI_PATH alias', async 
 	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
 		installs: [{ id: installId, label: 'Houdini 19.5' }],
 		plugins: [{ id: pluginId, name: 'AJTools' }],
-		targets: [{ pluginId, installId, packagePath, packageFile: 'AJTools.json' }]
+		targets: [{ pluginId, installId, origin: 'user', packagePath, packageFile: 'AJTools.json' }]
 	} as unknown as HoudiniDiscoveryResponse);
 
 	await runHoudiniPluginAction({
@@ -634,7 +634,7 @@ it('keeps one path alias and removes the duplicate definition', async () => {
 	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
 		installs: [{ id: installId, label: 'Houdini 19.5' }],
 		plugins: [{ id: pluginId, name: 'AJTools' }],
-		targets: [{ pluginId, installId, packagePath, packageFile: 'AJTools.json' }]
+		targets: [{ pluginId, installId, origin: 'user', packagePath, packageFile: 'AJTools.json' }]
 	} as unknown as HoudiniDiscoveryResponse);
 
 	await runHoudiniPluginAction({
@@ -680,7 +680,7 @@ it('replaces references when migrating to the other path alias', async () => {
 	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
 		installs: [{ id: installId, label: 'Houdini 19.5' }],
 		plugins: [{ id: pluginId, name: 'AJTools' }],
-		targets: [{ pluginId, installId, packagePath, packageFile: 'AJTools.json' }]
+		targets: [{ pluginId, installId, origin: 'user', packagePath, packageFile: 'AJTools.json' }]
 	} as unknown as HoudiniDiscoveryResponse);
 
 	await runHoudiniPluginAction({
@@ -1350,12 +1350,14 @@ describe('Houdini plugin actions', () => {
 				{
 					pluginId,
 					installId: houdini19InstallId,
+					origin: 'user',
 					packagePath: houdini19Package,
 					packageFile: 'AJTools.json'
 				},
 				{
 					pluginId,
 					installId: houdini20InstallId,
+					origin: 'user',
 					packagePath: houdini20Package,
 					packageFile: 'AJTools.json'
 				}
@@ -1546,7 +1548,7 @@ describe('Houdini plugin actions', () => {
 					availableVersions: ['v1.0.0']
 				}
 			],
-			targets: [{ pluginId, installId, packagePath, packageFile: 'AJTools.json' }]
+			targets: [{ pluginId, installId, origin: 'user', packagePath, packageFile: 'AJTools.json' }]
 		} as unknown as HoudiniDiscoveryResponse;
 		discoveryMocks.discoverHoudiniWorkspace
 			.mockResolvedValueOnce(discovery)

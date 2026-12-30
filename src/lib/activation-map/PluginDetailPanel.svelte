@@ -561,7 +561,13 @@
 											'node-action-button icon-action-button',
 											{ 'issue-config-button': hasTargetIssues(target) }
 										]}
-										aria-label={`Configure ${currentInstall.label}`}
+										aria-label={'Configure ' +
+											currentInstall.label +
+											(pluginTargetGroups.filter(
+												(g) => g.representativeInstall.label === currentInstall.label
+											).length > 1
+												? ' · ' + target.packageFile + ' · ' + currentInstall.build
+												: '')}
 										data-tooltip="Configure"
 										disabled={isScanActive || pluginActionState === 'working'}
 										onclick={(event) => {

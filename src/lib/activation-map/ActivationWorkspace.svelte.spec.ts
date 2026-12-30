@@ -9,7 +9,6 @@ import {
 import { activityHistoryState } from '../activity/activity-history.svelte';
 import { updatePreferenceKey } from './update-checker';
 import PluginDiscoveryPage from '../plugin-discovery/PluginDiscoveryPage.svelte';
-import { pluginDiscoveryState } from '../plugin-discovery/discovery-state.svelte';
 import Page from '../../routes/+page.svelte';
 import DiscoverPage from '../../routes/discover/+page.svelte';
 import MigratePage from '../../routes/migrate/+page.svelte';
@@ -494,7 +493,7 @@ it('navigates the Configure action to the Configure route', async () => {
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
-			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 		);
 });
 
@@ -900,7 +899,7 @@ it('previews removal of HOUDINI_PATH when migrating path to hpath', async () => 
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
-			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 		);
 });
 
@@ -919,7 +918,7 @@ it('edits and switches a HOUDINI_PATH source alias with reference rewriting', as
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
-			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 		);
 });
 
@@ -938,7 +937,7 @@ it('uses the existing nested HOUDINI_PATH value when selecting that alias', asyn
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
-			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 		);
 });
 
@@ -1008,6 +1007,7 @@ it('hides target-specific actions for a missing plugin target', async () => {
 		.poll(() => pluginActionRequests.at(-1))
 		.toEqual({
 			action: 'open-config',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 			pluginId: 'package:mops',
 			installId: 'install:houdini-21.0-455-test'
 		});
@@ -1063,7 +1063,7 @@ it('shows invalid package JSON details for a plugin target', async () => {
 	await expect
 		.poll(() => navigationMocks.goto)
 		.toHaveBeenCalledWith(
-			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+			'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 		);
 	await page.getByRole('button', { name: 'Open issue list for Houdini 21.0' }).click();
 	await page.getByRole('button', { name: 'Open config', exact: true }).click();
@@ -1071,6 +1071,7 @@ it('shows invalid package JSON details for a plugin target', async () => {
 		.poll(() => pluginActionRequests.at(-1))
 		.toEqual({
 			action: 'open-config',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 			pluginId: 'package:mops',
 			installId: 'install:houdini-21.0-455-test'
 		});
@@ -1279,6 +1280,7 @@ it('groups plugin targets that share a Houdini minor version', async () => {
 		.poll(() => pluginActionRequests.at(-1))
 		.toMatchObject({
 			action: 'open-config',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 			pluginId: 'package:mops',
 			installId: 'install:houdini-21.0-455-test'
 		});
@@ -1427,6 +1429,7 @@ describe('activation workspace', () => {
 			.poll(() => pluginActionRequests.at(-1))
 			.toEqual({
 				action: 'set-enabled',
+				packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 				pluginId: 'package:mops',
 				installId: 'install:houdini-21.0-455-test',
 				enabled: false
@@ -1457,6 +1460,7 @@ describe('activation workspace', () => {
 			.poll(() => pluginActionRequests.at(-1))
 			.toEqual({
 				action: 'open-config',
+				packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 				pluginId: 'package:mops',
 				installId: 'install:houdini-21.0-455-test'
 			});
@@ -1742,8 +1746,11 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Install or update MOPS in Configure page' }).click();
-		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
-		expect(pluginDiscoveryState.installCandidate?.mode).toBe('install');
+		await expect
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?repository=https%3A%2F%2Fgithub.com%2Ftoadstorm%2FMOPS&ref=v1.10.0'
+			);
 	});
 
 	it('stages a remote plugin install config instead of opening an activation dialog', async () => {
@@ -1754,7 +1761,11 @@ describe('activation workspace', () => {
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Install or update MOPS in Configure page' }).click();
-		await expect.poll(() => navigationMocks.goto).toHaveBeenCalledWith('/configure');
+		await expect
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?repository=https%3A%2F%2Fgithub.com%2Ftoadstorm%2FMOPS&ref=v1.10.0'
+			);
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
 
@@ -1851,7 +1862,7 @@ describe('activation workspace', () => {
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 			);
 	});
 
@@ -1877,7 +1888,7 @@ describe('activation workspace', () => {
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 			);
 
 		await page.getByRole('button', { name: 'Open JSON config for Houdini 21.0' }).click();
@@ -1885,6 +1896,7 @@ describe('activation workspace', () => {
 			.poll(() => pluginActionRequests.at(-1))
 			.toEqual({
 				action: 'open-config',
+				packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 				pluginId: 'package:mops',
 				installId: 'install:houdini-21.0-455-test'
 			});
@@ -1925,7 +1937,7 @@ describe('activation workspace', () => {
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 			);
 
 		holdPluginAction = true;
@@ -1945,6 +1957,7 @@ describe('activation workspace', () => {
 			.poll(() => pluginActionRequests.at(-1))
 			.toEqual({
 				action: 'set-enabled',
+				packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 				pluginId: 'package:mops',
 				installId: 'install:houdini-21.0-455-test',
 				enabled: false
@@ -2063,7 +2076,7 @@ describe('activation workspace', () => {
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
 			);
 	});
 
@@ -2112,7 +2125,7 @@ describe('activation workspace', () => {
 			.not.toBeInTheDocument();
 	});
 
-	it('offers an existing plugin source as an optional fix', async () => {
+	it('opens either config by path when the same plugin has two files in one build', async () => {
 		const sourceFixResponse = {
 			...discoveryResponse,
 			targets: [
@@ -2120,6 +2133,7 @@ describe('activation workspace', () => {
 				{
 					...discoveryResponse.targets[0],
 					installId: 'install:houdini-21.0-455-test',
+					packageFile: 'MOPS-copy.json',
 					packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS-copy.json',
 					sourcePaths: ['C:/Users/test/Desktop/DCC/MOPS'],
 					status: 'enabled' as const
@@ -2132,11 +2146,19 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure Houdini 21.0' }).click();
+		await page.getByRole('button', { name: 'Configure Houdini 21.0 · MOPS.json · 455' }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(
-				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json'
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS.json'
+			);
+		await page
+			.getByRole('button', { name: 'Configure Houdini 21.0 · MOPS-copy.json · 455' })
+			.click();
+		await expect
+			.poll(() => navigationMocks.goto)
+			.toHaveBeenCalledWith(
+				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS-copy.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS-copy.json'
 			);
 	});
 });

@@ -81,6 +81,7 @@ type ScanInstallOptions = {
 
 type PackageScanOptions = {
 	log?: string;
+	logCapturedAt?: string;
 	pluginIds?: Set<string>;
 	syncRemoteGit?: boolean;
 	hconfigVariableNames?: readonly string[];
@@ -479,7 +480,8 @@ async function discoverPluginsForInstalls(
 				{
 					pluginIds,
 					syncRemoteGit,
-					log: scanned.install.hconfigExpandedOutput || scanned.install.hconfigOutput
+					log: scanned.install.hconfigExpandedOutput || scanned.install.hconfigOutput,
+					logCapturedAt: scanned.install.hconfigOutputCapturedAt ?? scanned.install.scannedAt
 				}
 			);
 			const packages = pluginIds
@@ -643,6 +645,12 @@ function deserializeDiscoveryCache(value: unknown): DiscoveryCache | null {
 			) {
 				return null;
 			}
+			// Older snapshots collapse files into a single entry per plugin.
+			if (
+				typeof entry[1].packagePath !== 'string' ||
+				entry[0] !== sourcePathKey(entry[1].packagePath)
+			)
+				return null;
 			packages.set(entry[0], entry[1] as unknown as PackageConfig);
 		}
 
@@ -805,7 +813,7 @@ export function buildDiscoveryResponse(
 						: []),
 					...(packageConfig?.hpmMetadataStale
 						? [
-								'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
+								'Legacy HPM metadata differs from Git. Check the source path in Configure and remove the outdated metadata.'
 							]
 						: [])
 				];
@@ -848,8 +856,8 @@ export function buildDiscoveryResponse(
 					note: packageConfig
 						? (issues[0] ??
 							(packageConfig.enabled
-								? 'Package config was discovered and is enabled by default.'
-								: 'Package config was discovered with enable=false.'))
+								? 'The package is enabled for this build.'
+								: 'The package is disabled for this build.'))
 						: 'No package config with this name was found for this Houdini install.'
 				};
 			});
@@ -1077,7 +1085,16 @@ export async function readPackageConfigs(
 			if (options.pluginIds && !options.pluginIds.has(pluginId)) continue;
 			const decision = evaluateEnable(parsed?.enable, variables);
 			const key = sourcePathKey(packagePath);
-			const native = options.log
+			// A plugins-only scan may reuse diagnostics from before the last file edit.
+			let log = options.log;
+			if (log && options.logCapturedAt) {
+				const modified = await stat(packagePath).then(
+					(stat) => stat.mtimeMs,
+					() => Infinity
+				);
+				if (!(modified <= Date.parse(options.logCapturedAt))) log = undefined;
+			}
+			const native = log
 				?.split(/\r?\n/)
 				.filter(
 					(l) =>
@@ -1085,9 +1102,9 @@ export async function readPackageConfigs(
 						sourcePathKey(l.slice(l.indexOf(': ') + 2).trim()) === key
 				);
 			const processed = native?.some((l) => l.startsWith('Processing:'));
-			const reportedDisabled = options.log?.includes(
-				'Package ' + path.basename(entry.name, '.json') + ' will be disabled.'
-			);
+			const reportedDisabled =
+				native?.length &&
+				log?.includes('Package ' + path.basename(entry.name, '.json') + ' will be disabled.');
 			const enabled = reportedDisabled
 				? false
 				: decision === false
@@ -1307,7 +1324,8 @@ function uniqueStrings(values: string[]): string[] {
 }
 
 function sourcePathKey(value: string): string {
-	return path.normalize(value.replace(/[;]+$/, '')).toLowerCase();
+	const normalized = path.normalize(value.replace(/[;]+$/, ''));
+	return isWindows ? normalized.toLowerCase() : normalized;
 }
 
 export function isManagedHpmPath(

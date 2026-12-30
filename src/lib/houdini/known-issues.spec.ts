@@ -19,11 +19,11 @@ describe('known issue catalog', () => {
 		expect(knownIssueKinds(target)).toContain('invalid-hpm-metadata');
 		expect(targetIssueSummary(target)).toBe('HPM metadata is not standard');
 		expect(targetIssueMessages(target)).toContain(
-			'HPM metadata is not in the standard structure. Recommended action: use Refresh HPM metadata to replace it with managed, repository, version, resolvedCommit, and resolvedPath fields.'
+			'Open Configure to review and remove invalid legacy HPM metadata.'
 		);
 	});
 
-	it('reports non-standard HPM metadata with an explicit refresh recommendation', () => {
+	it('reports non-standard HPM metadata with an explicit removal recommendation', () => {
 		const target = {
 			status: 'warning' as const,
 			hpmMetadataInvalid: true,
@@ -33,7 +33,7 @@ describe('known issue catalog', () => {
 		expect(knownIssueKinds(target)).toContain('invalid-hpm-metadata');
 		expect(targetIssueSummary(target)).toBe('HPM metadata is not standard');
 		expect(targetIssueMessages(target)).toContain(
-			'HPM metadata is not in the standard structure. Recommended action: use Refresh HPM metadata to replace it with managed, repository, version, resolvedCommit, and resolvedPath fields.'
+			'Open Configure to review and remove invalid legacy HPM metadata.'
 		);
 	});
 
@@ -47,7 +47,7 @@ describe('known issue catalog', () => {
 		expect(knownIssueKinds(target)).toContain('stale-hpm-metadata');
 		expect(targetIssueSummary(target)).toBe('HPM metadata differs from Git source');
 		expect(targetIssueMessages(target)).toContain(
-			'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
+			'Legacy HPM metadata differs from Git. Check the source path in Configure and remove the outdated metadata.'
 		);
 	});
 

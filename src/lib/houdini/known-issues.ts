@@ -94,8 +94,7 @@ export const knownIssueDefinitions: KnownIssueDefinition[] = [
 		category: 'config',
 		appliesTo: (context) =>
 			hasKind(context, 'invalid-hpm-metadata') || Boolean(context.hpmMetadataInvalid),
-		message: () =>
-			'HPM metadata is not in the standard structure. Recommended action: use Refresh HPM metadata to replace it with managed, repository, version, resolvedCommit, and resolvedPath fields.'
+		message: () => 'Open Configure to review and remove invalid legacy HPM metadata.'
 	},
 	{
 		kind: 'stale-hpm-metadata',
@@ -104,7 +103,7 @@ export const knownIssueDefinitions: KnownIssueDefinition[] = [
 		appliesTo: (context) =>
 			hasKind(context, 'stale-hpm-metadata') || Boolean(context.hpmMetadataStale),
 		message: () =>
-			'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
+			'Legacy HPM metadata differs from Git. Check the source path in Configure and remove the outdated metadata.'
 	},
 	{
 		kind: 'removed-hpm-source',

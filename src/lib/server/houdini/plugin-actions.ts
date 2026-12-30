@@ -99,6 +99,8 @@ export async function runPluginAction(
 			packagePath: target.packagePath
 		};
 	}
+	if (request.action !== 'open-config' && target.origin !== 'user')
+		throw Error('Shared and system packages are read-only in HPM.');
 	if (request.action === 'update-config') {
 		if (request.configText !== undefined) {
 			if (typeof request.configText !== 'string' || !request.configText.trim()) {
@@ -107,7 +109,7 @@ export async function runPluginAction(
 			await writePackageConfigText(target.packagePath, request.configText);
 			return {
 				message: `Updated ${target.packageFile}.`,
-				discovery: await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] })
+				discovery: await scanHoudiniWorkspace({ stage: 'plugins' })
 			};
 		}
 		if (
@@ -135,7 +137,7 @@ export async function runPluginAction(
 		await writePackageValue(target.packagePath, packageValue);
 		return {
 			message: `Updated ${target.packageFile}.`,
-			discovery: await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] })
+			discovery: await scanHoudiniWorkspace({ stage: 'plugins' })
 		};
 	}
 	if (request.action === 'open-config') {

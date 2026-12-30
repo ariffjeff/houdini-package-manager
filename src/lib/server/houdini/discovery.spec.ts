@@ -3,6 +3,7 @@ import path from 'node:path';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+	readPackageConfigs,
 	normalizeRepositoryUrl,
 	packageRoots,
 	parseHconfigOutput,
@@ -564,6 +565,27 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		});
 	});
 
+	it('ignores old hconfig disabled diagnostics for a newer package file', async () => {
+		const directory = await mkdtemp(path.join(os.tmpdir(), 'hpm-logs-'));
+		try {
+			const file = path.join(directory, 'MOPS.json');
+			await writeFile(file, '{"enable":true}');
+			const log = 'Loading: ' + file + '\nPackage MOPS will be disabled.';
+			const read = async (logCapturedAt: string) =>
+				[
+					...(
+						await readPackageConfigs([{ directory, origin: 'user' }], '21.0', {}, new Map(), {
+							log,
+							logCapturedAt
+						})
+					).values()
+				][0].enabled;
+			expect(await read('2000-01-01T00:00:00Z')).toBe(true);
+			expect(await read('2099-01-01T00:00:00Z')).toBe(false);
+		} finally {
+			await rm(directory, { recursive: true, force: true });
+		}
+	});
 	it('hydrates a saved cache and persists refreshed package maps after a staged scan', async () => {
 		const directory = await mkdtemp(path.join(os.tmpdir(), 'hpm-discovery-'));
 		const snapshotPath = path.join(directory, 'discovery-snapshot.json');

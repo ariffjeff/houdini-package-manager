@@ -449,7 +449,9 @@ function normalizeRepositoryIdentity(repositoryUrl: string): string {
 		if (url.hostname && segments.length >= 2) {
 			return `${url.hostname.toLowerCase()}/${segments[0].toLowerCase()}/${segments[1].replace(/\.git$/i, '').toLowerCase()}`;
 		}
-	} catch {}
+	} catch {
+		/* A local Git remote can be a filesystem path. */
+	}
 	return value
 		.replace(/\\/g, '/')
 		.replace(/\/+$/, '')

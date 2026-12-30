@@ -637,7 +637,14 @@
 	}
 
 	function handleOpenTargetConfig(installId: string) {
-		void runSelectedPluginAction({ action: 'open-config', installId });
+		const target = targetIssueDetails?.target;
+		if (target?.packagePath)
+			void runSelectedPluginAction({
+				action: 'open-config',
+				installId,
+				pluginId: target.pluginId,
+				packagePath: target.packagePath
+			});
 	}
 
 	function handleOpenTargetEditor(installId: string, target: ActivationTarget) {
@@ -703,12 +710,34 @@
 			: selectedPlugin;
 		if (!plugin || isScanActive || pluginActionState === 'working') return;
 
-		pluginActionState = 'working';
 		const targetInstall =
 			request.action === 'set-enabled'
 				? activationInstalls.find((install) => install.id === request.installId)
 				: undefined;
 		try {
+			if (request.action === 'set-enabled' && targetInstall && request.packagePath) {
+				const target = activationTargets.find(
+					(t) => t.packagePath === request.packagePath && t.installId === targetInstall.id
+				);
+				if (
+					target &&
+					(target.conditional ||
+						activationTargets.some(
+							(t) =>
+								t.packagePath &&
+								((t.packagePath === target.packagePath && t.installId !== target.installId) ||
+									(request.enabled &&
+										t.pluginId === plugin.id &&
+										t.installId === target.installId &&
+										t.packagePath !== target.packagePath &&
+										t.enabled !== false))
+						))
+				) {
+					openTargetConfigDialog(targetInstall, target);
+					return;
+				}
+			}
+			pluginActionState = 'working';
 			const result = await runHoudiniPluginAction({ pluginId: plugin.id, ...request });
 			if (result.discovery) applyDiscovery(result.discovery, 'plugins');
 			pluginActionState = 'success';

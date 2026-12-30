@@ -249,7 +249,7 @@ function readString(value: unknown): string {
 
 export async function githubRevision(input: string, ref: string, fetcher: typeof fetch = fetch) {
 	const repository = parseGithubRepositoryUrl(input);
-	if (!ref.trim() || ref.startsWith('-') || /[\x00-\x1f]/.test(ref))
+	if (!ref.trim() || ref.startsWith('-') || [...ref].some((c) => c.charCodeAt(0) < 32))
 		throw Error('Enter a tag, branch or commit.');
 	const api = githubApiBase + repository.apiPath;
 	const { sha } = await requestGithub<{ sha: string }>(
