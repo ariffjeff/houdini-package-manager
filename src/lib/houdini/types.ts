@@ -280,7 +280,13 @@ export type HoudiniPluginAction =
 			mode: 'open' | 'reveal';
 	  }
 	| { action: 'open-config'; packagePath?: string; pluginId: string; installId: string }
-	| { action: 'get-config'; packagePath?: string; pluginId: string; installId: string }
+	| {
+			action: 'get-config';
+			raw?: boolean;
+			packagePath?: string;
+			pluginId: string;
+			installId: string;
+	  }
 	| { action: 'validate-config-paths'; pluginId?: string; installId: string; configText: string }
 	| ({
 			action: 'update-config';

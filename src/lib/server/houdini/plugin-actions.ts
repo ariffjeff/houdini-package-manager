@@ -95,7 +95,7 @@ export async function runPluginAction(
 		return {
 			message: `Loaded ${target.packageFile}.`,
 			configText: await readFile(target.packagePath, 'utf8'),
-			config: await readPackageValue(target.packagePath),
+			config: request.raw ? undefined : await readPackageValue(target.packagePath),
 			packagePath: target.packagePath
 		};
 	}

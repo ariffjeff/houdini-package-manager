@@ -18,6 +18,7 @@
 	} from '#lib/houdini/package-config-schema.ts';
 
 	type Props = {
+		standalone?: boolean;
 		config: Record<string, unknown>;
 		disabled?: boolean;
 		onChange?: (config: Record<string, unknown>) => void;
@@ -149,6 +150,7 @@
 	const editableKeySet = new Set<string>(controls.map((control) => control.key));
 
 	let {
+		standalone = false,
 		config = $bindable(),
 		disabled = false,
 		onChange,
@@ -175,8 +177,8 @@
 
 	let jsonDrafts = $state<Record<string, JsonDraft>>({});
 	let preservedControlValues = $state<Record<string, unknown>>({});
-	let environmentHistoryPast = $state<unknown[]>([]);
-	let environmentHistoryFuture = $state<unknown[]>([]);
+	let historyPast = $state<unknown[]>([]);
+	let historyFuture = $state<unknown[]>([]);
 	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
 	let preservedPathValues = $state<Record<string, unknown>>({});
@@ -190,13 +192,11 @@
 		)
 	);
 
-	$effect(() => {
-		const signature = environmentValueSignature(config.env);
-		if (signature === environmentHistoryObservedSignature) return;
-		environmentHistoryPast = [];
-		environmentHistoryFuture = [];
-		environmentHistoryObservedSignature = signature;
-	});
+	let historyMatches = $derived(
+		environmentValueSignature(config.env) === environmentHistoryObservedSignature
+	);
+	let environmentHistoryPast = $derived(historyMatches ? historyPast : []);
+	let environmentHistoryFuture = $derived(historyMatches ? historyFuture : []);
 
 	function hasConfigValue(key: string): boolean {
 		return Object.prototype.hasOwnProperty.call(config, key) && config[key] !== undefined;
@@ -559,8 +559,8 @@
 		if (disabled || !environmentHistoryPast.length) return;
 		const previous = environmentHistoryPast.at(-1);
 		const current = cloneEnvironmentSnapshot(config.env);
-		environmentHistoryPast = environmentHistoryPast.slice(0, -1);
-		environmentHistoryFuture = [current, ...environmentHistoryFuture];
+		historyPast = environmentHistoryPast.slice(0, -1);
+		historyFuture = [current, ...environmentHistoryFuture];
 		applyEnvironmentHistorySnapshot(previous);
 	}
 
@@ -568,8 +568,8 @@
 		if (disabled || !environmentHistoryFuture.length) return;
 		const next = environmentHistoryFuture[0];
 		const current = cloneEnvironmentSnapshot(config.env);
-		environmentHistoryFuture = environmentHistoryFuture.slice(1);
-		environmentHistoryPast = [...environmentHistoryPast, current];
+		historyFuture = environmentHistoryFuture.slice(1);
+		historyPast = [...environmentHistoryPast, current];
 		applyEnvironmentHistorySnapshot(next);
 	}
 
@@ -578,8 +578,8 @@
 		const nextEnvironment = clonedEnvironment();
 		mutator(nextEnvironment);
 		if (environmentValueSignature(before) === environmentValueSignature(nextEnvironment)) return;
-		environmentHistoryPast = [...environmentHistoryPast, before];
-		environmentHistoryFuture = [];
+		historyPast = [...environmentHistoryPast, before];
+		historyFuture = [];
 		environmentHistoryObservedSignature = environmentValueSignature(nextEnvironment);
 		commitConfigValue('env', nextEnvironment);
 	}
@@ -601,8 +601,8 @@
 		}
 		const before = cloneEnvironmentSnapshot(currentEnvironment);
 		const nextEnvironment = [{ [name]: '' }];
-		environmentHistoryPast = [...environmentHistoryPast, before];
-		environmentHistoryFuture = [];
+		historyPast = [...environmentHistoryPast, before];
+		historyFuture = [];
 		environmentHistoryObservedSignature = environmentValueSignature(nextEnvironment);
 		commitConfigValue('env', nextEnvironment);
 	}
@@ -685,8 +685,10 @@
 			<div class="package-config-keyword-grid">
 				<button
 					type="button"
-					class="package-config-keyword"
-					class:is-active={pathGroupVisible && hasPathConfigValue()}
+					class={[
+						'package-config-keyword',
+						{ 'is-active': pathGroupVisible && hasPathConfigValue() }
+					]}
 					title="Choose where the plugin source is installed."
 					aria-label="Path: Choose plugin destination"
 					aria-pressed={pathGroupVisible}
@@ -699,8 +701,7 @@
 					{@const present = hasConfigValue(control.key)}
 					<button
 						type="button"
-						class="package-config-keyword"
-						class:is-active={present}
+						class={['package-config-keyword', { 'is-active': present }]}
 						title={control.description}
 						aria-label={`${control.key}: ${control.description}`}
 						aria-pressed={present}
@@ -715,10 +716,27 @@
 	{/if}
 
 	<div class="package-config-card-list">
-		{#if pathGroupVisible}
+		{#if pathGroupVisible && standalone}
+			<section class="package-config-card">
+				<strong>Load path</strong>
+				{#if typeof config.hpath === 'string'}
+					<label
+						>hpath<input
+							value={config.hpath}
+							{disabled}
+							oninput={(e) => onChange?.({ ...config, hpath: e.currentTarget.value })}
+						/></label
+					>
+				{:else}
+					<p>Use the JSON editor to change path arrays, conditions and environment references.</p>
+				{/if}
+			</section>
+		{:else if pathGroupVisible}
 			<section
-				class="package-config-card package-config-path-card"
-				class:hpm-controller-highlight={highlightedControllerId === 'plugin-destination'}
+				class={[
+					'package-config-card package-config-path-card',
+					{ 'hpm-controller-highlight': highlightedControllerId === 'plugin-destination' }
+				]}
 				aria-labelledby="package-path-control-title"
 			>
 				<div class="package-config-card-heading">
@@ -933,11 +951,15 @@
 			{@const present = hasConfigValue(control.key)}
 			{#if present}
 				<section
-					class="package-config-card"
-					class:is-boolean-card={control.kind === 'boolean' && typeof currentValue === 'boolean'}
-					class:hpm-controller-highlight={highlightedControllerId ===
-						`package-control-${control.key}` ||
-						(control.kind === 'environment' && highlightedControllerId === 'package-env')}
+					class={[
+						'package-config-card',
+						{
+							'is-boolean-card': control.kind === 'boolean' && typeof currentValue === 'boolean',
+							'hpm-controller-highlight':
+								highlightedControllerId === `package-control-${control.key}` ||
+								(control.kind === 'environment' && highlightedControllerId === 'package-env')
+						}
+					]}
 					aria-labelledby={`${control.key}-control-title`}
 					onpointerdown={(event) =>
 						control.kind === 'boolean'

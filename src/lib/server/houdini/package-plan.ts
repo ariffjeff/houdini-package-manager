@@ -162,12 +162,12 @@ export async function reviewPackages(
 					);
 				evaluated.push(
 					fullVersion(install) +
-						' ? ' +
+						' · ' +
 						filename +
-						' ? ' +
+						' · ' +
 						(active === undefined ? 'Conditional' : active ? 'Enabled' : 'Disabled') +
-						' ? ' +
-						(paths.join(' ? ') || 'No load paths')
+						' · ' +
+						(paths.join(' · ') || 'No load paths')
 				);
 				if (active === undefined)
 					warnings.add('Unresolved expression in ' + filename + '. Verify this rule with Houdini.');
@@ -239,8 +239,13 @@ export async function reviewPackages(
 	for (const change of files.values()) {
 		if (!change.before) continue;
 		const name = path.basename(change.path, '.json');
-		if (change.after && configObject(change.after).enable === configObject(change.before).enable)
-			continue;
+		if (change.after) {
+			try {
+				if (configObject(change.after).enable === configObject(change.before).enable) continue;
+			} catch {
+				/* A previously invalid file can now be repaired. */
+			}
+		}
 		for (const [id, raw] of original) {
 			if (files.get(id)?.after === null) continue;
 			let obj;

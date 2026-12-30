@@ -15,7 +15,7 @@
 		type HpmRelease
 	} from '#lib/settings/hpm-updater.ts';
 
-	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'migrate' | 'developer';
+	type AppSection = 'library' | 'discover' | 'configure' | 'installs' | 'migrate';
 
 	let { activeSection }: { activeSection: AppSection } = $props();
 	let updaterOpen = $state(false);
@@ -185,7 +185,6 @@
 		<a class={{ active: activeSection === 'configure' }} href={resolve('configure')}>Configure</a>
 		<a class={{ active: activeSection === 'installs' }} href={resolve('installs')}>Installs</a>
 		<a class={{ active: activeSection === 'migrate' }} href={resolve('migrate')}>Migrate</a>
-		<a class={{ active: activeSection === 'developer' }} href={resolve('developer')}>Developer</a>
 		<a
 			href={resolve('settings')}
 			aria-haspopup="dialog"

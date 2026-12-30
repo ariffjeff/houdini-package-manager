@@ -1,6 +1,6 @@
 <script lang="ts">
 	import AppHeader from '#lib/AppHeader.svelte';
-	import PluginDiscoveryPage from '#lib/plugin-discovery/PluginDiscoveryPage.svelte';
+	import ConfigureWorkspace from '#lib/plugin-install/ConfigureWorkspace.svelte';
 	import Tooltip from '#lib/Tooltip.svelte';
 </script>
 
@@ -17,7 +17,7 @@
 	<AppHeader activeSection="configure" />
 
 	<main class="page-main">
-		<PluginDiscoveryPage mode="configure" />
+		<ConfigureWorkspace />
 	</main>
 </div>
 
@@ -25,14 +25,14 @@
 	.page-shell {
 		box-sizing: border-box;
 		display: flex;
-		height: 100dvh;
+		min-height: 100dvh;
 		min-height: 0;
 		flex-direction: column;
 		overflow-x: hidden;
 	}
 
 	:global(.app-shell.has-activity-footer) .page-shell {
-		height: calc(100dvh - var(--activity-footer-height));
+		min-height: calc(100dvh - var(--activity-footer-height));
 	}
 
 	.page-main {

@@ -27,12 +27,12 @@ describe('AppHeader.svelte', () => {
 		await expect.element(page.getByRole('link', { name: 'Installs' })).toHaveClass('active');
 	});
 
-	it('links the Developer route', async () => {
-		render(AppHeader, { activeSection: 'developer' });
+	it('routes config creation through Configure', async () => {
+		render(AppHeader, { activeSection: 'configure' });
 
-		const developerLink = page.getByRole('link', { name: 'Developer' });
-		await expect.element(developerLink).toHaveAttribute('href', '/developer');
-		await expect.element(developerLink).toHaveClass('active');
+		const configureLink = page.getByRole('link', { name: 'Configure' });
+		await expect.element(configureLink).toHaveAttribute('href', '/configure');
+		await expect.element(configureLink).toHaveClass('active');
 	});
 
 	it('shows the current HPM version and opens the release updater', async () => {

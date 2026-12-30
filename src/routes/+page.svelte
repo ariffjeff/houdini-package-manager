@@ -73,15 +73,9 @@
 	} from '#lib/library-state.svelte.ts';
 	import { fetchHoudiniDiscoverySnapshot, runHoudiniPluginAction } from '#lib/houdini/client.ts';
 	import { runPluginInstall } from '#lib/plugin-install/install-workflow.ts';
-	import {
-		pluginDiscoveryState,
-		resolveRepositories,
-		stageInstallCandidate
-	} from '#lib/plugin-discovery/discovery-state.svelte.ts';
 	import { HPM_STORAGE_KEYS } from '#lib/settings/local-storage.ts';
 	import Tooltip from '#lib/Tooltip.svelte';
 	import { curatedPluginCatalog } from '#lib/plugin-discovery/catalog.ts';
-	import type { PluginDiscoveryCandidate } from '#lib/plugin-discovery/types.ts';
 
 	const selectedNodeStorageKey = HPM_STORAGE_KEYS.lastSelectedNode;
 	const pinnedPluginUpdatesStorageKey = HPM_STORAGE_KEYS.pinnedPluginUpdates;
@@ -412,7 +406,7 @@
 	}
 
 	function openTargetConfigDialog(install: HoudiniInstall, target: ActivationTarget) {
-		const plugin = selectedPlugin;
+		const plugin = activationPlugins.find((p) => p.id === target.pluginId);
 		if (!plugin || isScanActive || pluginActionState === 'working') return;
 
 		const params = new URLSearchParams({
@@ -653,89 +647,13 @@
 
 	async function openRemotePluginConfigure() {
 		const plugin = selectedPlugin;
-		if (
-			!plugin ||
-			!plugin.repositoryUrl ||
-			!selectedPluginVersions.length ||
-			!activationInstalls.length
-		) {
-			return;
-		}
-		const repositoryUrl = plugin.repositoryUrl;
-
-		const existingTarget = activationTargets.find(
-			(target) => target.pluginId === plugin.id && target.packagePath && target.status !== 'missing'
-		);
-		const existingInstall = existingTarget
-			? activationInstalls.find((install) => install.id === existingTarget.installId)
-			: undefined;
-		if (existingTarget && existingInstall) {
-			try {
-				const result = await runHoudiniPluginAction({
-					action: 'get-config',
-					pluginId: plugin.id,
-					installId: existingInstall.id
-				});
-				const config = result.config ?? {};
-				const manifestText = JSON.stringify(config, null, 2);
-				const ownerRepository = repositoryUrl.match(
-					/github\.com[/:]([^/]+)\/([^/#]+)(?:\.git)?(?:\/|$)/i
-				);
-				const candidate: PluginDiscoveryCandidate = {
-					id: plugin.id,
-					source: selectedPluginCatalogEntry ? 'catalog' : 'github',
-					mode: 'install',
-					catalogId: selectedPluginCatalogEntry?.id,
-					pinnedCommit: selectedPluginCatalogEntry?.pinnedCommit,
-					manifestBlobSha: selectedPluginCatalogEntry?.manifestBlobSha,
-					name: plugin.name,
-					description: plugin.description,
-					author: plugin.author ?? '',
-					license: plugin.license,
-					repositoryUrl,
-					owner: ownerRepository?.[1] ?? '',
-					repository: ownerRepository?.[2] ?? plugin.name,
-					defaultBranch: 'main',
-					versions: selectedPluginVersions.map((version) => ({
-						value: version,
-						kind: isGitTagVersion(version) ? ('tag' as const) : ('commit' as const),
-						isLatest: version === selectedPluginVersions[0]
-					})),
-					packageFile: existingTarget.packageFile,
-					packageFiles: [existingTarget.packageFile],
-					manifestPreflight: {
-						[existingTarget.packageFile]: {
-							content: manifestText,
-							recognized: true,
-							fatal: false,
-							issues: []
-						}
-					},
-					manifestSource: selectedPluginCatalogEntry ? 'catalog' : 'repository',
-					warnings: [],
-					tags: [...(plugin.tags ?? [])]
-				};
-				stageInstallCandidate(candidate);
-				installDialogOpen = false;
-				await goto(resolve('configure'));
-				return;
-			} catch {
-				// Fall through to repository resolution if the existing config cannot be loaded.
-			}
-		}
-
-		await resolveRepositories([repositoryUrl]);
-		const candidate = pluginDiscoveryState.results.find(
-			(result) =>
-				result.candidate?.repositoryUrl.trim().toLowerCase() === repositoryUrl.trim().toLowerCase()
-		)?.candidate;
-		if (!candidate) return;
-
-		stageInstallCandidate(candidate);
-		installDialogOpen = false;
-		await goto(resolve('configure'));
+		if (!plugin?.repositoryUrl) return;
+		const params = new URLSearchParams({
+			repository: plugin.repositoryUrl,
+			ref: selectedPluginVersions[0] || 'HEAD'
+		});
+		await goto(resolve('configure') + '?' + params);
 	}
-
 	async function openInstallPath(path: string) {
 		try {
 			await runHoudiniPluginAction({
@@ -936,6 +854,11 @@
 	<AppHeader activeSection="library" />
 
 	<main class="page-main mx-auto">
+		<div class="mb-2 flex justify-end">
+			<a class="text-sm underline underline-offset-4" href={resolve('configure') + '?storage'}
+				>Manage downloaded versions</a
+			>
+		</div>
 		<ActivationWorkspace
 			view={libraryNavigationState.view}
 			searchQuery={libraryNavigationState.searchQuery}
