@@ -151,7 +151,7 @@
 	}
 </script>
 
-<section aria-label="Config preview and issues" class="report">
+<section id={id + '-report'} tabindex="-1" aria-label="Config preview and issues" class="report">
 	<div class="preview-options">
 		<strong>Preview only</strong>
 		<label
@@ -184,7 +184,7 @@
 		<details>
 			<summary
 				>{build} · {os} · {enabled === undefined ? 'Conditional' : enabled ? 'Enabled' : 'Disabled'} ·
-				{result.paths.length} resolved paths</summary
+				{result.paths.length} resolved {result.paths.length === 1 ? 'path' : 'paths'}</summary
 			>
 			{#each result.paths as path, i (i)}<code>{path}</code>{:else}<small
 					>No load paths resolved.</small
@@ -227,6 +227,17 @@
 	<div class="code">
 		<div class="title">
 			<strong>Package JSON</strong>
+			{#if messages.length}
+				<button
+					class="issues-link"
+					type="button"
+					onclick={() => {
+						const report = document.getElementById(id + '-report');
+						report?.focus({ preventScroll: true });
+						report?.scrollIntoView({ block: 'nearest' });
+					}}>View {messages.length} {messages.length === 1 ? 'issue' : 'issues'} ↑</button
+				>
+			{/if}
 		</div>
 		<ConfigPreviewPanel
 			originalText={original}
@@ -331,6 +342,11 @@
 		flex-direction: column;
 		height: clamp(450px, 70vh, 850px);
 		gap: 0.6rem;
+	}
+	.issues-link {
+		margin: 0;
+		color: var(--hpm-warning-text);
+		font-size: 0.82rem;
 	}
 	.title {
 		display: flex;

@@ -546,25 +546,27 @@
 			<div class="columns">
 				<aside>
 					<h2>Drafts <span>{drafts.length}</span></h2>
-					{#each drafts as entry (entry.id)}
-						<button
-							class="item"
-							aria-pressed={!storage && entry.id === active}
-							onclick={() => select(entry.id)}
-							><FileJson /><span
-								>{entry.downloadOnly ? entry.name : entry.file}<small
-									>{entry.remove
-										? 'Remove'
-										: entry.source
-											? 'Edit'
-											: (entry.revision?.ref ?? 'New')}
-									{entry.scopes.join(', ')}</small
-								></span
-							></button
-						>
-					{/each}
-					<button onclick={() => add()}><Plus /> Blank config</button>
-					<button onclick={() => repoForm('')}><GitBranch /> From GitHub</button>
+					{#if drafts.length}<div class="draft-list">
+							{#each drafts as entry (entry.id)}
+								<button
+									class="item"
+									aria-pressed={!storage && entry.id === active}
+									onclick={() => select(entry.id)}
+									><FileJson /><span
+										>{entry.downloadOnly ? entry.name : entry.file}<small
+											>{entry.remove
+												? 'Remove'
+												: entry.source
+													? 'Edit'
+													: (entry.revision?.ref ?? 'New')}
+											{entry.scopes.join(', ')}</small
+										></span
+									></button
+								>
+							{/each}
+						</div>{/if}
+					<button class="create" onclick={() => add()}><Plus /> Blank config</button>
+					<button class="create" onclick={() => repoForm('')}><GitBranch /> From GitHub</button>
 					<a href={resolve('discover')}>Discover plugins <ArrowRight /></a>
 					{#if pluginDiscoveryState.installQueue.length}
 						<h2>Staged from Discover</h2>
@@ -1162,6 +1164,15 @@
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 	}
+	.draft-list {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.45rem;
+		max-height: 38dvh;
+		overflow: auto;
+		padding: 3px;
+		margin: -3px;
+	}
 	.item {
 		justify-content: flex-start;
 		text-align: left;
@@ -1257,8 +1268,21 @@
 		aside {
 			position: static;
 			border: 0;
-			max-height: 14rem;
-			width: 100%;
+			max-height: none;
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			padding: 0;
+			overflow: visible;
+		}
+		aside > :global(*) {
+			grid-column: 1 / -1;
+		}
+		aside .create {
+			grid-column: auto;
+			padding-inline: 0.35rem;
+		}
+		.draft-list {
+			max-height: 8rem;
 		}
 		.panel {
 			padding: 0.75rem;

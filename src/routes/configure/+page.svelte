@@ -28,7 +28,7 @@
 		min-height: 100dvh;
 		min-height: 0;
 		flex-direction: column;
-		overflow-x: hidden;
+		overflow-x: clip;
 	}
 
 	:global(.app-shell.has-activity-footer) .page-shell {

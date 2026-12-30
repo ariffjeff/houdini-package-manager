@@ -1235,6 +1235,8 @@
 			grid-column: 1 / -1;
 			grid-row: 2;
 			width: 100%;
+			flex-wrap: wrap;
+			gap: 0 0.8rem;
 			justify-content: center;
 		}
 	}
