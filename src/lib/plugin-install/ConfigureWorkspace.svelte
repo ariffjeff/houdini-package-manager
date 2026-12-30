@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import {
@@ -44,6 +44,13 @@
 	const draftKey = 'hpm.package-drafts.v2';
 	let info = $state<WorkspaceInfo>(),
 		current = $state<HoudiniDiscoveryResponse>();
+	let issuePanel = $state<Snippet>();
+	function registerIssues(panel: Snippet) {
+		issuePanel = panel;
+		return () => {
+			if (issuePanel === panel) issuePanel = undefined;
+		};
+	}
 	let drafts = $state<PackageDraft[]>([]),
 		active = $state(''),
 		ready = $state(false);
@@ -595,6 +602,7 @@
 						onchoose={(item) => job('Opening config', () => editFile(item.value))}
 					/>
 					{#if !existing.length}<p>No user configs found.</p>{/if}
+					{#if issuePanel}{@render issuePanel()}{/if}
 				</aside>
 				<div class="main">
 					{#if review}
@@ -981,6 +989,7 @@
 							</section>
 							{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
 								<PackageEditor
+									{registerIssues}
 									text={d.text}
 									original={d.original}
 									source={d.source}

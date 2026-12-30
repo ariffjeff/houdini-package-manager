@@ -335,3 +335,33 @@ it('toggles and restores conditional load paths without altering HOUDINI_PATH in
 		hpath: '$BASE/common'
 	});
 });
+
+it('keeps original issues in the sidebar after repair and removes newly fixed issues', async () => {
+	localStorage.setItem(
+		'hpm.package-drafts.v2',
+		JSON.stringify({
+			active: 'd',
+			drafts: [
+				{
+					id: 'd',
+					name: 'Demo',
+					file: 'Demo.json',
+					scopes: [],
+					text: '{"path":"C:/tools"}',
+					original: '{"path":"C:/tools"}'
+				}
+			]
+		})
+	);
+	render(ConfigureWorkspace);
+	const issues = page.getByRole('region', { name: 'Config issues' });
+	await issues.getByRole('button', { name: 'Replace path with hpath' }).click();
+	await expect.element(issues.getByText('Config uses deprecated path key.')).toBeVisible();
+	await expect.element(issues.getByLabelText('Fixed')).toBeVisible();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"hpath":"C:/tools","requires":"NewPlugin"}');
+	await expect.element(issues.getByText(/Required package NewPlugin/)).toBeVisible();
+	await input.fill('{"hpath":"C:/tools"}');
+	await expect.element(issues.getByText(/Required package NewPlugin/)).not.toBeInTheDocument();
+	await expect.element(issues.getByLabelText('Fixed')).toBeVisible();
+});

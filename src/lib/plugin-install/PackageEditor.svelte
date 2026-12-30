@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import { CircleCheck, CircleAlert } from '@lucide/svelte';
 	import PlatformPicker from '../houdini/PlatformPicker.svelte';
 	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
 	import PackageConfigControls from '../live-json-editor/PackageConfigControls.svelte';
@@ -20,6 +22,7 @@
 		source,
 		checkout,
 		packageNames = [],
+		registerIssues,
 		onchange
 	}: {
 		text: string;
@@ -28,9 +31,11 @@
 		source?: string;
 		checkout?: string;
 		packageNames?: string[];
+		registerIssues: (panel: Snippet) => () => void;
 		onchange: (s: string) => void;
 	} = $props();
 	const id = $props.id();
+	onMount(() => registerIssues(issues));
 	let previewVersion = $state(''),
 		platform = $state(''),
 		compiler = $state('');
@@ -61,22 +66,25 @@
 					: i.code
 		)
 	);
-	let pathResult = $state<{ key: string; missing: string[]; raw: string[]; error?: string }>();
-	let pathKey = $derived(
-		installation &&
-			inspection.config &&
-			result.paths.length &&
+	type FolderCheck = { key: string; missing: string[]; raw: string[]; error?: string };
+	let pathResult = $state<FolderCheck>(),
+		initialFolders = $state<FolderCheck>();
+	let originalInspection = $derived(inspectPackageConfig(original));
+	let originalResult = $derived(evaluatePackage(originalInspection.config ?? {}, variables));
+	function checkKey(configText: string, paths: string[]) {
+		return installation &&
+			paths.length &&
 			os === installation.platform?.toLowerCase() &&
 			!compiler &&
 			!checkout
-			? JSON.stringify([installation.id, text])
-			: ''
-	);
-	function validate() {
-		const key = pathKey;
+			? JSON.stringify([installation.id, configText])
+			: '';
+	}
+	let pathKey = $derived(checkKey(text, result.paths));
+	let folderKey = $derived(checkKey(original, originalResult.paths));
+	function validate(key: string, configText: string, save: (value: FolderCheck) => void) {
 		if (!key || !installation) return;
-		const installId = installation.id,
-			configText = text;
+		const installId = installation.id;
 		const controller = new AbortController();
 		const timer = setTimeout(async () => {
 			try {
@@ -85,19 +93,19 @@
 					controller.signal
 				);
 				if (!controller.signal.aborted)
-					pathResult = {
+					save({
 						key,
 						missing: checked.missingPaths ?? [],
 						raw: checked.missingPathValues ?? []
-					};
+					});
 			} catch {
 				if (!controller.signal.aborted)
-					pathResult = {
+					save({
 						key,
 						missing: [],
 						raw: [],
 						error: 'Path check unavailable. Verify the folders before applying.'
-					};
+					});
 			}
 		}, 450);
 		return () => {
@@ -105,9 +113,34 @@
 			controller.abort();
 		};
 	}
-	$effect(validate);
-	let checked = $derived(pathResult?.key === pathKey ? pathResult : undefined);
-	let messages = $derived.by(() => {
+	function watchOriginal() {
+		return validate(folderKey, original, (value) => {
+			initialFolders = value;
+		});
+	}
+	function watchDraft() {
+		if (pathKey !== folderKey)
+			return validate(pathKey, text, (value) => {
+				pathResult = value;
+			});
+	}
+	$effect(watchOriginal);
+	$effect(watchDraft);
+	let checked = $derived(
+		pathKey === folderKey
+			? initialFolders?.key === folderKey
+				? initialFolders
+				: undefined
+			: pathResult?.key === pathKey
+				? pathResult
+				: undefined
+	);
+	function diagnose(
+		text: string,
+		inspection: ReturnType<typeof inspectPackageConfig>,
+		result: ReturnType<typeof evaluatePackage>,
+		enabled: boolean | undefined
+	) {
 		const list = inspection.issues.map((i) => i.message);
 		if (!inspection.config) return list;
 		const refs = findConfigErrorRanges(text, result.variables).filter((r) => r.kind === 'variable');
@@ -131,8 +164,6 @@
 						);
 				}
 		}
-		if (checked?.error) list.push(checked.error);
-		for (const p of checked?.missing ?? []) list.push('Missing folder · ' + p);
 		if (result.unknowns.length || enabled === undefined)
 			list.push(
 				'Some conditions could not be evaluated. Check the compiler build and environment.'
@@ -140,7 +171,28 @@
 		if (build && !/^\d+(\.\d+){1,2}$/.test(build))
 			list.push('Use a Houdini series or full build number.');
 		return [...new Set(list)];
+	}
+	let initial = $derived.by(() => {
+		const before = originalInspection;
+		return diagnose(
+			original,
+			before,
+			originalResult,
+			evaluateEnable(before.config?.enable, variables)
+		);
 	});
+	let messages = $derived([
+		...diagnose(text, inspection, result, enabled),
+		...(checked?.error ? [checked.error] : []),
+		...(checked?.missing ?? []).map((p) => 'Missing folder · ' + p)
+	]);
+	let existing = $derived([
+		...initial,
+		...(initialFolders?.key === folderKey ? initialFolders.missing : []).map(
+			(p) => 'Missing folder · ' + p
+		)
+	]);
+	let report = $derived([...new Set([...existing, ...messages])]);
 	function migratePath() {
 		const config = inspection.config;
 		if (config && 'path' in config && !('hpath' in config))
@@ -152,7 +204,7 @@
 	}
 </script>
 
-<section id={id + '-report'} tabindex="-1" aria-label="Config preview and issues" class="report">
+<section aria-label="Config preview" class="report">
 	<div class="preview-options">
 		<strong>Preview only</strong>
 		<label
@@ -188,15 +240,29 @@
 				>{/each}
 		</details>
 	{/if}
-	<div class={['issues', { warning: messages.length }]}>
-		<strong>Config issues · {messages.length}</strong>
+</section>
+{#snippet issues()}
+	<section id={id + '-report'} tabindex="-1" aria-label="Config issues" class="issues">
+		<strong aria-live="polite">Config issues · {messages.length}</strong>
 		{#if pathKey && !checked}<small>Checking folders…</small>{/if}
-		{#each messages as msg (msg)}<p>{msg}</p>{/each}
+		{#if !report.length}<p class="clean">No issues detected</p>{/if}
+		{#each report as msg (msg)}
+			{@const pending =
+				!!(!inspection.config && !messages.includes(msg)) ||
+				(msg.startsWith('Missing folder · ') && !!pathKey && (!checked || !!checked.error))}
+			{@const fixed = !pending && !messages.includes(msg)}
+			<p class={{ fixed, pending }}>
+				{#if fixed}<CircleCheck aria-label="Fixed" size={16} />{:else}<CircleAlert
+						aria-label={pending ? 'Unchecked' : 'Open'}
+						size={16}
+					/>{/if}<span>{msg}</span>
+			</p>
+		{/each}
 		{#if inspection.config && 'path' in inspection.config && !('hpath' in inspection.config)}
 			<button type="button" onclick={migratePath}>Replace path with hpath</button>
 		{/if}
-	</div>
-</section>
+	</section>
+{/snippet}
 <div class="editor">
 	<div class="controls">
 		{#if inspection.config}
@@ -301,18 +367,40 @@
 		color: var(--text-muted);
 	}
 	.issues {
-		padding-top: 0.6rem;
+		display: grid;
+		gap: 0.55rem;
+		font-size: 0.82rem;
 		border-top: 1px solid var(--line);
+		padding: 0.85rem 0.25rem;
+		margin-top: 0.6rem;
 		overflow-wrap: anywhere;
 	}
-	.issues small {
-		margin-left: 0.6rem;
-	}
-	.issues.warning {
-		color: var(--hpm-warning-text);
-	}
 	.issues p {
-		margin: 0.3rem 0;
+		display: flex;
+		gap: 0.45rem;
+		align-items: flex-start;
+		margin: 0;
+	}
+	.issues :global(svg) {
+		flex: none;
+		margin-top: 0.15rem;
+	}
+	.issues p.fixed {
+		color: var(--hpm-success-text, #51c7a1);
+	}
+	.issues p.clean,
+	.issues p.pending,
+	.issues small {
+		color: var(--text-muted);
+	}
+	.issues button {
+		font-size: 0.78rem;
+	}
+	@media (max-width: 740px) {
+		.issues {
+			max-height: 9rem;
+			overflow: auto;
+		}
 	}
 	.controls {
 		display: grid;
