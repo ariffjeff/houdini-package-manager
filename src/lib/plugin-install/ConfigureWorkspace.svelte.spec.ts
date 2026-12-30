@@ -178,7 +178,10 @@ it('previews platform-specific paths without changing JSON and limits only the s
 		hpath: [{ "houdini_os == 'linux'": '/tools/linux' }]
 	};
 	await edit.fill(JSON.stringify(config));
-	await page.getByRole('combobox', { name: 'Preview OS' }).selectOptions('linux');
+	await page
+		.getByRole('group', { name: /Preview OS/ })
+		.getByRole('radio', { name: 'Linux' })
+		.click();
 	const summary = document.querySelector<HTMLElement>('.report summary')!;
 	expect(summary.textContent).toMatch(/linux.*Enabled.*1 resolved/s);
 	summary.click();
@@ -264,7 +267,10 @@ it('conditions only the selected path operation, keeping order, variables and pa
 	await page
 		.getByRole('combobox', { name: /Rule applies to/ })
 		.selectOptions('["env",0,"HOUDINI_PATH",1]');
-	await page.getByRole('combobox', { name: 'Operating system' }).selectOptions('linux');
+	await page
+		.getByRole('group', { name: /Operating system/ })
+		.getByRole('radio', { name: 'Linux' })
+		.click();
 	await page.getByRole('button', { name: 'Set entry condition' }).click();
 	await expect
 		.poll(() => JSON.parse((edit.element() as HTMLTextAreaElement).value))

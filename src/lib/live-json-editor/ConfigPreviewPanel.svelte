@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, Copy, RotateCcw } from '@lucide/svelte';
+	import { Check, Copy, RotateCcw, LockKeyhole, Pencil } from '@lucide/svelte';
 	import {
 		diffPreviewLines,
 		evaluateConfigVariables,
@@ -421,6 +421,25 @@
 >
 	<div class="config-preview-heading">
 		<div class="config-preview-toggles">
+			{#if editable}
+				<span class="mode" role="status">
+					{#if showRawOriginal || showEvaluatedVariables || editorDisabled}
+						<LockKeyhole size={13} />Read only{showRawOriginal
+							? ' · Original'
+							: showEvaluatedVariables
+								? ' · Evaluated'
+								: loading
+									? ' · Loading'
+									: ''}
+					{:else}
+						<Pencil size={13} />{showDiff
+							? 'Editable · Right pane'
+							: lockedRanges.length
+								? 'Editable · Some values locked'
+								: 'Editable'}
+					{/if}
+				</span>
+			{/if}
 			{#if editable || onReset}
 				<button
 					type="button"
@@ -641,6 +660,17 @@
 </div>
 
 <style>
+	.mode {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--text);
+		padding: 0.25rem 0.35rem;
+		background: var(--surface-raised);
+		border-radius: 4px;
+	}
 	.config-preview-panel {
 		min-width: 0;
 		border: 1px solid var(--line);

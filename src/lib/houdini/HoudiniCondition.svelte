@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PlatformPicker from './PlatformPicker.svelte';
 	import { targetExpression } from './package-evaluation';
 	let {
 		versions = [],
@@ -50,14 +51,10 @@
 		<label class="bound"
 			><input type="checkbox" bind:checked={excludeMax} disabled={!maximum} />Exclude end</label
 		>
-		<label
-			>Operating system<select bind:value={os}
-				><option value="">Any OS</option><option value="windows">Windows</option><option
-					value="linux">Linux</option
-				><option value="macos">macOS</option></select
-			></label
+		<div style="grid-column:1/-1"><PlatformPicker bind:value={os} /></div>
+		<label style="grid-column:1/-1"
+			>Compiler build<input bind:value={compiler} placeholder="Any, e.g. gcc.11.2" /></label
 		>
-		<label>Compiler build<input bind:value={compiler} placeholder="Any, e.g. gcc.11.2" /></label>
 	</div>
 	{#if versions.length}
 		<div class="choices">
@@ -130,7 +127,6 @@
 		flex-wrap: wrap;
 	}
 	input,
-	select,
 	button {
 		color: var(--text);
 		min-width: 0;

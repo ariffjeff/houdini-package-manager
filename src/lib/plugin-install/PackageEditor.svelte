@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PlatformPicker from '../houdini/PlatformPicker.svelte';
 	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
 	import PackageConfigControls from '../live-json-editor/PackageConfigControls.svelte';
 	import PackageRules from './PackageRules.svelte';
@@ -164,13 +165,9 @@
 		<datalist {id}
 			>{#each versions as v (v)}<option value={v}></option>{/each}</datalist
 		>
-		<label
-			>Preview OS<select bind:value={platform}
-				><option value="">Current ({base?.platform ?? 'Windows'})</option><option value="windows"
-					>Windows</option
-				><option value="linux">Linux</option><option value="macos">macOS</option></select
-			></label
-		>
+		<div class="os">
+			<PlatformPicker current={base?.platform ?? 'Windows'} bind:value={platform} />
+		</div>
 		<label>Preview compiler<input placeholder="e.g. gcc.11.2" bind:value={compiler} /></label>
 		<button
 			type="button"
@@ -271,6 +268,10 @@
 		flex-wrap: wrap;
 		gap: 0.6rem;
 	}
+	.os {
+		flex: 1 1 250px;
+		min-width: 235px;
+	}
 	.preview-options label {
 		display: grid;
 		gap: 0.2rem;
@@ -355,7 +356,6 @@
 		gap: 0.5rem;
 		align-items: center;
 	}
-	select,
 	button {
 		color: var(--text);
 		border: 1px solid var(--line-strong);

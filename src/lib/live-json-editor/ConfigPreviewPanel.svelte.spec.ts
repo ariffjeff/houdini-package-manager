@@ -161,6 +161,7 @@ describe('ConfigPreviewPanel.svelte', () => {
 		const diffToggle = page.getByRole('checkbox', { name: 'Show diff' });
 		const rawToggle = page.getByRole('checkbox', { name: 'Show raw' });
 
+		await expect.element(page.getByText('Editable', { exact: true })).toBeVisible();
 		await expect.element(diffToggle).not.toBeChecked();
 		await expect.element(page.getByText('"hpath": "new"')).toBeInTheDocument();
 		await expect
@@ -168,6 +169,7 @@ describe('ConfigPreviewPanel.svelte', () => {
 			.toBeInTheDocument();
 
 		await diffToggle.click();
+		await expect.element(page.getByText('Editable · Right pane')).toBeVisible();
 		await expect.element(diffToggle).toBeChecked();
 		await expect.element(page.getByText('"path": "old"')).toBeInTheDocument();
 		await expect
@@ -175,6 +177,7 @@ describe('ConfigPreviewPanel.svelte', () => {
 			.toBeInTheDocument();
 
 		await rawToggle.click();
+		await expect.element(page.getByText('Read only · Original')).toBeVisible();
 		await expect.element(diffToggle).not.toBeChecked();
 		await expect.element(page.getByText('"path": "old"')).toBeInTheDocument();
 	});
