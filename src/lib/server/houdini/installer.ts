@@ -6,7 +6,10 @@ import { getPluginCatalog } from '../../plugin-discovery/catalog.js';
 import { runHconfig } from './hconfig.js';
 import { runPluginAction, writableUserPackageDirectory } from './plugin-actions.js';
 import { migratePluginConfigs } from './plugin-migrator.js';
-import { ingestPackageConfig, inspectPackageConfig } from '../../houdini/package-ingester.js';
+import {
+	ingestPackageConfig,
+	removeHpmMetadataPreviewText
+} from '../../houdini/package-ingester.js';
 import { parseGithubRepositoryUrl } from '../plugin-discovery/github.js';
 import { resolvePluginRepository } from '../plugin-discovery/discovery.js';
 import {
@@ -115,49 +118,11 @@ export async function installHoudiniPlugin(
 	const manifestText =
 		request.correctedConfigText ??
 		(await readFile(path.join(repositoryPath, plugin.packageFile), 'utf8'));
-	const derivedContent =
-		request.generatedConfigText !== undefined || request.correctedConfigText !== undefined;
-	const ingestionOptions = {
+	const selectedText = request.generatedConfigText ?? manifestText;
+	const ingestion = ingestPackageConfig(removeHpmMetadataPreviewText(selectedText), {
 		hpath: repositoryPath,
-		...(request.correctedConfigText !== undefined ? { applyPathFixes: false } : {}),
-		...(request.includeHpmMetadata === false
-			? {}
-			: {
-					hpm: {
-						managed: true,
-						repository: plugin.repositoryUrl,
-						version: request.version,
-						...(provenance.commit ? { commit: provenance.commit } : {}),
-						resolvedCommit: provenance.commit,
-						resolvedPath: repositoryPath,
-						...(derivedContent
-							? {
-									contentSource:
-										request.generatedConfigText !== undefined ? 'generated' : 'corrected',
-									derived: true,
-									blobVerified: false,
-									verified: false
-								}
-							: provenance.manifestBlobSha
-								? { manifestBlobSha: provenance.manifestBlobSha }
-								: {}),
-						...(!derivedContent && provenance.hasCuratedProvenance
-							? {
-									verified: provenance.verified,
-									approvedCommit: provenance.approvedCommit,
-									approvedManifestBlobSha: provenance.approvedManifestBlobSha
-								}
-							: {})
-					}
-				})
-	};
-	const generatedInspection =
-		request.generatedConfigText !== undefined
-			? inspectPackageConfig(request.generatedConfigText)
-			: undefined;
-	const ingestion = generatedInspection
-		? ingestPackageConfig(request.generatedConfigText!, ingestionOptions)
-		: ingestPackageConfig(manifestText, ingestionOptions);
+		applyPathFixes: request.correctedConfigText === undefined
+	});
 	if (!ingestion.config) {
 		const fatalIssues = ingestion.inspection.issues
 			.filter((issue) => issue.severity === 'fatal')
@@ -184,17 +149,19 @@ export async function installHoudiniPlugin(
 		const installIndex = installs.indexOf(install);
 		const packageDirectory = await writableUserPackageDirectory(install);
 		await mkdir(packageDirectory, { recursive: true });
-		const existingTarget = current.targets.find(
-			(target) =>
-				target.pluginId === plugin.id &&
-				target.installId === install.id &&
-				target.packagePath &&
-				path.normalize(path.dirname(target.packagePath)) === path.normalize(packageDirectory)
-		);
-		const packagePath =
-			existingTarget?.packagePath ?? path.join(packageDirectory, plugin.packageFile);
-		await mkdir(path.dirname(packagePath), { recursive: true });
-		await writeManagedPackage(packagePath, ingestion.config, signal, ingestion.text);
+		const packagePath = path.join(packageDirectory, path.basename(plugin.packageFile));
+		if (
+			current.targets.some(
+				(t) =>
+					t.installId === install.id &&
+					t.packagePath &&
+					t.enabled !== false &&
+					current.plugins.find((p) => p.id === t.pluginId)?.repositoryUrl === plugin.repositoryUrl
+			)
+		)
+			throw Error('Use Configure to review this version switch.');
+		if (!payloads.some((p) => p.packagePath === packagePath))
+			await writeManagedPackage(packagePath, ingestion.config, signal, ingestion.text);
 		payloads.push({
 			installId: install.id,
 			packagePath,
@@ -426,7 +393,10 @@ async function writeManagedPackage(
 	packageText?: string
 ): Promise<void> {
 	throwIfAborted(signal);
-	await writeFile(packagePath, packageText ?? `${JSON.stringify(packageValue, null, 2)}\n`, 'utf8');
+	await writeFile(packagePath, packageText ?? `${JSON.stringify(packageValue, null, 2)}\n`, {
+		encoding: 'utf8',
+		flag: 'wx'
+	});
 }
 
 function throwIfAborted(signal?: AbortSignal): void {

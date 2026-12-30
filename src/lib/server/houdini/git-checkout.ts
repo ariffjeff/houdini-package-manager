@@ -50,8 +50,9 @@ export async function ensureGitCheckout(
 			const origin = await runGit(destination, ['config', '--get', 'remote.origin.url']);
 			if (!origin) throw new Error('Destination Git checkout has no origin remote.');
 			if (!originsMatch(origin, repositoryUrl)) {
-				await rm(destination, { recursive: true, force: true });
-				destinationExists = false;
+				throw Error(
+					'The existing checkout belongs to another repository. Choose a different destination.'
+				);
 			} else if (packageFile) {
 				await assertManifestWorktreeExact(destination, packageFile);
 			}
@@ -111,13 +112,11 @@ export async function ensureGitCheckout(
 	);
 	onProgress?.({ stage: 'installing', message: 'Writing package configuration…' });
 	const checkedOutCommit = await runGitRequired(destination, ['rev-parse', 'HEAD'], signal);
-	if (!packageFile) throw new Error('The installed plugin package file is required.');
-	const manifestCommitPath = `HEAD:${packageFile.replaceAll('\\', '/')}`;
-	const checkedOutManifest = await runGitRequired(
-		destination,
-		['rev-parse', manifestCommitPath],
-		signal
-	);
+
+	const manifestCommitPath = 'HEAD:' + packageFile?.replaceAll('\\', '/');
+	const checkedOutManifest = packageFile
+		? await runGitRequired(destination, ['rev-parse', manifestCommitPath], signal)
+		: '';
 	const verifiedCommit = Boolean(pinnedCommit && commitsMatch(checkedOutCommit, pinnedCommit));
 	const verifiedManifest = Boolean(
 		manifestBlobSha && checkedOutManifest.toLowerCase() === manifestBlobSha.toLowerCase()
@@ -186,7 +185,8 @@ export async function ensureVersionedGitCheckout(
 	pinnedCommit?: string,
 	manifestBlobSha?: string,
 	packageFile?: string,
-	onProgress?: GitProgressCallback
+	onProgress?: GitProgressCallback,
+	folderLabel = version
 ): Promise<InstalledProvenance & { payloadPath: string; pluginRoot: string }> {
 	throwIfAborted(signal);
 	const normalizedPluginRoot = path.normalize(pluginRoot);
@@ -209,7 +209,11 @@ export async function ensureVersionedGitCheckout(
 			throw new Error(`Cannot determine the resolved commit for ${version}.`);
 		}
 
-		const payloadPath = versionPayloadDestination(normalizedPluginRoot, staging.commit, version);
+		const payloadPath = versionPayloadDestination(
+			normalizedPluginRoot,
+			staging.commit,
+			folderLabel
+		);
 		const payload = await withPayloadCheckoutLock(payloadPath, async () => {
 			if (await isDirectory(payloadPath)) {
 				await rm(incomingPath, { recursive: true, force: true });

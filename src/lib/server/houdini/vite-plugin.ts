@@ -1,3 +1,5 @@
+import { packageWorkspace } from './package-workspace.js';
+import type { WorkspaceRequest } from '../../houdini/workspace.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { readJsonObject, sendJson } from '../http-json.js';
@@ -33,6 +35,26 @@ export function houdiniDiscoveryPlugin(): Plugin {
 		next: (error?: unknown) => void
 	) => {
 		const url = new URL(request.url ?? '/', 'http://localhost');
+		if (request.method === 'POST' && url.pathname === '/__hpm/houdini/workspace') {
+			try {
+				if (!request.headers['content-type']?.startsWith('application/json'))
+					throw Error('Expected JSON');
+				const controller = new AbortController();
+				response.once('close', () => {
+					if (!response.writableEnded) controller.abort();
+				});
+				const body = await readJsonObject<WorkspaceRequest>(
+					request,
+					'Package workflow',
+					'an object',
+					2 * 1024 * 1024
+				);
+				sendJson(response, 200, await packageWorkspace(body, controller.signal), 'no-store');
+			} catch (error) {
+				sendJson(response, 400, { error: error instanceof Error ? error.message : String(error) });
+			}
+			return;
+		}
 		if (request.method === 'POST' && url.pathname === installProgressEndpoint) {
 			await handleInstallProgressRequest(request, response);
 			return;

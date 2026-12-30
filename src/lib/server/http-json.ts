@@ -3,12 +3,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 export async function readJsonObject<T>(
 	request: IncomingMessage,
 	requestLabel: string,
-	objectDescription = 'an object'
+	objectDescription = 'an object',
+	maximum = 64 * 1024
 ): Promise<T> {
 	let body = '';
 	for await (const chunk of request) {
 		body += chunk.toString();
-		if (body.length > 64 * 1024) throw new Error(`${requestLabel} request is too large.`);
+		if (body.length > maximum) throw new Error(`${requestLabel} request is too large.`);
 	}
 	const value: unknown = JSON.parse(body);
 	if (!isRecord(value)) throw new Error(`${requestLabel} request must be ${objectDescription}.`);

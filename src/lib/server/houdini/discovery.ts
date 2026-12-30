@@ -685,7 +685,7 @@ function readStageScannedAt(
 	};
 }
 
-function discoverySnapshotPath(): string {
+export function discoverySnapshotPath(): string {
 	const configuredPath = process.env.HPM_DISCOVERY_SNAPSHOT_PATH?.trim();
 	if (configuredPath) return path.resolve(configuredPath);
 
@@ -1621,7 +1621,7 @@ async function inspectGitSources(
 	);
 }
 
-async function inspectGitPath(
+export async function inspectGitPath(
 	candidate: string,
 	syncRemoteGit: boolean
 ): Promise<GitMetadata | null> {

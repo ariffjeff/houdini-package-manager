@@ -721,12 +721,6 @@ describe('Houdini plugin actions', () => {
 				mkdir(directory, { recursive: true })
 			)
 		);
-		await writeFile(
-			path.join(packageDirectories[0], 'AJTools.json'),
-			JSON.stringify({ version: '2.0.0' }),
-			'utf8'
-		);
-
 		const installs = ['19.5', '20.0', '21.0'].map((version, index) => ({
 			id: `install:${version}`,
 			label: `Houdini ${version}`,
@@ -795,12 +789,7 @@ describe('Houdini plugin actions', () => {
 				hpath: path.normalize(payloadPath),
 				version: '2.0.0',
 				enable: false,
-				custom: { repository: true },
-				hpm: {
-					managed: true,
-					repository: repositoryUrl,
-					version: 'v1.0.0'
-				}
+				custom: { repository: true }
 			});
 			expect(packageValue.path).toBeUndefined();
 		}
@@ -900,8 +889,8 @@ describe('Houdini plugin actions', () => {
 		) as Record<string, unknown>;
 		expect(firstConfig.hpath).toBe(path.normalize(firstPayload));
 		expect(secondConfig.hpath).toBe(path.normalize(secondPayload));
-		expect((firstConfig.hpm as Record<string, unknown>).resolvedCommit).toBe(firstCommit);
-		expect((secondConfig.hpm as Record<string, unknown>).resolvedCommit).toBe(secondCommit);
+		expect(firstConfig).not.toHaveProperty('hpm');
+		expect(secondConfig).not.toHaveProperty('hpm');
 		expect(firstPayload).not.toBe(secondPayload);
 	});
 
@@ -1077,16 +1066,7 @@ describe('Houdini plugin actions', () => {
 		).toMatchObject({
 			path: '$AJTOOLS',
 			enable: false,
-			custom: true,
-			hpm: {
-				managed: true,
-				repository: repositoryUrl,
-				version: 'v1.0.0',
-				contentSource: 'corrected',
-				derived: true,
-				blobVerified: false,
-				verified: false
-			}
+			custom: true
 		});
 	});
 
@@ -1150,16 +1130,7 @@ describe('Houdini plugin actions', () => {
 		const installedValue = JSON.parse(
 			await readFile(path.join(packageDirectory, 'AJTools.json'), 'utf8')
 		) as { hpm: Record<string, unknown> };
-		expect(installedValue.hpm).toMatchObject({
-			managed: true,
-			repository: 'https://github.com/example/AJTools',
-			version: 'v1.0.0',
-			commit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-			contentSource: 'generated',
-			derived: true,
-			blobVerified: false,
-			verified: false
-		});
+		expect(installedValue).not.toHaveProperty('hpm');
 	});
 
 	it('rejects an invalid repository manifest before writing installed package files', async () => {
@@ -1257,11 +1228,8 @@ describe('Houdini plugin actions', () => {
 		const packageValue = JSON.parse(
 			await readFile(path.join(packageDirectory, 'MOPS.json'), 'utf8')
 		) as { hpm: Record<string, unknown> };
-		expect(packageValue.hpm).toMatchObject({
-			version: 'v1.0.0',
-			commit: pinnedCommit,
-			manifestBlobSha
-		});
+		expect(packageValue).not.toHaveProperty('hpm');
+		expect(result.resolvedCommit).toBe(pinnedCommit);
 		expect(result.message).toContain('MOPS v1.0.0');
 	});
 
@@ -1543,7 +1511,7 @@ describe('Houdini plugin actions', () => {
 		}
 	});
 
-	it('updates an existing HOUDINI_PATH alias instead of adding hpath', async () => {
+	it('keeps an existing user config intact until a version switch is reviewed', async () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-plugin-install-alias-'));
 		temporaryDirectories.push(root);
 		const packageDirectory = path.join(root, 'Documents', 'houdini21.0', 'packages');
@@ -1589,25 +1557,18 @@ describe('Houdini plugin actions', () => {
 			custom: true
 		});
 
-		await installHoudiniPlugin({
-			pluginId,
-			version: 'v1.0.0',
-			installIds: [installId],
-			destinationPath
-		});
-
-		const payloadPath = path.join(destinationPath, 'versions', '0000000-v1.0.0');
-		expect(JSON.parse(await readFile(packagePath, 'utf8'))).toMatchObject({
-			enable: true,
-			custom: true,
-			env: [{ HOUDINI_PATH: path.normalize(payloadPath) }],
-			hpm: {
-				managed: true,
-				repository: repositoryUrl,
+		await expect(
+			installHoudiniPlugin({
+				pluginId,
 				version: 'v1.0.0',
-				resolvedCommit: '0000000000000000000000000000000000000000',
-				resolvedPath: path.normalize(payloadPath)
-			}
+				installIds: [installId],
+				destinationPath
+			})
+		).rejects.toThrow(/review this version switch/);
+		expect(JSON.parse(await readFile(packagePath, 'utf8'))).toEqual({
+			HOUDINI_PATH: 'C:/old/AJTools',
+			enable: true,
+			custom: true
 		});
 	});
 });

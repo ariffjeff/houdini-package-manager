@@ -246,3 +246,25 @@ function normalizeGithubLicense(license: GithubRepositoryResponse['license']): s
 function readString(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
 }
+
+export async function githubRevision(input: string, ref: string, fetcher: typeof fetch = fetch) {
+	const repository = parseGithubRepositoryUrl(input);
+	if (!ref.trim() || ref.startsWith('-') || /[\x00-\x1f]/.test(ref))
+		throw Error('Enter a tag, branch or commit.');
+	const api = githubApiBase + repository.apiPath;
+	const { sha } = await requestGithub<{ sha: string }>(
+		api + '/commits/' + encodeURIComponent(ref),
+		fetcher
+	);
+	if (!/^[a-f0-9]{40}$/i.test(sha)) throw Error('GitHub did not return a full commit.');
+	const tree = await requestGithub<GithubTreeResponse>(
+		api + '/git/trees/' + sha + '?recursive=1',
+		fetcher
+	);
+	if (tree.truncated)
+		throw Error('Repository listing is incomplete. Select a smaller plugin repository.');
+	const files = (tree.tree ?? []).flatMap((e) =>
+		e.type === 'blob' && typeof e.path === 'string' && isPossiblePackageFile(e.path) ? [e.path] : []
+	);
+	return { repository, commit: sha, files };
+}

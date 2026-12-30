@@ -136,7 +136,7 @@ async function createCandidate(
 	}
 	if (!catalogEntry && snapshot.packageFiles.length === 0) {
 		warnings.push(
-			'No JSON package files were found; installation is unavailable for this repository.'
+			'No package JSON found. Configure can generate one for a Houdini resource directory.'
 		);
 	} else if (!catalogEntry && !inference.recognized) {
 		warnings.push(
@@ -145,7 +145,7 @@ async function createCandidate(
 	}
 	if (packageFile.includes('/')) {
 		warnings.push(
-			`The package manifest is nested at ${packageFile}; HPM will preserve that repository-relative path.`
+			`The package manifest is nested at ${packageFile}; HPM will place the config directly in the packages directory.`
 		);
 	}
 

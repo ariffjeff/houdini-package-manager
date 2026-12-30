@@ -108,7 +108,7 @@ describe('parseGitProgressLine', () => {
 			).rejects.toThrow('does not match');
 		});
 
-		it('re-clones a destination whose origin is different', async () => {
+		it('refuses to delete a destination whose origin is different', async () => {
 			const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-origin-'));
 			temporaryDirectories.push(root);
 			const sourceA = await createRepository(root, 'source-a');
@@ -127,21 +127,23 @@ describe('parseGitProgressLine', () => {
 				undefined,
 				'Package.json'
 			);
-			await ensureGitCheckout(
-				sourceB.repository,
-				'main',
-				destination,
-				undefined,
-				undefined,
-				undefined,
-				'Package.json'
-			);
+			await expect(
+				ensureGitCheckout(
+					sourceB.repository,
+					'main',
+					destination,
+					undefined,
+					undefined,
+					undefined,
+					'Package.json'
+				)
+			).rejects.toThrow(/another repository/);
 
 			expect(await git(destination, ['config', '--get', 'remote.origin.url'])).toBe(
-				sourceB.repository
+				sourceA.repository
 			);
 			expect(await git(destination, ['rev-parse', 'HEAD'])).toBe(
-				await git(sourceB.repository, ['rev-parse', 'HEAD'])
+				await git(sourceA.repository, ['rev-parse', 'HEAD'])
 			);
 		});
 

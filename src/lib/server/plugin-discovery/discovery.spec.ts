@@ -171,7 +171,7 @@ describe('plugin repository discovery', () => {
 		});
 	});
 
-	it('returns an unavailable candidate when the repository has no JSON files', async () => {
+	it('offers generated configuration when the repository has no JSON files', async () => {
 		const response = await resolvePluginRepositories(
 			['https://github.com/example/no-manifest'],
 			async (input) => {
@@ -193,7 +193,7 @@ describe('plugin repository discovery', () => {
 
 		expect(response.results[0].candidate).toMatchObject({ packageFile: '', packageFiles: [] });
 		expect(response.results[0].candidate?.warnings).toContain(
-			'No JSON package files were found; installation is unavailable for this repository.'
+			'No package JSON found. Configure can generate one for a Houdini resource directory.'
 		);
 	});
 
