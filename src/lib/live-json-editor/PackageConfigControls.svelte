@@ -1,4 +1,7 @@
 <script lang="ts">
+	import HoudiniCondition from '../houdini/HoudiniCondition.svelte';
+	import { isObject } from '../houdini/package-evaluation';
+	const dependencyId = $props.id();
 	import {
 		FolderOpen,
 		LoaderCircle,
@@ -19,6 +22,8 @@
 
 	type Props = {
 		standalone?: boolean;
+		versions?: string[];
+		packageNames?: string[];
 		config: Record<string, unknown>;
 		disabled?: boolean;
 		onChange?: (config: Record<string, unknown>) => void;
@@ -151,6 +156,8 @@
 
 	let {
 		standalone = false,
+		versions = [],
+		packageNames = [],
 		config = $bindable(),
 		disabled = false,
 		onChange,
@@ -334,6 +341,15 @@
 		return typeof value === 'string' || isStringList(value);
 	}
 
+	function singleDependency(value: unknown) {
+		if (typeof value === 'string') return value;
+		if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'string') return value[0];
+		if (isObject(value) && Object.keys(value).length === 1) {
+			const item = Object.values(value)[0];
+			if (typeof item === 'string') return item;
+		}
+		return '';
+	}
 	function listValues(value: string | string[]): string[] {
 		return typeof value === 'string' ? [value] : value;
 	}
@@ -715,6 +731,9 @@
 		</section>
 	{/if}
 
+	<datalist id={dependencyId}
+		>{#each packageNames as name (name)}<option value={name}></option>{/each}</datalist
+	>
 	<div class="package-config-card-list">
 		{#if pathGroupVisible && standalone}
 			<section class="package-config-card">
@@ -1094,7 +1113,39 @@
 							{/if}
 						</div>
 					{:else if present && control.kind === 'list'}
+						{@const dependency = control.key === 'requires' || control.key === 'recommends'}
 						<div class="package-config-control-body">
+							{#if dependency && standalone}
+								{@const item = singleDependency(currentValue)}
+								{#if item.trim()}
+									<details class="conditional-rule">
+										<summary
+											>{isObject(currentValue)
+												? 'Change condition'
+												: 'Limit to Houdini versions or OS'}</summary
+										>
+										<p class="package-config-hint">
+											Applies only to {item}. The package itself keeps its enable rule.
+										</p>
+										<HoudiniCondition
+											{versions}
+											{disabled}
+											action={'Set ' + control.key + ' condition'}
+											onapply={(expr) => commitConfigValue(control.key, { [expr]: item })}
+										/>
+										{#if isObject(currentValue)}<button
+												type="button"
+												class="package-config-button"
+												{disabled}
+												onclick={() => commitConfigValue(control.key, item)}
+												>Remove condition</button
+											>{/if}
+									</details>
+								{:else}<p class="package-config-hint">
+										Use a package filename without .json. A single dependency can have a version or
+										platform condition.
+									</p>{/if}
+							{/if}
 							{#if isSimpleStringListValue(currentValue)}
 								{@const values = listValues(currentValue)}
 								<div class="package-config-list-editor">
@@ -1105,6 +1156,7 @@
 													<label class="package-config-field">
 														<span>Value {index + 1}</span>
 														<input
+															list={dependency && packageNames.length ? dependencyId : undefined}
 															type="text"
 															{value}
 															{disabled}
@@ -1449,6 +1501,19 @@
 </div>
 
 <style>
+	.conditional-rule {
+		margin: 0.5rem 0;
+		min-width: 0;
+	}
+	.conditional-rule summary {
+		cursor: pointer;
+		font-size: 0.84rem;
+		color: var(--text);
+		padding: 0.4rem 0;
+	}
+	.conditional-rule summary:hover {
+		color: var(--accent-orange);
+	}
 	.package-config-controls {
 		display: grid;
 		min-width: 0;

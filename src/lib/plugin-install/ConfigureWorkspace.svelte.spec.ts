@@ -118,3 +118,44 @@ it('selects a specific build to reactivate a stored config with no download', as
 		]
 	});
 });
+
+it('previews platform-specific paths without changing JSON and limits only the selected dependency', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const edit = page.getByLabelText('Corrected package manifest JSON');
+	const config = {
+		enable: true,
+		requires: 'Core',
+		hpath: [{ "houdini_os == 'linux'": '/tools/linux' }]
+	};
+	await edit.fill(JSON.stringify(config));
+	await page.getByRole('combobox', { name: 'Preview OS' }).selectOptions('linux');
+	const summary = document.querySelector<HTMLElement>('.report summary')!;
+	expect(summary.textContent).toMatch(/linux.*Enabled.*1 resolved/s);
+	summary.click();
+	await expect.element(page.getByText('/tools/linux', { exact: true })).toBeVisible();
+	await expect.element(edit).toHaveValue(JSON.stringify(config));
+	await page.getByText('Limit to Houdini versions or OS').click();
+	await page.getByLabelText('From', { exact: true }).fill('20.5');
+	await page.getByLabelText('Through', { exact: true }).fill('21.0.559');
+	await page.getByRole('button', { name: 'Set requires condition' }).click();
+	await expect
+		.poll(() => JSON.parse((edit.element() as HTMLTextAreaElement).value))
+		.toEqual({
+			...config,
+			requires: { "houdini_version >= '20.5' and houdini_version <= '21.0.559'": 'Core' }
+		});
+});
+it('reports deprecated paths live and preserves variables when fixing one', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const edit = page.getByLabelText('Corrected package manifest JSON');
+	await edit.fill('{"path":"$ROOT","env":[{"ROOT":"C:/tools"}]}');
+	await expect.element(page.getByText('Config uses deprecated path key.')).toBeVisible();
+	await page.getByRole('button', { name: 'Replace path with hpath' }).click();
+	expect(JSON.parse((edit.element() as HTMLTextAreaElement).value)).toEqual({
+		hpath: '$ROOT',
+		env: [{ ROOT: 'C:/tools' }]
+	});
+	await expect.element(page.getByText('Config issues · 0')).toBeVisible();
+});

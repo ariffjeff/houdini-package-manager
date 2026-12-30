@@ -811,6 +811,15 @@
 									<PackageEditor
 										text={d.text}
 										original={d.original}
+										source={d.source}
+										checkout={d.revision?.directory}
+										packageNames={[
+											...new Set(
+												targets
+													.filter((t) => t.packagePath && t.packagePath !== d.source)
+													.map((t) => t.packageFile.replace(/\.json$/i, ''))
+											)
+										].sort()}
 										installs={scopeInstalls.length ? scopeInstalls : installs}
 										onchange={(value) => (d.text = value)}
 									/>
