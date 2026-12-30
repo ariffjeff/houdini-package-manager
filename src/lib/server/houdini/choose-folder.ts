@@ -52,7 +52,8 @@ export async function chooseFolder(initial?: string) {
 		)
 			return '';
 		throw Error(
-			'Could not open the folder picker. Select a known location or paste its full path.'
+			'Could not open the folder picker. Select a known location or paste its full path.',
+			{ cause: e }
 		);
 	}
 }
