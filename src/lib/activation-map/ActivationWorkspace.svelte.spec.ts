@@ -556,6 +556,7 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 				{
 					pluginId: 'package:mops',
 					sourceInstallId: 'install:houdini-21.0-455-test',
+					packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 					mode: 'copy',
 					destinationInstallIds: ['install:houdini-20.0-500-test']
 				}
@@ -566,6 +567,30 @@ it('links to the full-page Plugin Migrator and copies all available plugins to s
 		.toBeInTheDocument();
 });
 
+it('requires a file choice when migrating a plugin with two versions on disk', async () => {
+	const second = 'C:/Users/test/Documents/houdini21.0/packages/MOPS-v2.json';
+	const multiple = {
+		...discoveryResponse,
+		targets: [
+			...discoveryResponse.targets,
+			{ ...discoveryResponse.targets[0], packageFile: 'MOPS-v2.json', packagePath: second }
+		]
+	};
+	stubDiscovery(multiple, multiple);
+	await render(MigratePage);
+	await page.getByRole('radio', { name: 'Plugins', exact: true }).click();
+	await page
+		.getByRole('region', { name: 'Plugins' })
+		.getByRole('button', { name: 'Select MOPS', exact: true })
+		.click();
+	const open = page.getByRole('button', { name: 'Open config', exact: true });
+	await expect.element(open).toBeDisabled();
+	await page.getByRole('combobox', { name: 'Source package file' }).selectOptions(second);
+	await open.click();
+	await expect
+		.poll(() => pluginActionRequests.at(-1))
+		.toMatchObject({ action: 'open-config', packagePath: second });
+});
 it('opens the selected source config with a loading spinner', async () => {
 	stubDiscovery(discoveryResponse, discoveryResponse);
 	await render(MigratePage);
@@ -584,6 +609,7 @@ it('opens the selected source config with a loading spinner', async () => {
 		.poll(() => pluginActionRequests.at(-1))
 		.toEqual({
 			action: 'open-config',
+			packagePath: 'C:/Users/test/Documents/houdini21.0/packages/MOPS.json',
 			pluginId: 'package:mops',
 			installId: 'install:houdini-21.0-455-test'
 		});

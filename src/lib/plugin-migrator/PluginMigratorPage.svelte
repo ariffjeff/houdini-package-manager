@@ -107,7 +107,7 @@
 		migrateNavigationState.previewHeight = previewHeight;
 	}
 
-	$effect(() => {
+	function saveNavigation() {
 		const pluginDestinationSnapshot: Record<string, string[]> = {};
 		for (const pluginId of Object.keys(pluginDestinationInstallIds)) {
 			pluginDestinationSnapshot[pluginId] = [...pluginDestinationInstallIds[pluginId]];
@@ -129,7 +129,8 @@
 			migrationState: migrateNavigationState.migrationState,
 			migrationMessage: migrateNavigationState.migrationMessage
 		});
-	});
+	}
+	$effect(saveNavigation);
 
 	onDestroy(persistMigratePageState);
 
@@ -256,6 +257,24 @@
 	let previewInstall = $derived(
 		migrationInstalls.find((install: HoudiniInstall) => install.id === previewInstallId) ?? null
 	);
+	let configPaths = $state<Record<string, string>>({});
+	function sourceFiles(pluginId: string, installId: string) {
+		return targets.filter(
+			(t) =>
+				t.pluginId === pluginId &&
+				t.installId === installId &&
+				!!t.packagePath &&
+				t.origin === 'user'
+		);
+	}
+	function sourceFile(pluginId: string, installId: string) {
+		const files = sourceFiles(pluginId, installId);
+		return files.length === 1
+			? files[0]
+			: files.find((t) => t.packagePath === configPaths[pluginId + '|' + installId]);
+	}
+	let previewFiles = $derived(sourceFiles(previewPluginId, previewInstallId));
+	let previewFile = $derived(sourceFile(previewPluginId, previewInstallId));
 	let previewSourceOptions = $derived(
 		previewPluginId
 			? browseMode === 'plugins-first'
@@ -315,7 +334,8 @@
 						(pluginId) => (pluginDestinationInstallIds[pluginId] ?? []).length > 0
 					)
 				: selectedDestinationInstallIds.length > 0) &&
-			destinationConflicts === 0
+			destinationConflicts === 0 &&
+			selectedAvailablePluginIds.every((id) => !!sourceFile(id, sourceInstallForPlugin(id) ?? ''))
 	);
 
 	function configuredInstallsForPlugin(pluginId: string) {
@@ -324,7 +344,8 @@
 				(target: ActivationTarget) =>
 					target.pluginId === pluginId &&
 					target.installId === install.id &&
-					Boolean(target.packagePath)
+					Boolean(target.packagePath) &&
+					target.origin === 'user'
 			)
 		);
 	}
@@ -382,9 +403,7 @@
 			(warning?.offsetHeight ?? 44) +
 			(resizer?.offsetHeight ?? 10) +
 			12;
-		const flowMinHeight = flow
-			? parseFloat(window.getComputedStyle(flow).minHeight) || 300
-			: 300;
+		const flowMinHeight = flow ? parseFloat(window.getComputedStyle(flow).minHeight) || 300 : 300;
 		const availableHeight =
 			(page?.clientHeight ?? window.innerHeight) - fixedHeight - flowMinHeight;
 		return Math.max(150, Math.round(availableHeight));
@@ -397,10 +416,7 @@
 	function beginPreviewResize(event: PointerEvent) {
 		if (event.button !== 0) return;
 		const now = typeof performance === 'undefined' ? Date.now() : performance.now();
-		if (
-			previewResizeLastPointerDownAt > 0 &&
-			now - previewResizeLastPointerDownAt <= 450
-		) {
+		if (previewResizeLastPointerDownAt > 0 && now - previewResizeLastPointerDownAt <= 450) {
 			resetPreviewHeight();
 			previewResizeLastPointerDownAt = 0;
 		} else {
@@ -452,11 +468,17 @@
 		previewPluginId = pluginId;
 		previewInstallId = installId;
 		previewConfig = null;
+		const packagePath = sourceFile(pluginId, installId)?.packagePath;
+		if (!packagePath) {
+			previewLoading = false;
+			previewError = 'Choose the source config to preview and migrate.';
+			return;
+		}
 		previewLoading = true;
 		previewError = '';
 		try {
 			const result = await runHoudiniPluginAction(
-				{ action: 'get-config', pluginId, installId },
+				{ action: 'get-config', pluginId, installId, packagePath },
 				controller.signal
 			);
 			if (controller.signal.aborted) return;
@@ -470,11 +492,13 @@
 	}
 
 	async function openPreviewConfig() {
-		if (!previewPlugin || !previewInstallId || previewOpenLoading) return;
+		if (!previewPlugin || !previewInstallId || !previewFile?.packagePath || previewOpenLoading)
+			return;
 		previewOpenLoading = true;
 		try {
 			await runHoudiniPluginAction({
 				action: 'open-config',
+				packagePath: previewFile.packagePath,
 				pluginId: previewPlugin.id,
 				installId: previewInstallId
 			});
@@ -702,6 +726,8 @@
 			sources: selectedAvailablePluginIds.map((pluginId) => ({
 				pluginId,
 				sourceInstallId: sourceInstallForPlugin(pluginId) as string,
+				packagePath:
+					sourceFile(pluginId, sourceInstallForPlugin(pluginId) ?? '')?.packagePath ?? undefined,
 				mode: pluginModes[pluginId] ?? 'copy',
 				destinationInstallIds:
 					browseMode === 'plugins-first'
@@ -740,7 +766,7 @@
 				<div class="browse-options">
 					<button
 						type="button"
-						class:active={browseMode === 'sources-first'}
+						class={{ active: browseMode === 'sources-first' }}
 						role="radio"
 						aria-checked={browseMode === 'sources-first'}
 						onclick={() => (browseMode = 'sources-first')}
@@ -749,7 +775,7 @@
 					</button>
 					<button
 						type="button"
-						class:active={browseMode === 'plugins-first'}
+						class={{ active: browseMode === 'plugins-first' }}
 						role="radio"
 						aria-checked={browseMode === 'plugins-first'}
 						onclick={() => (browseMode = 'plugins-first')}
@@ -795,8 +821,10 @@
 				{/if}
 			</header>
 			<div
-				class="install-options"
-				class:guide-centered={browseMode === 'plugins-first' && !pluginFirstPluginId}
+				class={[
+					'install-options',
+					{ 'guide-centered': browseMode === 'plugins-first' && !pluginFirstPluginId }
+				]}
 			>
 				{#if browseMode === 'plugins-first'}
 					{#if pluginFirstPluginId}
@@ -884,7 +912,7 @@
 					</button>
 				{/if}
 			</header>
-			<div class="plugin-search" class:filter-active={pluginQuery.trim().length > 0}>
+			<div class={['plugin-search', { 'filter-active': pluginQuery.trim().length > 0 }]}>
 				<span class="sr-only">Filter plugins</span>
 				<Search size={15} strokeWidth={1.8} aria-hidden="true" />
 				<input
@@ -905,8 +933,7 @@
 				{/if}
 				<button
 					type="button"
-					class="enabled-filter-toggle"
-					class:active={showEnabledOnly}
+					class={['enabled-filter-toggle', { active: showEnabledOnly }]}
 					aria-pressed={showEnabledOnly}
 					aria-label="Show only staged plugins"
 					onclick={() => (showEnabledOnly = !showEnabledOnly)}
@@ -940,18 +967,21 @@
 					{@const setupDestinationIds =
 						browseMode === 'plugins-first' ? (pluginDestinationInstallIds[plugin.id] ?? []) : []}
 					<div
-						class:plugin-unavailable={!available}
-						class:plugin-first-row={browseMode === 'plugins-first'}
-						class:plugin-first-selected-row={browseMode === 'plugins-first' &&
-							setupPluginId === plugin.id}
-						class="plugin-row"
+						class={[
+							'plugin-row',
+							{
+								'plugin-unavailable': !available,
+								'plugin-first-row': browseMode === 'plugins-first',
+								'plugin-first-selected-row':
+									browseMode === 'plugins-first' && setupPluginId === plugin.id
+							}
+						]}
 						role="presentation"
 					>
 						{#if browseMode === 'plugins-first'}
 							<button
 								type="button"
-								class="plugin-card-toggle"
-								class:selected={selectedPluginIds.includes(plugin.id)}
+								class={['plugin-card-toggle', { selected: selectedPluginIds.includes(plugin.id) }]}
 								aria-pressed={selectedPluginIds.includes(plugin.id)}
 								aria-label={`Toggle ${plugin.name}`}
 								title="Stage"
@@ -1052,8 +1082,7 @@
 							{:else}
 								<button
 									type="button"
-									class="plugin-setup-button"
-									class:active={setupPluginId === plugin.id}
+									class={['plugin-setup-button', { active: setupPluginId === plugin.id }]}
 									aria-label={`${setupPluginId === plugin.id ? 'Deselect' : 'Select'} migration setup for ${plugin.name}`}
 									title="Select"
 									disabled={migrationState === 'working'}
@@ -1085,7 +1114,7 @@
 					<h2 id="migration-action-heading">Action</h2>
 				</div>
 			</header>
-			<div class="action-list" class:guide-centered={actionPlugins.length === 0}>
+			<div class={['action-list', { 'guide-centered': actionPlugins.length === 0 }]}>
 				{#each actionPlugins as plugin (plugin.id)}
 					<div class="action-row">
 						<strong>{plugin.name}</strong>
@@ -1096,7 +1125,7 @@
 						>
 							<button
 								type="button"
-								class:active={(pluginModes[plugin.id] ?? 'copy') === 'copy'}
+								class={{ active: (pluginModes[plugin.id] ?? 'copy') === 'copy' }}
 								role="radio"
 								aria-checked={(pluginModes[plugin.id] ?? 'copy') === 'copy'}
 								disabled={migrationState === 'working'}
@@ -1107,7 +1136,7 @@
 							</button>
 							<button
 								type="button"
-								class:active={(pluginModes[plugin.id] ?? 'copy') === 'move'}
+								class={{ active: (pluginModes[plugin.id] ?? 'copy') === 'move' }}
 								role="radio"
 								aria-checked={(pluginModes[plugin.id] ?? 'copy') === 'move'}
 								disabled={migrationState === 'working'}
@@ -1166,7 +1195,7 @@
 					</button>
 				</div>
 			</header>
-			<div class="install-options" class:guide-centered={!destinationSetupAvailable}>
+			<div class={['install-options', { 'guide-centered': !destinationSetupAvailable }]}>
 				{#if !destinationSetupAvailable}
 					<div class="flow-guide flow-guide-destination" role="status">
 						<span class="flow-guide-icon" aria-hidden="true">
@@ -1190,10 +1219,14 @@
 					{#key destinationAnimationKey}
 						{#each migrationInstalls as install, index (install.id)}
 							<label
-								class="check-row destination-row toggle-card destination-plugin-card"
+								class={[
+									'check-row destination-row toggle-card destination-plugin-card',
+									{
+										'destination-disabled':
+											browseMode === 'plugins-first' && install.id === pluginFirstSourceId
+									}
+								]}
 								style={`--destination-card-delay: ${Math.min(index * 24, 96)}ms`}
-								class:destination-disabled={browseMode === 'plugins-first' &&
-									install.id === pluginFirstSourceId}
 								aria-disabled={browseMode === 'plugins-first' && install.id === pluginFirstSourceId}
 							>
 								<input
@@ -1246,8 +1279,7 @@
 	</div>
 
 	<div
-		class="preview-resizer"
-		class:dragging={previewResizeDragging}
+		class={['preview-resizer', { dragging: previewResizeDragging }]}
 		role="slider"
 		aria-label="Resize config preview"
 		aria-orientation="vertical"
@@ -1276,7 +1308,7 @@
 				<button
 					type="button"
 					class="preview-open-button"
-					disabled={previewOpenLoading || !previewInstallId}
+					disabled={previewOpenLoading || !previewInstallId || !previewFile}
 					onclick={openPreviewConfig}
 				>
 					{#if previewOpenLoading}
@@ -1296,6 +1328,26 @@
 				</h2>
 			</div>
 			{#if previewPlugin}
+				{#if previewFiles.length > 1}
+					<label class="preview-source">
+						<span class="sr-only">Source package file</span>
+						<select
+							value={previewFile?.packagePath ?? ''}
+							disabled={previewLoading || migrationState === 'working'}
+							onchange={(event) => {
+								configPaths[previewPluginId + '|' + previewInstallId] = event.currentTarget.value;
+								void loadConfigPreview(previewPluginId, previewInstallId);
+							}}
+						>
+							<option value="" disabled>Choose config</option>
+							{#each previewFiles as file (file.packagePath)}<option
+									value={file.packagePath}
+									title={file.packagePath ?? ''}
+									>{file.packageFile} · {file.resolvedVersion ?? file.status}</option
+								>{/each}
+						</select>
+					</label>
+				{/if}
 				<label class="preview-source">
 					<span class="sr-only">Preview source install</span>
 					<select
@@ -1320,12 +1372,15 @@
 				{:else if previewConfig}
 					<div class="preview-meta">
 						<span>{previewInstall?.label ?? 'Selected source'}</span>
-						<span>{previewPlugin?.packageFile ?? ''}</span>
+						<span>{previewFile?.packageFile ?? ''}</span>
 					</div>
-					<pre class="preview-json"
-						>{#each highlightJsonTokens(JSON.stringify(previewConfig, null, 2)) as token, index (token.text + '-' + index)}<span
-								class={token.className ?? ''}>{token.text}</span>{/each}</pre
-					>
+					{#if previewFile?.conditional}<p>
+							Migration preserves the enable rule. Use Configure to change the builds it covers.
+						</p>{/if}
+					<pre
+						class="preview-json">{#each highlightJsonTokens(JSON.stringify(previewConfig, null, 2)) as token, index (token.text + '-' + index)}<span
+								class={token.className ?? ''}>{token.text}</span
+							>{/each}</pre>
 				{:else}
 					<p class="preview-placeholder">
 						Select a plugin and source install to inspect the config before migrating.
@@ -1335,7 +1390,11 @@
 			<aside class="migration-status-pane" aria-label="Migration status">
 				<header class="migration-status-header">
 					<p class="preview-eyebrow">Migration status</p>
-					<span>{migrationStatusItems.length} config{migrationStatusItems.length === 1 ? '' : 's'}</span>
+					<span
+						>{migrationStatusItems.length} config{migrationStatusItems.length === 1
+							? ''
+							: 's'}</span
+					>
 				</header>
 				<div class="migration-status-list">
 					{#each migrationStatusItems as item (item.plugin.id)}
@@ -1360,13 +1419,22 @@
 							<div class="migration-status-route">
 								<span>{shortHoudiniVersion(item.sourceInstallId) || 'Source'}</span>
 								<span aria-hidden="true">→</span>
-								<span>{item.destinationIds.map((id) => shortHoudiniVersion(id)).filter(Boolean).join(', ') || 'Destination'}</span>
+								<span
+									>{item.destinationIds
+										.map((id) => shortHoudiniVersion(id))
+										.filter(Boolean)
+										.join(', ') || 'Destination'}</span
+								>
 							</div>
 							<div
-								class="migration-status-progress"
-								class:working={migrationState === 'working'}
-								class:success={migrationState === 'success'}
-								class:error={migrationState === 'error'}
+								class={[
+									'migration-status-progress',
+									{
+										working: migrationState === 'working',
+										success: migrationState === 'success',
+										error: migrationState === 'error'
+									}
+								]}
 								role="progressbar"
 								aria-label={`${item.plugin.name} migration progress`}
 								aria-valuemin="0"
@@ -1413,9 +1481,13 @@
 		</p>
 	{:else if message}
 		<p
-			class:error-message={migrationState === 'error'}
-			class:success-message={migrationState === 'success'}
-			class="migrator-message"
+			class={[
+				'migrator-message',
+				{
+					'error-message': migrationState === 'error',
+					'success-message': migrationState === 'success'
+				}
+			]}
 			role="status"
 			aria-live="polite"
 		>
@@ -2337,7 +2409,6 @@
 		box-shadow: inset 0 0 0 1px rgba(211, 255, 242, 0.24);
 	}
 
-
 	.plugin-select {
 		display: flex;
 		min-width: 0;
@@ -2425,7 +2496,7 @@
 
 	.mode-options button:hover:not(:disabled) {
 		border-color: rgba(57, 155, 130, 0.58);
-		background: rgba(57, 155, 130, 0.10);
+		background: rgba(57, 155, 130, 0.1);
 		color: var(--text);
 	}
 

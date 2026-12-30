@@ -1420,6 +1420,7 @@ describe('Houdini plugin actions', () => {
 				{
 					pluginId,
 					installId: sourceInstallId,
+					origin: 'user',
 					packagePath: sourcePackage,
 					packageFile: 'MOPS.json'
 				}
@@ -1480,6 +1481,7 @@ describe('Houdini plugin actions', () => {
 				{
 					pluginId,
 					installId: sourceInstallId,
+					origin: 'user',
 					packagePath: sourcePackage,
 					packageFile: 'MOPS.json'
 				}

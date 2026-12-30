@@ -31,7 +31,10 @@ export async function migratePluginConfigs(
 		if (candidates.length > 1)
 			throw Error('Multiple configs found. Duplicate the specific file in Configure.');
 		const sourceTarget = candidates[0];
-		if (!sourceTarget?.packagePath) continue;
+		if (!sourceTarget?.packagePath)
+			throw Error('The source config is no longer available. Refresh the selection.');
+		if (sourceTarget.origin !== 'user')
+			throw Error('Shared and system packages are read-only in HPM.');
 		const destinationInstallIds = source.destinationInstallIds?.length
 			? source.destinationInstallIds
 			: request.destinationInstallId
