@@ -34,7 +34,8 @@
 	);
 
 	function targetFor(pluginId: string, installId: string) {
-		return targets.find((target) => target.pluginId === pluginId && target.installId === installId);
+		const matches = targets.filter((t) => t.pluginId === pluginId && t.installId === installId);
+		return matches.find((t) => t.enabled || t.status === 'enabled') ?? matches[0];
 	}
 </script>
 

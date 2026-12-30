@@ -81,15 +81,20 @@ export async function runPluginAction(
 		throw new Error('Unknown plugin action.');
 	}
 
-	const target = current.targets.find(
-		(candidate) =>
-			candidate.pluginId === request.pluginId && candidate.installId === request.installId
+	const matches = current.targets.filter(
+		(t) =>
+			t.pluginId === request.pluginId &&
+			t.installId === request.installId &&
+			(!request.packagePath || t.packagePath === request.packagePath)
 	);
+	if (matches.length > 1) throw Error('Select a specific config in Configure.');
+	const target = matches[0];
 	if (!target?.packagePath)
 		throw new Error(`${plugin.name} has no discovered package config for this Houdini install.`);
 	if (request.action === 'get-config') {
 		return {
 			message: `Loaded ${target.packageFile}.`,
+			configText: await readFile(target.packagePath, 'utf8'),
 			config: await readPackageValue(target.packagePath),
 			packagePath: target.packagePath
 		};
@@ -137,6 +142,25 @@ export async function runPluginAction(
 		await openPath(target.packagePath);
 		return { message: `Opened ${target.packageFile}.` };
 	}
+	if (
+		target.conditional ||
+		current.targets.some(
+			(t) => t.packagePath === target.packagePath && t.installId !== request.installId
+		)
+	)
+		throw Error('Use Configure to review the build conditions for this shared package.');
+	if (
+		request.enabled &&
+		current.targets.some(
+			(t) =>
+				t.installId === request.installId &&
+				t.pluginId === request.pluginId &&
+				t.packagePath &&
+				t.packagePath !== target.packagePath &&
+				t.enabled !== false
+		)
+	)
+		throw Error('Switch versions in Configure to avoid activating two versions.');
 	await setPackageEnabled(target.packagePath, request.enabled);
 	return {
 		message: `${plugin.name} ${request.enabled ? 'enabled' : 'disabled'} for the selected Houdini install.`,
@@ -492,6 +516,8 @@ function documentsPackageRoot(install: HoudiniInstall): string | null {
 }
 async function setPackageEnabled(packagePath: string, enabled: boolean): Promise<void> {
 	const packageValue = await readPackageValue(packagePath);
+	if (packageValue.enable !== undefined && typeof packageValue.enable !== 'boolean')
+		throw Error('Use Configure to preserve this enable expression.');
 	packageValue.enable = enabled;
 	await writePackageValue(packagePath, packageValue);
 }

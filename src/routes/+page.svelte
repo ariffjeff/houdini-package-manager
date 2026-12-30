@@ -418,7 +418,8 @@
 		const params = new URLSearchParams({
 			pluginId: plugin.id,
 			installId: install.id,
-			packageFile: target.packageFile
+			packageFile: target.packageFile,
+			packagePath: target.packagePath ?? ''
 		});
 		void goto(resolve('configure') + `?${params.toString()}`);
 	}

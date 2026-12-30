@@ -298,8 +298,7 @@
 				</a>
 			{:else}
 				<span
-					class="detail-meta-item"
-					class:is-negative={true}
+					class="detail-meta-item is-negative"
 					role="img"
 					aria-label="No remote repository"
 					data-tooltip="No remote repository"
@@ -308,8 +307,7 @@
 				</span>
 			{/if}
 			<span
-				class="detail-meta-item version-control-meta"
-				class:is-negative={!pluginGitSource}
+				class={['detail-meta-item version-control-meta', { 'is-negative': !pluginGitSource }]}
 				role="img"
 				aria-label={pluginGitSource
 					? `Version controlled${pluginGitSource.gitBranch ? `, ${pluginGitSource.gitBranch}` : ''}: ${installedVersionLabel(plugin)} branch`
@@ -393,7 +391,7 @@
 											aria-label={`Houdini configs pointing to ${source.path}`}
 										>
 											<span>Configs:</span>
-											{#each sourceTargets(plugin, pluginTargetGroups, source.path) as sourceTarget (sourceTarget.representativeInstall.version)}
+											{#each sourceTargets(plugin, pluginTargetGroups, source.path) as sourceTarget (sourceTarget.representativeInstall.id + sourceTarget.target.packagePath)}
 												<button
 													type="button"
 													class="source-version-button"
@@ -509,7 +507,7 @@
 				</div>
 			</div>
 			<div class="target-list">
-				{#each pluginTargetGroups as group (group.representativeInstall.version)}
+				{#each pluginTargetGroups as group (group.representativeInstall.id + group.target.packagePath)}
 					{@const currentInstall = group.representativeInstall}
 					{@const target = group.target}
 					{@const sourcePaths = target.sourcePaths ?? []}
@@ -538,8 +536,13 @@
 										['warning', 'incompatible', 'missing'].includes(target.status)}
 									onclick={(event) => {
 										stopActionPropagation(event);
+										if (target.conditional || group.installs.length > 1) {
+											void onOpenTargetConfig(currentInstall, target);
+											return;
+										}
 										void onPluginAction({
 											action: 'set-enabled',
+											...(target.packagePath ? { packagePath: target.packagePath } : {}),
 											installId: currentInstall.id,
 											enabled: target.status !== 'enabled'
 										});
@@ -554,8 +557,10 @@
 								<div class="grid grid-cols-2 gap-1.5">
 									<button
 										type="button"
-										class="node-action-button icon-action-button"
-										class:issue-config-button={hasTargetIssues(target)}
+										class={[
+											'node-action-button icon-action-button',
+											{ 'issue-config-button': hasTargetIssues(target) }
+										]}
 										aria-label={`Configure ${currentInstall.label}`}
 										data-tooltip="Configure"
 										disabled={isScanActive || pluginActionState === 'working'}
@@ -600,6 +605,7 @@
 											stopActionPropagation(event);
 											void onPluginAction({
 												action: 'open-config',
+												...(target.packagePath ? { packagePath: target.packagePath } : {}),
 												installId: currentInstall.id
 											});
 										}}
@@ -868,7 +874,7 @@
 			<span>{userInstallTargets.length}</span>
 		</div>
 		<div class="target-list">
-			{#each userInstallTargets as target (target.pluginId)}
+			{#each userInstallTargets as target (target.pluginId + target.packagePath)}
 				{@const targetPlugin = activationPlugins.find(
 					(item: PluginRecord) => item.id === target.pluginId
 				)}
@@ -896,6 +902,7 @@
 							stopActionPropagation(event);
 							void onPluginAction({
 								action: 'set-enabled',
+								...(target.packagePath ? { packagePath: target.packagePath } : {}),
 								installId: install.id,
 								pluginId: target.pluginId,
 								enabled: target.status !== 'enabled'
@@ -938,6 +945,7 @@
 								stopActionPropagation(event);
 								void onPluginAction({
 									action: 'open-config',
+									...(target.packagePath ? { packagePath: target.packagePath } : {}),
 									installId: install.id,
 									pluginId: target.pluginId
 								});
@@ -979,7 +987,7 @@
 					<span>{officialTargets.length} package configs</span>
 				</summary>
 				<div class="target-list">
-					{#each officialTargets as target (target.pluginId)}
+					{#each officialTargets as target (target.pluginId + target.packagePath)}
 						{@const targetPlugin = activationPlugins.find(
 							(item: PluginRecord) => item.id === target.pluginId
 						)}

@@ -1,5 +1,5 @@
 import type { PluginRecord } from '#lib/houdini/types.ts';
-import { targetFor } from './model';
+
 import type { ActivationTarget, HoudiniInstall } from './types';
 
 export type PluginDetailActionState = 'idle' | 'working' | 'success' | 'error';
@@ -11,9 +11,20 @@ export type PluginTargetGroup = {
 };
 
 export type PluginDetailAction =
-	| { action: 'open-config' | 'open-package-folder'; installId: string; pluginId?: string }
+	| {
+			action: 'open-config' | 'open-package-folder';
+			installId: string;
+			packagePath?: string;
+			pluginId?: string;
+	  }
 	| { action: 'open-source'; sourcePath: string; pluginId?: string }
-	| { action: 'set-enabled'; installId: string; enabled: boolean; pluginId?: string };
+	| {
+			action: 'set-enabled';
+			installId: string;
+			packagePath?: string;
+			enabled: boolean;
+			pluginId?: string;
+	  };
 
 export function createPluginTargetGroups(
 	plugin: PluginRecord,
@@ -22,24 +33,30 @@ export function createPluginTargetGroups(
 ): PluginTargetGroup[] {
 	const groups: PluginTargetGroup[] = [];
 	for (const install of installs) {
-		const target = targetFor(targets, plugin.id, install.id);
-		if (!target?.packagePath) continue;
+		for (const target of targets.filter(
+			(t) => t.pluginId === plugin.id && t.installId === install.id
+		)) {
+			if (!target?.packagePath) continue;
 
-		const existing = groups.find(
-			(group) => group.representativeInstall.version === install.version
-		);
-		if (existing) {
-			existing.installs.push(install);
-			continue;
+			const existing = groups.find(
+				(group) =>
+					group.representativeInstall.version === install.version &&
+					group.target.packagePath === target.packagePath &&
+					group.target.status === target.status &&
+					group.target.artifactVersion === target.artifactVersion
+			);
+			if (existing) {
+				existing.installs.push(install);
+				continue;
+			}
+
+			groups.push({
+				representativeInstall: install,
+				target,
+				installs: [install]
+			});
 		}
-
-		groups.push({
-			representativeInstall: install,
-			target,
-			installs: [install]
-		});
 	}
-
 	return groups;
 }
 

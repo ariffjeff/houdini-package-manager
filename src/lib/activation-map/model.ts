@@ -83,7 +83,9 @@ export function createActivationGraph(
 	const nodes: ActivationNode[] = [
 		...userPlugins.map((plugin, index) => {
 			const pluginTargets = targets.filter((target) => target.pluginId === plugin.id);
-			const activeCount = pluginTargets.filter((target) => target.status === 'enabled').length;
+			const activeCount = new Set(
+				pluginTargets.filter((t) => t.enabled ?? t.status === 'enabled').map((t) => t.installId)
+			).size;
 			const versionLabel =
 				plugin.installedVersions && plugin.installedVersions.length > 1
 					? `${plugin.installedVersions.length} versions`
@@ -192,7 +194,7 @@ export function createActivationGraph(
 	const userEdges: ActivationEdge[] = targets
 		.filter((target) => !officialPluginIds.includes(target.pluginId) && target.status !== 'missing')
 		.map((target) => ({
-			id: `${target.pluginId}->${target.installId}`,
+			id: [target.pluginId, target.installId, target.packagePath].join('->'),
 			source: `plugin:${target.pluginId}`,
 			target: target.installId,
 			type: 'smoothstep',

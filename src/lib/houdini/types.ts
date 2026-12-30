@@ -140,6 +140,8 @@ export type HoudiniDiscoveryResponse = {
 		pluginId: string;
 		installId: string;
 		status: 'enabled' | 'disabled' | 'warning' | 'incompatible' | 'missing';
+		enabled?: boolean;
+		conditional?: boolean;
 		artifactVersion: string | null;
 		resolvedVersion?: string | null;
 		resolvedCommit?: string | null;
@@ -252,6 +254,7 @@ export type HoudiniPluginMigrationRequest = {
 	sources: Array<{
 		pluginId: string;
 		sourceInstallId: string;
+		packagePath?: string;
 		mode?: 'copy' | 'move';
 		destinationInstallIds?: string[];
 	}>;
@@ -276,18 +279,25 @@ export type HoudiniPluginAction =
 			destinationPath: string;
 			mode: 'open' | 'reveal';
 	  }
-	| { action: 'open-config'; pluginId: string; installId: string }
-	| { action: 'get-config'; pluginId: string; installId: string }
+	| { action: 'open-config'; packagePath?: string; pluginId: string; installId: string }
+	| { action: 'get-config'; packagePath?: string; pluginId: string; installId: string }
 	| { action: 'validate-config-paths'; pluginId?: string; installId: string; configText: string }
 	| ({
 			action: 'update-config';
+			packagePath?: string;
 			pluginId: string;
 			installId: string;
 			configText?: string;
 	  } & PackageConfigFixPlan)
 	| { action: 'open-package-folder'; pluginId: string; installId: string }
 	| { action: 'open-source'; pluginId: string; sourcePath: string }
-	| { action: 'set-enabled'; pluginId: string; installId: string; enabled: boolean };
+	| {
+			action: 'set-enabled';
+			packagePath?: string;
+			pluginId: string;
+			installId: string;
+			enabled: boolean;
+	  };
 
 export type HoudiniPluginActionResponse = {
 	message: string;
@@ -298,6 +308,7 @@ export type HoudiniPluginActionResponse = {
 	expandedOutput?: string;
 	discovery?: HoudiniDiscoveryResponse;
 	config?: Record<string, unknown>;
+	configText?: string;
 	packagePath?: string;
 	missingPaths?: string[];
 	missingPathValues?: string[];

@@ -1,3 +1,4 @@
+import { conditionMatches, evaluateEnable } from '../../houdini/activation.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -44,6 +45,8 @@ export const hconfigKnownVariableNames = houdiniPredefinedVariableNames;
 type PackageConfig = {
 	plugin: PluginRecord;
 	enabled: boolean;
+	conditional?: boolean;
+	undetermined?: boolean;
 	valid: boolean;
 	packagePath: string;
 	origin: PackageOrigin;
@@ -77,6 +80,7 @@ type ScanInstallOptions = {
 };
 
 type PackageScanOptions = {
+	log?: string;
 	pluginIds?: Set<string>;
 	syncRemoteGit?: boolean;
 	hconfigVariableNames?: readonly string[];
@@ -466,9 +470,17 @@ async function discoverPluginsForInstalls(
 			const discoveredPackages = await readPackageConfigs(
 				scanned.install.packageRoots.map(({ path: directory, origin }) => ({ directory, origin })),
 				scanned.install.version,
-				scanned.install.variables,
+				{
+					...scanned.install.variables,
+					houdini_version: scanned.install.version + '.' + scanned.install.build,
+					houdini_os: scanned.install.platform?.toLowerCase()
+				},
 				gitCache,
-				{ pluginIds, syncRemoteGit }
+				{
+					pluginIds,
+					syncRemoteGit,
+					log: scanned.install.hconfigExpandedOutput || scanned.install.hconfigOutput
+				}
 			);
 			const packages = pluginIds
 				? replaceSelectedPackages(scanned.packages, discoveredPackages, pluginIds)
@@ -488,7 +500,7 @@ function replaceSelectedPackages(
 	pluginIds: Set<string>
 ): Map<string, PackageConfig> {
 	const packages = new Map(existing);
-	for (const pluginId of pluginIds) packages.delete(pluginId);
+	for (const [key, config] of packages) if (pluginIds.has(config.plugin.id)) packages.delete(key);
 	for (const [pluginId, packageConfig] of discovered) packages.set(pluginId, packageConfig);
 	return packages;
 }
@@ -720,7 +732,7 @@ function normalizePluginIds(pluginIds: string[] | undefined): Set<string> | unde
 	return new Set(pluginIds.filter((pluginId) => typeof pluginId === 'string' && pluginId.trim()));
 }
 
-function buildDiscoveryResponse(
+export function buildDiscoveryResponse(
 	cache: DiscoveryCache,
 	source: 'live' | 'saved'
 ): HoudiniDiscoveryResponse {
@@ -755,70 +767,92 @@ function buildDiscoveryResponse(
 	);
 
 	const targets = plugins.flatMap((plugin) =>
-		installs.map((install) => {
-			const packageConfig = packagesByInstall.get(install.id)?.get(plugin.id);
-			const resolvedStatus = resolvePackageTargetStatus(packageConfig);
-			const status =
-				(packageConfig?.hpmMetadataStale || packageConfig?.hpmMetadataInvalid) &&
-				resolvedStatus === 'enabled'
-					? 'warning'
-					: resolvedStatus;
-			const issues = [
-				...(packageConfig ? packageConfigIssueMessages(packageConfig) : []),
-				...(packageConfig?.hpmMetadataInvalid
-					? [
-							...((packageConfig.hpmMetadataIssues?.length
-								? packageConfig.hpmMetadataIssues
-								: ['HPM metadata is not in the standard structure.']) as string[])
-						]
-					: []),
-				...(packageConfig?.hpmMetadataStale
-					? [
-							'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
-						]
-					: [])
-			];
-			const issueKinds = [
-				...(packageConfig?.issueKinds ?? []),
-				...(packageConfig?.hpmMetadataStale ? ['stale-hpm-metadata' as const] : []),
-				...(packageConfig?.hpmMetadataInvalid ? ['invalid-hpm-metadata' as const] : [])
-			];
+		installs.flatMap((install) => {
+			const configs = [...(packagesByInstall.get(install.id)?.values() ?? [])].filter(
+				(c) => c.plugin.id === plugin.id
+			);
+			const overlap =
+				new Set(
+					configs
+						.filter((c) => c.enabled && !c.undetermined)
+						.map((c) => c.resolvedCommit ?? c.payloadPath ?? c.resolvedVersion)
+						.filter(Boolean)
+				).size > 1;
+			return (configs.length ? configs : [undefined]).map((packageConfig) => {
+				const resolvedStatus = resolvePackageTargetStatus(packageConfig);
+				const status =
+					(packageConfig?.undetermined ||
+						overlap ||
+						packageConfig?.hpmMetadataStale ||
+						packageConfig?.hpmMetadataInvalid) &&
+					resolvedStatus === 'enabled'
+						? 'warning'
+						: resolvedStatus;
+				const issues = [
+					...(packageConfig ? packageConfigIssueMessages(packageConfig) : []),
+					...(overlap
+						? ['Multiple versions are active on this build. Resolve the conflict in Configure.']
+						: []),
+					...(packageConfig?.undetermined
+						? ['Houdini activation could not be determined. Review the package conditions.']
+						: []),
+					...(packageConfig?.hpmMetadataInvalid
+						? [
+								...((packageConfig.hpmMetadataIssues?.length
+									? packageConfig.hpmMetadataIssues
+									: ['HPM metadata is not in the standard structure.']) as string[])
+							]
+						: []),
+					...(packageConfig?.hpmMetadataStale
+						? [
+								'Package config HPM metadata differs from the live Git checkout. Recommended action: open Configure, review the live Git version and source path, then re-save or reinstall the config so HPM metadata matches the checkout.'
+							]
+						: [])
+				];
+				const issueKinds = [
+					...(packageConfig?.issueKinds ?? []),
+					...(packageConfig?.hpmMetadataStale ? ['stale-hpm-metadata' as const] : []),
+					...(packageConfig?.hpmMetadataInvalid ? ['invalid-hpm-metadata' as const] : [])
+				];
 
-			return {
-				pluginId: plugin.id,
-				installId: install.id,
-				status,
-				artifactVersion:
-					!packageConfig ||
-					(packageConfig.missingPaths.length && !packageConfig.existingPaths.length) ||
-					packageConfig.plugin.version === 'Unversioned'
-						? null
-						: (packageConfig.resolvedVersion ?? packageConfig.plugin.version),
-				resolvedVersion: packageConfig?.resolvedVersion ?? null,
-				resolvedCommit: packageConfig?.resolvedCommit ?? null,
-				payloadPath: packageConfig?.payloadPath ?? null,
-				hpmMetadataStale: packageConfig?.hpmMetadataStale ?? false,
-				hpmMetadataSource: packageConfig?.hpmMetadataSource ?? 'unknown',
-				hpmMetadataInvalid: packageConfig?.hpmMetadataInvalid ?? false,
-				packageFile: packageConfig?.plugin.packageFile ?? plugin.packageFile,
-				packagePath: packageConfig?.packagePath ?? null,
-				sourcePaths: packageConfig?.paths ?? [],
-				usesLegacyPath: packageConfig?.usesLegacyPath ?? false,
-				pathAliasConflict: packageConfig?.pathAliasConflict ?? undefined,
-				pathAliasLocationIssue: packageConfig?.pathAliasLocationIssue ?? undefined,
-				undefinedVariableReferences: packageConfig?.undefinedVariableReferences ?? [],
-				issueKinds,
-				stalePaths: packageConfig?.stalePaths ?? [],
-				missingPaths: packageConfig?.missingPaths ?? [],
-				origin: packageConfig?.origin ?? null,
-				issues,
-				note: packageConfig
-					? (issues[0] ??
-						(packageConfig.enabled
-							? 'Package config was discovered and is enabled by default.'
-							: 'Package config was discovered with enable=false.'))
-					: 'No package config with this name was found for this Houdini install.'
-			};
+				return {
+					pluginId: plugin.id,
+					installId: install.id,
+					status,
+					enabled: packageConfig?.undetermined ? undefined : packageConfig?.enabled,
+					conditional: packageConfig?.conditional,
+					artifactVersion:
+						!packageConfig ||
+						(packageConfig.missingPaths.length && !packageConfig.existingPaths.length) ||
+						packageConfig.plugin.version === 'Unversioned'
+							? null
+							: (packageConfig.resolvedVersion ?? packageConfig.plugin.version),
+					resolvedVersion: packageConfig?.resolvedVersion ?? null,
+					resolvedCommit: packageConfig?.resolvedCommit ?? null,
+					payloadPath: packageConfig?.payloadPath ?? null,
+					hpmMetadataStale: packageConfig?.hpmMetadataStale ?? false,
+					hpmMetadataSource: packageConfig?.hpmMetadataSource ?? 'unknown',
+					hpmMetadataInvalid: packageConfig?.hpmMetadataInvalid ?? false,
+					packageFile: packageConfig?.plugin.packageFile ?? plugin.packageFile,
+					packagePath: packageConfig?.packagePath ?? null,
+					sourcePaths: packageConfig?.paths ?? [],
+					usesLegacyPath: packageConfig?.usesLegacyPath ?? false,
+					pathAliasConflict: packageConfig?.pathAliasConflict ?? undefined,
+					pathAliasLocationIssue: packageConfig?.pathAliasLocationIssue ?? undefined,
+					undefinedVariableReferences: packageConfig?.undefinedVariableReferences ?? [],
+					issueKinds,
+					stalePaths: packageConfig?.stalePaths ?? [],
+					missingPaths: packageConfig?.missingPaths ?? [],
+					origin: packageConfig?.origin ?? null,
+					issues,
+					note: packageConfig
+						? (issues[0] ??
+							(packageConfig.enabled
+								? 'Package config was discovered and is enabled by default.'
+								: 'Package config was discovered with enable=false.'))
+						: 'No package config with this name was found for this Houdini install.'
+				};
+			});
 		})
 	);
 
@@ -895,14 +929,18 @@ async function scanInstall(
 	let health: InstallHealth = 'ready';
 
 	try {
-		const environment: NodeJS.ProcessEnv = { ...process.env, HFS: root };
+		const environment: NodeJS.ProcessEnv = {
+			...process.env,
+			HFS: root,
+			HOUDINI_PACKAGE_VERBOSE: '1'
+		};
 		delete environment.EDITOR;
 		const result = await execFileAsync(hconfig, [], {
 			cwd: root,
 			env: environment,
 			encoding: 'utf8',
 			maxBuffer: 1024 * 1024,
-			timeout: 10000,
+			timeout: 30000,
 			windowsHide: true
 		});
 		hconfigOutput = [result.stdout, result.stderr].filter(Boolean).join('\n');
@@ -926,7 +964,21 @@ async function scanInstall(
 
 	const userPreferences =
 		variables.HOUDINI_USER_PREF_DIR ?? path.join(os.homedir(), `houdini${identity.version}`);
-	const packageDirectories = packageRoots(root, userPreferences, identity.version, variables);
+	const packageDirectories = packageRoots(root, userPreferences, identity.version, {
+		...variables,
+		HSITE: variables.HSITE ?? process.env.HSITE ?? '',
+		HOUDINI_PACKAGE_DIR: variables.HOUDINI_PACKAGE_DIR ?? process.env.HOUDINI_PACKAGE_DIR ?? ''
+	});
+	for (const match of (hconfigExpandedOutput || hconfigOutput || '').matchAll(
+		/^Loading: (.+\.json)\s*$/gim
+	)) {
+		const directory = path.dirname(path.normalize(match[1].trim()));
+		if (
+			path.isAbsolute(directory) &&
+			!packageDirectories.some((r) => sourcePathKey(r.directory) === sourcePathKey(directory))
+		)
+			packageDirectories.push({ directory, origin: 'unknown' });
+	}
 	const packages = options.skipPackages
 		? new Map<string, PackageConfig>()
 		: await readPackageConfigs(packageDirectories, identity.version, variables, gitCache, {
@@ -972,7 +1024,7 @@ async function scanInstall(
 	return { install, packages };
 }
 
-async function readPackageConfigs(
+export async function readPackageConfigs(
 	packageDirectories: Array<{ directory: string; origin: PackageOrigin }>,
 	version: string,
 	variables: Record<string, string>,
@@ -984,11 +1036,15 @@ async function readPackageConfigs(
 	for (const { directory, origin } of packageDirectories) {
 		for (const entry of await directoryEntries(directory)) {
 			if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
-			if (origin === 'site' && !sitePackageApplies(entry.name, version)) continue;
+			if (
+				origin === 'site' &&
+				path.basename(directory) === 'sidefx_packages' &&
+				!sitePackageApplies(entry.name, version)
+			)
+				continue;
 
 			const packagePath = path.join(directory, entry.name);
-			const pluginId = packageId(entry.name);
-			if (options.pluginIds && !options.pluginIds.has(pluginId)) continue;
+
 			let parsed: Record<string, unknown> | undefined;
 			let error: string | undefined;
 
@@ -1014,7 +1070,31 @@ async function readPackageConfigs(
 				.filter(({ source }) => !source.exists && isManagedHpmPath(source.path, parsed))
 				.map(({ source }) => source.path);
 			const visibleSources = sourceRecords.filter((source) => !stalePaths.includes(source.path));
-			const git = inspectedSources.find(({ metadata }) => metadata)?.metadata ?? null;
+			const gitSource = inspectedSources.find(({ metadata }) => metadata);
+			const git = gitSource?.metadata ?? null;
+			const repo = git?.repositoryUrl;
+			const pluginId = repo ? 'repo:' + repo.toLowerCase() : packageId(entry.name);
+			if (options.pluginIds && !options.pluginIds.has(pluginId)) continue;
+			const decision = evaluateEnable(parsed?.enable, variables);
+			const key = sourcePathKey(packagePath);
+			const native = options.log
+				?.split(/\r?\n/)
+				.filter(
+					(l) =>
+						/^(Loading|Processing): /.test(l) &&
+						sourcePathKey(l.slice(l.indexOf(': ') + 2).trim()) === key
+				);
+			const processed = native?.some((l) => l.startsWith('Processing:'));
+			const reportedDisabled = options.log?.includes(
+				'Package ' + path.basename(entry.name, '.json') + ' will be disabled.'
+			);
+			const enabled = reportedDisabled
+				? false
+				: decision === false
+					? false
+					: native?.length
+						? !!processed
+						: decision;
 			const paths = visibleSources.map((source) => source.path);
 			const existingPaths = visibleSources
 				.filter((source) => source.exists)
@@ -1037,7 +1117,7 @@ async function readPackageConfigs(
 			const resolvedCommit = reconciliation.resolvedCommit;
 			const payloadPath =
 				git && existingPaths.length
-					? path.normalize(existingPaths[0])
+					? path.normalize(gitSource!.source.path)
 					: typeof hpmMetadata?.resolvedPath === 'string' && hpmMetadata.resolvedPath.trim()
 						? path.normalize(hpmMetadata.resolvedPath)
 						: null;
@@ -1093,7 +1173,9 @@ async function readPackageConfigs(
 					sources: visibleSources,
 					stalePaths
 				},
-				enabled: parsed?.enable !== false,
+				enabled: enabled === true,
+				conditional: parsed?.enable !== undefined && typeof parsed.enable !== 'boolean',
+				undetermined: enabled === undefined,
 				valid: !error,
 				packagePath,
 				origin,
@@ -1129,86 +1211,10 @@ async function readPackageConfigs(
 				error
 			};
 
-			const existing = packages.get(pluginId);
-			packages.set(
-				pluginId,
-				existing ? mergePackageConfigs(existing, packageConfig) : packageConfig
-			);
+			packages.set(key, packageConfig);
 		}
 	}
-
 	return packages;
-}
-
-function mergePackageConfigs(left: PackageConfig, right: PackageConfig): PackageConfig {
-	const paths = uniqueStrings([...left.paths, ...right.paths]);
-	const existingPaths = uniqueStrings([...left.existingPaths, ...right.existingPaths]);
-	const missingPaths = uniqueStrings([...left.missingPaths, ...right.missingPaths]);
-	const stalePaths = uniqueStrings([...left.stalePaths, ...right.stalePaths]);
-	const sources = mergePluginSources([...left.sources, ...right.sources]);
-	const error = [left.error, right.error].filter(Boolean).join('; ') || undefined;
-	const pathAliasConflict = mergePathAliasConflicts(
-		left.pathAliasConflict,
-		right.pathAliasConflict
-	);
-	const pathAliasLocationIssue = mergePathAliasLocationIssues(
-		left.pathAliasLocationIssue,
-		right.pathAliasLocationIssue
-	);
-	const undefinedVariableReferences = uniqueStrings([
-		...(left.undefinedVariableReferences ?? []),
-		...(right.undefinedVariableReferences ?? [])
-	]);
-	const issueKinds = packageConfigIssueKinds({
-		valid: left.valid && right.valid,
-		error,
-		stalePaths,
-		missingPaths,
-		existingPaths,
-		usesLegacyPath: left.usesLegacyPath || right.usesLegacyPath,
-		pathAliasConflict,
-		pathAliasLocationIssue,
-		undefinedVariableReferences
-	});
-
-	return {
-		...left,
-		plugin: mergePluginRecords(left.plugin, right.plugin),
-		enabled: left.enabled || right.enabled,
-		valid: left.valid && right.valid,
-		origin:
-			left.origin === 'install' || left.origin === 'site'
-				? left.origin
-				: right.origin === 'install' || right.origin === 'site'
-					? right.origin
-					: left.origin,
-		paths,
-		existingPaths,
-		missingPaths,
-		stalePaths,
-		resolvedVersion: left.resolvedVersion ?? right.resolvedVersion ?? null,
-		resolvedCommit: left.resolvedCommit ?? right.resolvedCommit ?? null,
-		payloadPath: left.payloadPath ?? right.payloadPath ?? null,
-		hpmMetadataStale: left.hpmMetadataStale || right.hpmMetadataStale,
-		hpmMetadataInvalid: left.hpmMetadataInvalid || right.hpmMetadataInvalid,
-		hpmMetadataIssues: uniqueStrings([
-			...(left.hpmMetadataIssues ?? []),
-			...(right.hpmMetadataIssues ?? [])
-		]),
-		hpmMetadataSource:
-			left.hpmMetadataSource === 'git' || right.hpmMetadataSource === 'git'
-				? 'git'
-				: left.hpmMetadataSource === 'hpm' || right.hpmMetadataSource === 'hpm'
-					? 'hpm'
-					: 'unknown',
-		usesLegacyPath: left.usesLegacyPath || right.usesLegacyPath,
-		pathAliasConflict,
-		pathAliasLocationIssue,
-		undefinedVariableReferences,
-		issueKinds,
-		sources,
-		error
-	};
 }
 
 export function mergePluginRecords(left: PluginRecord, right: PluginRecord): PluginRecord {
@@ -1335,7 +1341,12 @@ export function packageRoots(
 		{ directory: path.join(path.dirname(root), 'sidefx_packages'), origin: 'site' as const }
 	];
 
-	for (const directory of splitHoudiniPath(variables.HOUDINI_PACKAGE_PATH, variables)) {
+	if (variables.HSITE)
+		roots.push({
+			directory: path.join(variables.HSITE, 'houdini' + version, 'packages'),
+			origin: 'site'
+		});
+	for (const directory of splitHoudiniPath(variables.HOUDINI_PACKAGE_DIR, variables)) {
 		roots.push({ directory, origin: directory.includes('sidefx_packages') ? 'site' : 'unknown' });
 	}
 
@@ -1363,17 +1374,37 @@ export function resolvePackagePathEntries(
 	variables: Record<string, string>,
 	packageDirectory: string
 ): Array<{ raw: string; resolved: string }> {
-	const packageVariables = {
+	const packageVariables: Record<string, string> = {
 		...variables,
-		...packageEnvironment(value.env),
 		HOUDINI_PACKAGE_PATH: packageDirectory
 	};
+	const env: Record<string, string[]> = {};
+	for (const row of Array.isArray(value.env) ? value.env : [value.env]) {
+		if (!isRecord(row)) continue;
+		for (const [name, raw] of Object.entries(
+			typeof row.var === 'string' ? { [row.var]: row.value } : row
+		)) {
+			const entries = stringValues(raw, packageVariables).map((v) =>
+				expandPackagePath(v, packageVariables)
+			);
+			if (!entries.length) continue;
+			const method = isRecord(raw) ? raw.method : undefined;
+			const prior = env[name] ?? [];
+			env[name] =
+				method === 'append'
+					? [...prior, ...entries]
+					: method === 'replace'
+						? entries
+						: [...entries, ...prior];
+			packageVariables[name] = env[name].join(pathDelimiter);
+		}
+	}
 	const rawPaths = [
-		...stringValues(value.path),
-		...stringValues(value.hpath),
-		...stringValues(value.HOUDINI_PATH)
+		...stringValues(value.path, packageVariables),
+		...stringValues(value.hpath, packageVariables),
+		...stringValues(value.HOUDINI_PATH, packageVariables)
 	];
-	const env = packageEnvironmentValues(value.env);
+
 	for (const key of ['HOUDINI_PATH', 'HOUDINI_OTLSCAN_PATH', 'HOUDINI_TOOLBAR_PATH']) {
 		rawPaths.push(...(env[key] ?? []));
 	}
@@ -1423,6 +1454,7 @@ export function resolvePackageTargetStatus(
 		| undefined
 ): HoudiniDiscoveryResponse['targets'][number]['status'] {
 	if (!packageConfig) return 'missing';
+	if ('undetermined' in packageConfig && packageConfig.undetermined) return 'warning';
 	if (!packageConfig.valid) return 'warning';
 	if (packageConfig.missingPaths.length && !packageConfig.existingPaths.length) return 'missing';
 	if (packageConfig.stalePaths?.length && !packageConfig.existingPaths.length) return 'missing';
@@ -1447,31 +1479,6 @@ export function findUndefinedVariableReferences(
 		.filter((reference) => !recognizedVariables.has(reference))
 		.filter((reference) => !hasJsonKey(value, reference))
 		.sort((left, right) => left.localeCompare(right));
-}
-
-function mergePathAliasConflicts(
-	left: PackagePathAliasConflict | null,
-	right: PackagePathAliasConflict | null
-): PackagePathAliasConflict | null {
-	if (!left) return right;
-	if (!right) return left;
-	return {
-		hpathUsedAsVariable: left.hpathUsedAsVariable || right.hpathUsedAsVariable,
-		houdiniPathUsedAsVariable: left.houdiniPathUsedAsVariable || right.houdiniPathUsedAsVariable
-	};
-}
-
-function mergePathAliasLocationIssues(
-	left: PackagePathAliasLocationIssue | null,
-	right: PackagePathAliasLocationIssue | null
-): PackagePathAliasLocationIssue | null {
-	if (!left) return right;
-	if (!right) return left;
-	const merged = {
-		hpath: left.hpath || right.hpath,
-		houdiniPath: left.houdiniPath || right.houdiniPath
-	};
-	return merged.hpath || merged.houdiniPath ? merged : null;
 }
 
 function hasJsonKey(value: unknown, key: string): boolean {
@@ -1499,36 +1506,14 @@ function collectVariableReferences(value: unknown, references: Set<string>): voi
 	}
 }
 
-function packageEnvironment(value: unknown): Record<string, string> {
-	return Object.fromEntries(
-		Object.entries(packageEnvironmentValues(value)).map(([key, values]) => [
-			key,
-			values.join(pathDelimiter)
-		])
-	);
-}
-
-function packageEnvironmentValues(value: unknown): Record<string, string[]> {
-	const environment: Record<string, string[]> = {};
-	const entries = Array.isArray(value) ? value : isRecord(value) ? [value] : [];
-
-	for (const entry of entries) {
-		if (!isRecord(entry)) continue;
-		for (const [key, rawValue] of Object.entries(entry)) {
-			const values = stringValues(rawValue);
-			if (values.length) environment[key] = values;
-		}
-	}
-
-	return environment;
-}
-
-function stringValues(value: unknown): string[] {
+function stringValues(value: unknown, variables: Record<string, string>): string[] {
 	if (typeof value === 'string') return [value];
-	if (Array.isArray(value))
-		return value.filter((entry): entry is string => typeof entry === 'string');
-	if (isRecord(value)) return stringValues(value.value);
-	return [];
+	if (Array.isArray(value)) return value.flatMap((item) => stringValues(item, variables));
+	if (!isRecord(value)) return [];
+	if ('value' in value) return stringValues(value.value, variables);
+	return Object.entries(value).flatMap(([condition, entry]) =>
+		conditionMatches(condition, variables) ? stringValues(entry, variables) : []
+	);
 }
 
 export function shouldWarnForLegacyPath(version: string, value: Record<string, unknown>): boolean {
@@ -1546,10 +1531,12 @@ function expandPackagePath(value: string, variables: Record<string, string>): st
 	let expanded = value.trim();
 
 	for (let pass = 0; pass < 8; pass += 1) {
-		const next = expanded.replace(
-			/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)|%([A-Za-z_][A-Za-z0-9_]*)%/g,
-			(match, braced, dollar, percent) => variables[braced ?? dollar ?? percent] ?? match
-		);
+		const next = expanded
+			.replace(/\$\{(\w+)-([^{}]*)\}/g, (_, name, fallback) => variables[name] ?? fallback)
+			.replace(
+				/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)|%([A-Za-z_][A-Za-z0-9_]*)%/g,
+				(match, braced, dollar, percent) => variables[braced ?? dollar ?? percent] ?? match
+			);
 		if (next === expanded) break;
 		expanded = next;
 	}

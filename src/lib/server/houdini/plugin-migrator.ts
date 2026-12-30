@@ -1,12 +1,7 @@
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, copyFile, constants } from 'node:fs/promises';
 import path from 'node:path';
 import { scanHoudiniWorkspace } from './discovery.js';
-import {
-	readPackageValue,
-	safePackageFile,
-	writableUserPackageDirectory,
-	writePackageValue
-} from './plugin-actions.js';
+import { safePackageFile, writableUserPackageDirectory } from './plugin-actions.js';
 import type {
 	HoudiniPluginActionResponse,
 	HoudiniPluginMigrationRequest
@@ -27,9 +22,15 @@ export async function migratePluginConfigs(
 	let movedConfigs = 0;
 	for (const [index, plugin] of selectedPlugins.entries()) {
 		const source = request.sources[index];
-		const sourceTarget = current.targets.find(
-			(target) => target.pluginId === plugin.id && target.installId === source.sourceInstallId
+		const candidates = current.targets.filter(
+			(t) =>
+				t.pluginId === plugin.id &&
+				t.installId === source.sourceInstallId &&
+				(!source.packagePath || source.packagePath === t.packagePath)
 		);
+		if (candidates.length > 1)
+			throw Error('Multiple configs found. Duplicate the specific file in Configure.');
+		const sourceTarget = candidates[0];
 		if (!sourceTarget?.packagePath) continue;
 		const destinationInstallIds = source.destinationInstallIds?.length
 			? source.destinationInstallIds
@@ -37,7 +38,7 @@ export async function migratePluginConfigs(
 				? [request.destinationInstallId]
 				: [];
 		if (!destinationInstallIds.length) continue;
-		const packageValue = await readPackageValue(sourceTarget.packagePath);
+
 		const mode = source.mode ?? 'copy';
 		for (const destinationInstallId of destinationInstallIds) {
 			const selectedDestination = current.installs.find(
@@ -51,13 +52,26 @@ export async function migratePluginConfigs(
 			}
 			const packageDirectory = await writableUserPackageDirectory(selectedDestination);
 			await mkdir(packageDirectory, { recursive: true });
-			await writePackageValue(
-				path.join(
-					packageDirectory,
-					safePackageFile(sourceTarget.packageFile || plugin.packageFile)
-				),
-				packageValue
+			const destination = path.join(
+				packageDirectory,
+				safePackageFile(sourceTarget.packageFile || plugin.packageFile)
 			);
+			if (
+				path.resolve(destination).toLowerCase() ===
+				path.resolve(sourceTarget.packagePath).toLowerCase()
+			)
+				throw Error('Both builds share the same config. Nothing was moved.');
+			if (
+				current.targets.some(
+					(t) =>
+						t.pluginId === plugin.id &&
+						t.installId === destinationInstallId &&
+						t.packagePath &&
+						t.enabled !== false
+				)
+			)
+				throw Error('Destination already has an active config. Use Configure to switch versions.');
+			await copyFile(sourceTarget.packagePath, destination, constants.COPYFILE_EXCL);
 			copiedConfigs += 1;
 		}
 		if (mode === 'move') {

@@ -25,6 +25,8 @@ export type ActivationTarget = {
 	pluginId: string;
 	installId: string;
 	status: ActivationStatus;
+	enabled?: boolean;
+	conditional?: boolean;
 	artifactVersion: string | null;
 	resolvedVersion?: string | null;
 	resolvedCommit?: string | null;
