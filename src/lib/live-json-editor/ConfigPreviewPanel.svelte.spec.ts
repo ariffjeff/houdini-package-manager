@@ -194,6 +194,9 @@ describe('ConfigPreviewPanel.svelte', () => {
 		await page.getByRole('checkbox', { name: 'Show diff' }).click();
 		await expect.element(page.getByText('"path": "old"')).toBeInTheDocument();
 		const editor = page.getByRole('textbox', { name: 'Corrected package manifest JSON' });
+		const right = document.querySelector('.config-editable-diff .config-code-preview')!;
+		expect(right.querySelector('.json-token-key')?.textContent).toContain('hpath');
+		expect(right.querySelector('.json-token-string')?.textContent).toContain('new');
 		const editedPreview = preview.replace('"new"', '"custom"');
 		await editor.fill(editedPreview);
 

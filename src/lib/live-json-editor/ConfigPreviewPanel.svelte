@@ -367,6 +367,49 @@
 	}
 </script>
 
+{#snippet editableJson()}
+	<div class="config-editable-code" style:height={`${previewHeight}px`}>
+		<pre
+			class="config-code-preview"
+			aria-hidden="true"
+			{@attach attachCodePreview}
+			{@attach (node) =>
+				syncPreviewHeight(
+					node,
+					previewHeight
+				)}>{#each previewTokenRuns(previewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
+					class={[
+						token.className,
+						token.lockedRange ? 'config-locked-token' : '',
+						token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
+						isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
+					]}
+					data-tooltip={token.errorRange?.description}
+					role="presentation"
+					onpointerenter={() => {
+						if (token.lockedRange) onLockedRangeHover?.(token.lockedRange);
+						else handleErrorPointerEnter(token.errorRange);
+					}}
+					onpointerleave={() => {
+						if (token.lockedRange) onLockedRangeHover?.(null);
+						else handleErrorPointerLeave(token.errorRange);
+					}}>{token.text}</span
+				>{/each}</pre>
+		<textarea
+			class="config-code-editor"
+			aria-label="Corrected package manifest JSON"
+			value={previewText}
+			onbeforeinput={rejectLockedEdit}
+			oninput={commitEditorText}
+			onpointermove={handleEditorPointerMove}
+			onpointerleave={clearLockedRangeHover}
+			onscroll={syncCodeScroll}
+			disabled={editorDisabled}
+			spellcheck="false"
+			{@attach (node) => syncPreviewHeight(node, previewHeight)}></textarea>
+	</div>
+{/snippet}
+
 <div
 	class={[
 		'config-preview-panel mb-2',
@@ -538,59 +581,10 @@
 					{/each}
 				</pre>
 			</div>
-			<textarea
-				class="config-diff-editor"
-				aria-label="Corrected package manifest JSON"
-				value={previewText}
-				onbeforeinput={rejectLockedEdit}
-				oninput={commitEditorText}
-				onpointermove={handleEditorPointerMove}
-				onpointerleave={clearLockedRangeHover}
-				disabled={editorDisabled}
-				spellcheck="false"
-				{@attach (node) => syncPreviewHeight(node, previewHeight)}></textarea>
+			{@render editableJson()}
 		</div>
 	{:else if editable}
-		<div class="config-editable-code" style:height={`${previewHeight}px`}>
-			<pre
-				class="config-code-preview"
-				aria-hidden="true"
-				{@attach attachCodePreview}
-				{@attach (node) =>
-					syncPreviewHeight(
-						node,
-						previewHeight
-					)}>{#each previewTokenRuns(previewText || '(empty)') as token, tokenIndex (tokenIndex)}<span
-						class={[
-							token.className,
-							token.lockedRange ? 'config-locked-token' : '',
-							token.errorRange ? `config-error-token config-error-${token.errorRange.kind}` : '',
-							isErrorRangeHighlighted(token.errorRange) ? 'hpm-controller-highlight' : ''
-						]}
-						data-tooltip={token.errorRange?.description}
-						role="presentation"
-						onpointerenter={() => {
-							if (token.lockedRange) onLockedRangeHover?.(token.lockedRange);
-							else handleErrorPointerEnter(token.errorRange);
-						}}
-						onpointerleave={() => {
-							if (token.lockedRange) onLockedRangeHover?.(null);
-							else handleErrorPointerLeave(token.errorRange);
-						}}>{token.text}</span
-					>{/each}</pre>
-			<textarea
-				class="config-code-editor"
-				aria-label="Corrected package manifest JSON"
-				value={previewText}
-				onbeforeinput={rejectLockedEdit}
-				oninput={commitEditorText}
-				onpointermove={handleEditorPointerMove}
-				onpointerleave={clearLockedRangeHover}
-				onscroll={syncCodeScroll}
-				disabled={editorDisabled}
-				spellcheck="false"
-				{@attach (node) => syncPreviewHeight(node, previewHeight)}></textarea>
-		</div>
+		{@render editableJson()}
 	{:else if !showDiff}
 		<pre
 			class="config-plain-preview"
@@ -938,7 +932,7 @@
 	}
 
 	.config-preview-panel-fill-height .config-editable-diff .config-diff-pane,
-	.config-preview-panel-fill-height .config-editable-diff .config-diff-editor {
+	.config-preview-panel-fill-height .config-editable-diff .config-editable-code {
 		min-height: 0;
 		height: 100% !important;
 		max-height: none;
@@ -949,8 +943,7 @@
 		outline-offset: -2px;
 	}
 
-	.config-preview-panel-locked .config-code-editor,
-	.config-preview-panel-locked .config-diff-editor {
+	.config-preview-panel-locked .config-code-editor {
 		cursor: not-allowed;
 	}
 
@@ -963,7 +956,7 @@
 	}
 
 	.config-editable-diff .config-diff-pane,
-	.config-editable-diff .config-diff-editor {
+	.config-editable-diff .config-editable-code {
 		min-width: 0;
 		min-height: 0;
 		height: 100%;
@@ -976,10 +969,9 @@
 		background: rgba(255, 255, 255, 0.018);
 	}
 
-	.config-editable-diff .config-diff-editor {
+	.config-editable-diff .config-code-editor {
 		resize: none;
-		background: rgba(0, 0, 0, 0.08);
-		caret-color: var(--text);
+		background: transparent;
 	}
 
 	.config-editable-diff .config-diff-layer {
