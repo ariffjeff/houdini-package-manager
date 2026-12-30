@@ -53,8 +53,18 @@ export type WorkspaceInfo = {
 	versions: StoredVersion[];
 	canUndo: boolean;
 };
+export type RevisionChoice = {
+	ref: string;
+	kind: 'Tag' | 'Branch' | 'Commit';
+	sha: string;
+	summary?: string;
+};
 export type WorkspaceRequest =
-	| { action: 'info' | 'undo' }
+	| { action: 'refs'; repository: string }
+	| { action: 'choose-folder'; initial?: string }
+	| { action: 'inventory' }
+	| { action: 'info'; light?: boolean }
+	| { action: 'undo' }
 	| { action: 'settings'; root: string; automaticCleanup: boolean }
 	| {
 			action: 'revision';
@@ -67,6 +77,9 @@ export type WorkspaceRequest =
 	  }
 	| { action: 'review' | 'apply'; drafts: PackageDraft[]; digest?: string };
 export type WorkspaceResponse = {
+	choices?: RevisionChoice[];
+	folder?: string;
+	versions?: StoredVersion[];
 	info?: WorkspaceInfo;
 	review?: PackageReview;
 	revision?: Revision;

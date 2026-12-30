@@ -268,3 +268,36 @@ export async function githubRevision(input: string, ref: string, fetcher: typeof
 	);
 	return { repository, commit: sha, files };
 }
+
+// Browsing is independent of preparing a draft. A repository with limited
+// API responses can still be opened with a known tag, branch or commit.
+export async function githubChoices(input: string, fetcher: typeof fetch = fetch) {
+	const repo = parseGithubRepositoryUrl(input);
+	type Ref = { name: string; commit: { sha: string } };
+	type Commit = { sha: string; commit: { message: string } };
+	const base = githubApiBase + repo.apiPath;
+	const results = await Promise.allSettled([
+		requestGithub<Ref[]>(base + '/tags?per_page=100', fetcher),
+		requestGithub<Ref[]>(base + '/branches?per_page=100', fetcher),
+		requestGithub<Commit[]>(base + '/commits?per_page=50', fetcher)
+	]);
+	const [tags, branches, commits] = results;
+	if (tags.status === 'rejected' && branches.status === 'rejected' && commits.status === 'rejected')
+		throw tags.reason;
+	return [
+		...(tags.status === 'fulfilled'
+			? tags.value.map((t) => ({ ref: t.name, kind: 'Tag' as const, sha: t.commit.sha }))
+			: []),
+		...(branches.status === 'fulfilled'
+			? branches.value.map((b) => ({ ref: b.name, kind: 'Branch' as const, sha: b.commit.sha }))
+			: []),
+		...(commits.status === 'fulfilled'
+			? commits.value.map((c) => ({
+					ref: c.sha,
+					kind: 'Commit' as const,
+					sha: c.sha,
+					summary: c.commit.message.split('\n')[0]
+				}))
+			: [])
+	];
+}

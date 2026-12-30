@@ -1,3 +1,5 @@
+import { githubChoices } from '../plugin-discovery/github.js';
+import { chooseFolder } from './choose-folder.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { mkdir, lstat, rename, writeFile, unlink } from 'node:fs/promises';
@@ -78,6 +80,13 @@ export async function packageWorkspace(
 	request: WorkspaceRequest,
 	signal?: AbortSignal
 ): Promise<WorkspaceResponse> {
+	if (request.action === 'refs') return { choices: await githubChoices(request.repository) };
+	if (request.action === 'choose-folder') return { folder: await chooseFolder(request.initial) };
+	if (request.action === 'inventory') {
+		const snapshot = await loadHoudiniDiscoverySnapshot();
+		if (!snapshot) throw Error('Run a Library scan first.');
+		return { versions: await inventory(snapshot, await settings(snapshot)) };
+	}
 	if (busy) throw Error('Another package operation is in progress.');
 	busy = true;
 	try {
@@ -93,7 +102,12 @@ export async function packageWorkspace(
 		const undo = await optionalText(storagePath(undoFile));
 		if (request.action === 'settings' || request.action === 'info')
 			return {
-				info: { settings: prefs, versions: await inventory(current, prefs), canUndo: !!undo },
+				info: {
+					settings: prefs,
+					versions:
+						request.action === 'info' && request.light ? [] : await inventory(current, prefs),
+					canUndo: !!undo
+				},
 				discovery: current
 			};
 		if (request.action === 'undo') {

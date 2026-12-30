@@ -238,3 +238,22 @@ it('reads the manifest from the selected GitHub commit, preserves expressions an
 		hpath: '$TOOL'
 	});
 });
+
+it('lists named refs and recent commit subjects without loading a manifest', async () => {
+	const sha = 'b'.repeat(40);
+	vi.stubGlobal('fetch', async (url: string) => {
+		if (url.includes('/tags?')) return Response.json([{ name: 'v4.0', commit: { sha } }]);
+		if (url.includes('/branches?')) return Response.json([{ name: 'stable', commit: { sha } }]);
+		if (url.includes('/commits?'))
+			return Response.json([{ sha, commit: { message: 'Fix the shelf\n\nDetails' } }]);
+		throw Error('Unexpected download');
+	});
+	expect(
+		(await packageWorkspace({ action: 'refs', repository: 'https://github.com/example/Tool' }))
+			.choices
+	).toEqual([
+		{ ref: 'v4.0', kind: 'Tag', sha },
+		{ ref: 'stable', kind: 'Branch', sha },
+		{ ref: sha, kind: 'Commit', sha, summary: 'Fix the shelf' }
+	]);
+});
