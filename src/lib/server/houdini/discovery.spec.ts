@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	readPackageConfigs,
+	recordPackageToggle,
 	normalizeRepositoryUrl,
 	packageRoots,
 	parseHconfigOutput,
@@ -595,7 +596,7 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		await mkdir(packagesDirectory, { recursive: true });
 		await writeFile(
 			path.join(packagesDirectory, 'MOPS.json'),
-			JSON.stringify({ version: 'v1.10.0', path: pluginDirectory }),
+			JSON.stringify({ version: 'v1.10.0', hpath: pluginDirectory }),
 			'utf8'
 		);
 
@@ -656,6 +657,14 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		};
 		expect(persisted.version).toBe(1);
 		expect(persisted.cache.scannedInstalls[0].packages).toHaveLength(1);
+		const changed = await recordPackageToggle(
+			install.id,
+			path.join(packagesDirectory, 'MOPS.json'),
+			false,
+			'{"enable":false}'
+		);
+		expect(changed.targets[0].enabled).toBe(false);
+		expect((await loadHoudiniDiscoverySnapshot())?.targets[0].status).toBe('disabled');
 
 		await rm(directory, { recursive: true, force: true });
 	});

@@ -12,6 +12,8 @@ const childProcessMocks = vi.hoisted(() => ({
 }));
 
 const discoveryMocks = vi.hoisted(() => ({
+	loadHoudiniDiscoverySnapshot: vi.fn(),
+	recordPackageToggle: vi.fn(),
 	discoverHoudiniWorkspace: vi.fn(),
 	scanHoudiniWorkspace: vi.fn()
 }));
@@ -1381,10 +1383,10 @@ describe('Houdini plugin actions', () => {
 			stage: 'plugins',
 			pluginIds: [pluginId]
 		});
-		expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenNthCalledWith(2, {
-			stage: 'plugins',
-			pluginIds: [pluginId]
-		});
+		expect(discoveryMocks.scanHoudiniWorkspace).toHaveBeenCalledTimes(1);
+		expect(await readFile(houdini20Package, 'utf8')).toBe(
+			'{"path":"C:/plugins/AJTools","enable":false}\n'
+		);
 		expect(JSON.parse(await readFile(houdini19Package, 'utf8')).enable).toBe(true);
 		expect(JSON.parse(await readFile(houdini20Package, 'utf8')).enable).toBe(false);
 	});

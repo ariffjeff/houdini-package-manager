@@ -946,7 +946,7 @@
 			onRescanPluginConfigs={() => void rescanSelectedPluginConfigs()}
 			onRescanInstall={() => rescanSelectedInstall()}
 			onSyncGit={() => void syncSelectedPluginGit()}
-			onPluginAction={(request) => void runSelectedPluginAction(request)}
+			onPluginAction={runSelectedPluginAction}
 			onOpenTargetConfig={openTargetConfigDialog}
 			onOpenTargetIssueDetails={openTargetIssueDetails}
 			onOpenInstallDialog={openRemotePluginConfigure}

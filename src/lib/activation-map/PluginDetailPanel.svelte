@@ -92,6 +92,23 @@
 		onHconfigEvent: (event: { status: 'success' | 'error' | 'cancelled'; detail: string }) => void;
 	} = $props();
 
+	let toggling = $state<string | null>(null);
+	function pending(target: ActivationTarget) {
+		return (
+			!!target.packagePath && toggling === target.packagePath && pluginActionState === 'working'
+		);
+	}
+	async function toggle(
+		target: ActivationTarget,
+		request: Extract<PluginDetailAction, { action: 'set-enabled' }>
+	) {
+		toggling = target.packagePath;
+		try {
+			await onPluginAction(request);
+		} finally {
+			toggling = null;
+		}
+	}
 	function stopActionPropagation(event: MouseEvent) {
 		event.stopPropagation();
 	}
@@ -530,6 +547,7 @@
 											: ''
 									]}
 									aria-label={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin for ${currentInstall.label}`}
+									aria-busy={pending(target)}
 									data-tooltip={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin`}
 									disabled={isScanActive ||
 										pluginActionState === 'working' ||
@@ -540,7 +558,7 @@
 											void onOpenTargetConfig(currentInstall, target);
 											return;
 										}
-										void onPluginAction({
+										void toggle(target, {
 											action: 'set-enabled',
 											...(target.packagePath ? { packagePath: target.packagePath } : {}),
 											installId: currentInstall.id,
@@ -548,7 +566,11 @@
 										});
 									}}
 								>
-									{#if target.status === 'enabled'}
+									{#if pending(target)}<RefreshCw
+											class="action-icon animate-spin motion-reduce:animate-none"
+											size={18}
+											aria-hidden="true"
+										/>{:else if target.status === 'enabled'}
 										<Check class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
 									{:else}
 										<Square class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -900,13 +922,14 @@
 								: ''
 						]}
 						aria-label={`${target.status === 'enabled' ? 'Disable' : 'Enable'} ${targetPlugin?.name ?? target.pluginId} plugin for ${install.label}`}
+						aria-busy={pending(target)}
 						data-tooltip={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin`}
 						disabled={isScanActive ||
 							pluginActionState === 'working' ||
 							['warning', 'incompatible', 'missing'].includes(target.status)}
 						onclick={(event) => {
 							stopActionPropagation(event);
-							void onPluginAction({
+							void toggle(target, {
 								action: 'set-enabled',
 								...(target.packagePath ? { packagePath: target.packagePath } : {}),
 								installId: install.id,
@@ -915,7 +938,11 @@
 							});
 						}}
 					>
-						{#if target.status === 'enabled'}
+						{#if pending(target)}<RefreshCw
+								class="action-icon animate-spin motion-reduce:animate-none"
+								size={18}
+								aria-hidden="true"
+							/>{:else if target.status === 'enabled'}
 							<Check class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
 						{:else}
 							<Square class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />

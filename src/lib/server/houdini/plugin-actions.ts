@@ -3,9 +3,12 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
 	findMissingPackagePaths,
+	loadHoudiniDiscoverySnapshot,
+	recordPackageToggle,
 	resolvePackagePathEntries,
 	scanHoudiniWorkspace
 } from './discovery.js';
+import { changeKey, configObject } from '../../houdini/config-text.js';
 import { applyPackageConfigFixes } from '../../houdini/package-config-fixes.js';
 import type {
 	HoudiniInstall,
@@ -39,7 +42,12 @@ export async function runPluginAction(
 		throw new Error('An install id is required.');
 	}
 
-	const current = await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] });
+	const snapshot =
+		request.action === 'get-config' || request.action === 'open-config'
+			? await loadHoudiniDiscoverySnapshot()
+			: null;
+	const current =
+		snapshot ?? (await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] }));
 	const plugin = current.plugins.find((candidate) => candidate.id === request.pluginId);
 	if (!plugin) throw new Error(`Plugin ${request.pluginId} was not found in the discovery scan.`);
 
@@ -163,10 +171,15 @@ export async function runPluginAction(
 		)
 	)
 		throw Error('Switch versions in Configure to avoid activating two versions.');
-	await setPackageEnabled(target.packagePath, request.enabled);
+	const written = await setPackageEnabled(target.packagePath, request.enabled);
 	return {
 		message: `${plugin.name} ${request.enabled ? 'enabled' : 'disabled'} for the selected Houdini install.`,
-		discovery: await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] })
+		discovery: await recordPackageToggle(
+			request.installId,
+			target.packagePath,
+			request.enabled,
+			written
+		)
 	};
 }
 
@@ -516,12 +529,14 @@ function documentsPackageRoot(install: HoudiniInstall): string | null {
 		})?.path ?? null
 	);
 }
-async function setPackageEnabled(packagePath: string, enabled: boolean): Promise<void> {
-	const packageValue = await readPackageValue(packagePath);
+async function setPackageEnabled(packagePath: string, enabled: boolean) {
+	const original = await readFile(packagePath, 'utf8');
+	const packageValue = configObject(original);
 	if (packageValue.enable !== undefined && typeof packageValue.enable !== 'boolean')
 		throw Error('Use Configure to preserve this enable expression.');
-	packageValue.enable = enabled;
-	await writePackageValue(packagePath, packageValue);
+	const updated = changeKey(original, ['enable'], enabled);
+	await writeFile(packagePath, updated, 'utf8');
+	return updated;
 }
 async function openPath(target: string, mode: 'open' | 'reveal' = 'open'): Promise<void> {
 	let targetStats;

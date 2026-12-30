@@ -43,6 +43,7 @@ const hconfigName = isWindows ? 'hconfig.exe' : 'hconfig';
 export const hconfigKnownVariableNames = houdiniPredefinedVariableNames;
 
 type PackageConfig = {
+	signature?: string;
 	plugin: PluginRecord;
 	enabled: boolean;
 	conditional?: boolean;
@@ -80,6 +81,7 @@ type ScanInstallOptions = {
 };
 
 type PackageScanOptions = {
+	previous?: Map<string, PackageConfig>;
 	log?: string;
 	logCapturedAt?: string;
 	pluginIds?: Set<string>;
@@ -286,6 +288,37 @@ export async function loadHoudiniDiscoverySnapshot(): Promise<HoudiniDiscoveryRe
 	return buildDiscoveryResponse(discoveryCache, 'saved');
 }
 
+function configSignature(text: string) {
+	return createHash('sha256').update(text).digest('hex');
+}
+
+// Only the boolean enable flag changed. Preserve Git data, diagnostics and other files.
+export async function recordPackageToggle(
+	installId: string,
+	file: string,
+	enabled: boolean,
+	text: string
+) {
+	const base = await ensureDiscoveryCache();
+	const id = sourcePathKey(file);
+	const scans = base.scannedInstalls.map((row) => {
+		const before = row.packages.get(id);
+		if (row.install.id !== installId || !before) return row;
+		const packages = new Map(row.packages);
+		packages.set(id, { ...before, enabled, undetermined: false, signature: configSignature(text) });
+		return { ...row, packages };
+	});
+	return cacheAndBuild(
+		scans,
+		base.scannedAt,
+		base.diagnostics,
+		base.gitSyncedAt,
+		base.gitSyncedPluginIds,
+		base.gitSyncedAtByPluginId,
+		base.stageScannedAt
+	);
+}
+
 export async function clearHoudiniDiscoveryCache() {
 	discoveryCache = null;
 	await rm(discoverySnapshotPath(), { force: true });
@@ -479,6 +512,7 @@ async function discoverPluginsForInstalls(
 				gitCache,
 				{
 					pluginIds,
+					previous: pluginIds ? scanned.packages : undefined,
 					syncRemoteGit,
 					log: scanned.install.hconfigExpandedOutput || scanned.install.hconfigOutput,
 					logCapturedAt: scanned.install.hconfigOutputCapturedAt ?? scanned.install.scannedAt
@@ -1053,11 +1087,21 @@ export async function readPackageConfigs(
 
 			const packagePath = path.join(directory, entry.name);
 
+			let signature: string | undefined;
 			let parsed: Record<string, unknown> | undefined;
 			let error: string | undefined;
 
 			try {
-				const value: unknown = JSON.parse(await readFile(packagePath, 'utf8'));
+				const raw = await readFile(packagePath, 'utf8');
+				signature = configSignature(raw);
+				const prior = options.previous?.get(sourcePathKey(packagePath));
+				if (
+					prior?.signature === signature &&
+					options.pluginIds &&
+					!options.pluginIds.has(prior.plugin.id)
+				)
+					continue;
+				const value: unknown = JSON.parse(raw);
 				if (!isRecord(value)) throw new Error('Package JSON root must be an object.');
 				parsed = value;
 			} catch (caught) {
@@ -1158,6 +1202,7 @@ export async function readPackageConfigs(
 				...sourceRecords.map((source) => source.availableVersionDates ?? {})
 			);
 			const packageConfig: PackageConfig = {
+				signature,
 				plugin: {
 					id: pluginId,
 					name: repositoryNameFromUrl(git?.repositoryUrl) ?? formatPackageName(entry.name),
