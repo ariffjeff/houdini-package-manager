@@ -6,13 +6,15 @@
 	import { Download, FolderHeart, Pencil, Search, X } from '@lucide/svelte';
 	import type { ActivationTarget, PluginRecord } from '#lib/activation-map/types.ts';
 	import type { HoudiniInstall } from '#lib/houdini/types.ts';
-	import { setLibraryDiscoveryCache } from '#lib/library-state.svelte.ts';
+	import {
+		readLibraryDiscoveryCache,
+		setLibraryDiscoveryCache
+	} from '#lib/library-state.svelte.ts';
 	import {
 		fetchHoudiniDiscovery,
 		fetchHoudiniDiscoverySnapshot,
 		runHoudiniPluginAction
 	} from '#lib/houdini/client.ts';
-	import PluginInstallDialog from '#lib/plugin-install/PluginInstallDialog.svelte';
 	import type {
 		InstallDialogOptions,
 		InstallDialogPlugin,
@@ -74,7 +76,6 @@
 	});
 	let hpmPluginDestination = $derived.by(() => {
 		if (!pluginDiscoveryState.installCandidate) return '';
-		const candidate = pluginDiscoveryState.installCandidate;
 		const userPreferences = installs[0]?.userPreferences;
 		const pluginSlug = pluginDiscoveryState.installCandidate.repository
 			.toLowerCase()
@@ -96,7 +97,8 @@
 		loadingState = 'loading';
 		loadingError = '';
 		try {
-			const snapshot = await fetchHoudiniDiscoverySnapshot();
+			const cached = mode === 'discover' ? readLibraryDiscoveryCache() : null;
+			const snapshot = cached ?? (await fetchHoudiniDiscoverySnapshot());
 			const response = snapshot ?? (await fetchHoudiniDiscovery());
 			setDiscoveryState(response.installs, response.plugins, response.targets);
 			loadingState = 'ready';
@@ -655,27 +657,35 @@
 			{/each}
 		</div>
 	</nav>
-	{#key pluginDiscoveryState.activeInstallKey}
-		<PluginInstallDialog
-			plugin={installPlugin}
-			versions={installVersionOptions}
-			{installs}
-			{targets}
-			remoteSourceOptions={hpmPluginDestination ? [hpmPluginDestination] : []}
-			{hpmPluginDestination}
-			installState={pluginDiscoveryState.installState}
-			message={pluginDiscoveryState.installMessage}
-			presentation="page"
-			mode={pluginDiscoveryState.installCandidate?.mode ?? 'install'}
-			editContext={pluginDiscoveryState.installCandidate?.editContext}
-			initialConfigureState={pluginDiscoveryState.installCandidate?.configureState}
-			onClose={closeInstallDialog}
-			onCancel={cancelInstall}
-			onInstall={installCandidate}
-			onConfigureStateChange={persistConfigureState}
-			onModeChange={changeInstallCandidateMode}
-		/>
-	{/key}
+	{#await import('#lib/plugin-install/PluginInstallDialog.svelte')}
+		<p class="discovery-page-message" role="status">Opening installer…</p>
+	{:then { default: PluginInstallDialog }}
+		{#key pluginDiscoveryState.activeInstallKey}
+			<PluginInstallDialog
+				plugin={installPlugin}
+				versions={installVersionOptions}
+				{installs}
+				{targets}
+				remoteSourceOptions={hpmPluginDestination ? [hpmPluginDestination] : []}
+				{hpmPluginDestination}
+				installState={pluginDiscoveryState.installState}
+				message={pluginDiscoveryState.installMessage}
+				presentation="page"
+				mode={pluginDiscoveryState.installCandidate?.mode ?? 'install'}
+				editContext={pluginDiscoveryState.installCandidate?.editContext}
+				initialConfigureState={pluginDiscoveryState.installCandidate?.configureState}
+				onClose={closeInstallDialog}
+				onCancel={cancelInstall}
+				onInstall={installCandidate}
+				onConfigureStateChange={persistConfigureState}
+				onModeChange={changeInstallCandidateMode}
+			/>
+		{/key}
+	{:catch}
+		<p class="discovery-page-message" role="alert">
+			Could not load the installer. Reload this page to try again.
+		</p>
+	{/await}
 {/if}
 
 <style>

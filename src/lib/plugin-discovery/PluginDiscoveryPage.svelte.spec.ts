@@ -7,6 +7,7 @@ import type { PluginDiscoveryCandidate } from './types';
 import { persistInstallQueue, pluginDiscoveryState } from './discovery-state.svelte';
 import {
 	readLibraryDiscoveryCache,
+	setLibraryDiscoveryCache,
 	resetLibraryDiscoveryCache
 } from '#lib/library-state.svelte.ts';
 import PluginDiscoveryPage from './PluginDiscoveryPage.svelte';
@@ -153,6 +154,15 @@ describe('PluginDiscoveryPage.svelte install handoff', () => {
 		);
 	});
 
+	it('opens Discover from a loaded Library without another snapshot or scan', async () => {
+		setLibraryDiscoveryCache(discovery);
+		mocks.fetchHoudiniDiscoverySnapshot.mockClear();
+		mocks.fetchHoudiniDiscovery.mockClear();
+		render(PluginDiscoveryPage);
+		await expect.element(page.getByRole('heading', { name: 'Plugin Discovery' })).toBeVisible();
+		expect(mocks.fetchHoudiniDiscoverySnapshot).not.toHaveBeenCalled();
+		expect(mocks.fetchHoudiniDiscovery).not.toHaveBeenCalled();
+	});
 	it('shows a styled configure empty state with a Library link', async () => {
 		render(PluginDiscoveryPage, { mode: 'configure' });
 
