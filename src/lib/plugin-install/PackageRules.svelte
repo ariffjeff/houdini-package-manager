@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SearchPicker, { type Choice } from './SearchPicker.svelte';
 	import HoudiniCondition from '../houdini/HoudiniCondition.svelte';
 	import { changeKey } from '../houdini/config-text';
 	import { isObject, operationKeys } from '../houdini/package-evaluation';
@@ -13,11 +14,13 @@
 		config,
 		text,
 		versions,
+		loadPaths,
 		onchange
 	}: {
 		config: Record<string, unknown>;
 		text: string;
 		versions: string[];
+		loadPaths: Choice[];
 		onchange: (value: string) => void;
 	} = $props();
 	function entries() {
@@ -86,6 +89,22 @@
 	{#if entry}
 		{@const item = entry}
 		<code>{item.value}</code>
+		{#if loadPaths.length}
+			<SearchPicker
+				title="Entry folders"
+				trigger="Choose entry folder"
+				items={loadPaths}
+				selected={item.value}
+				onchoose={(choice) =>
+					onchange(
+						changeKey(
+							text,
+							item.options ? [...item.path, item.condition ?? 'value'] : item.path,
+							choice.value
+						)
+					)}
+			/>
+		{/if}
 		{#if item.condition}<p>Current condition</p>
 			<code>{item.condition}</code>
 			<button type="button" onclick={() => change(item, '')}>Make entry unconditional</button>{/if}

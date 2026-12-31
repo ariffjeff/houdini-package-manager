@@ -479,3 +479,31 @@ it('confirms removals once and unlocks a failed write without losing drafts', as
 	await expect.element(page.getByLabelText('Package filename')).toBeEnabled();
 	expect(api.mock.calls.at(-1)?.[0]).toMatchObject({ action: 'apply', digest: 'remove' });
 });
+
+it('offers the saved global HPM folder and preserves conditional entry metadata when choosing a folder', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"hpath":"$OLD"}');
+	await page.getByRole('button', { name: 'Choose load path' }).click();
+	await page.getByText('Global HPM folder').click();
+	await expect.element(page.getByLabelText('hpath', { exact: true })).toHaveValue('C:/plugins');
+	await input.fill(
+		JSON.stringify({
+			hpath: [{ "houdini_os == 'linux'": '$OLD', method: 'append', process_order: 3 }]
+		})
+	);
+	await page.getByText('Version and platform rules', { exact: true }).click();
+	await page.getByRole('combobox', { name: /Rule applies to/ }).selectOptions('["hpath",0]');
+	await page.getByRole('button', { name: 'Choose entry folder' }).click();
+	await page.getByText('C:/plugins/example/MOPS/versions/v1', { exact: true }).click();
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
+		hpath: [
+			{
+				"houdini_os == 'linux'": 'C:/plugins/example/MOPS/versions/v1',
+				method: 'append',
+				process_order: 3
+			}
+		]
+	});
+});

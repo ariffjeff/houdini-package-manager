@@ -750,16 +750,17 @@
 	>
 	<div class="package-config-card-list">
 		{#if pathGroupVisible && standalone}
+			{@const pathKey = destinationKeys.find((key) => typeof config[key] === 'string')}
 			<section class="package-config-card">
 				<strong>Load path</strong>
-				{#if typeof config.hpath === 'string'}
+				{#if pathKey}
 					<SearchPicker
 						title="Load paths"
 						trigger="Choose load path"
 						items={loadPaths}
-						selected={config.hpath}
+						selected={String(config[pathKey])}
 						disabled={disabled || !loadPaths.length}
-						onchoose={(item) => onChange?.({ ...config, hpath: item.value })}
+						onchoose={(item) => onChange?.({ ...config, [pathKey]: item.value })}
 					/>
 					<p class="package-config-hint">
 						{loadPaths.length
@@ -767,15 +768,16 @@
 							: 'Enter a path or variable. Scan Library or select a plugin to see available folders.'}
 					</p>
 					<label class="package-config-field"
-						><span>hpath</span><input
-							value={config.hpath}
+						><span>{pathKey}</span><input
+							value={String(config[pathKey])}
 							{disabled}
-							oninput={(e) => onChange?.({ ...config, hpath: e.currentTarget.value })}
+							oninput={(e) => onChange?.({ ...config, [pathKey]: e.currentTarget.value })}
 						/></label
 					>
 				{:else}
 					<p>
-						Use Version and platform rules for individual entries. Edit path arrays in Package JSON.
+						Use Version and platform rules to pick folders for individual entries. Edit arrays in
+						Package JSON.
 					</p>
 				{/if}
 			</section>

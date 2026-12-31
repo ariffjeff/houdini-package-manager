@@ -277,7 +277,7 @@
 					>Remove HPM metadata</button
 				>
 			{/if}
-			<PackageRules config={inspection.config} {text} {versions} {onchange} />
+			<PackageRules {loadPaths} config={inspection.config} {text} {versions} {onchange} />
 			<PackageConfigControls
 				standalone
 				{loadPaths}
