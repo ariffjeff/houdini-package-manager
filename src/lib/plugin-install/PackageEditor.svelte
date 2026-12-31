@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { diagnose } from './draft-health';
+	import { diagnose, legacyMetadataIssue } from './draft-health';
 	import { onMount, type Snippet } from 'svelte';
 	import { Activity, LoaderCircle, CircleCheck, CircleAlert } from '@lucide/svelte';
 	import type { Choice } from './SearchPicker.svelte';
@@ -295,28 +295,34 @@
 				!!(!inspection.config && !messages.includes(msg)) ||
 				(msg.startsWith('Missing folder · ') && !!pathKey && (!checked || !!checked.error))}
 			{@const fixed = !pending && !messages.includes(msg)}
-			<p class={{ repaired: fixed, pending }}>
-				{#if fixed}<CircleCheck aria-label="Fixed" size={16} />{:else}<CircleAlert
-						aria-label={pending ? 'Unchecked' : 'Open'}
-						size={16}
-					/>{/if}<span>{msg}</span>
-			</p>
-		{/each}
-		{#if inspection.config && 'path' in inspection.config && !('hpath' in inspection.config)}
-			<button type="button" disabled={locked} onclick={migratePath}>Replace path with hpath</button>
-		{/if}
-		{#if inspection.config && 'hpm' in inspection.config}
-			<button
-				type="button"
-				disabled={locked}
-				onclick={() => onchange(changeKey(text, ['hpm'], undefined))}>Remove HPM metadata</button
-			>
-		{/if}
-		{#if syntax?.fixed}<button
-				type="button"
-				disabled={locked}
-				onclick={() => syntax && onchange(syntax.text)}>Repair JSON syntax</button
-			>{/if}
+			<div class="issue-row">
+				<p class={{ repaired: fixed, pending }}>
+					{#if fixed}<CircleCheck aria-label="Fixed" size={16} />{:else}<CircleAlert
+							aria-label={pending ? 'Unchecked' : 'Open'}
+							size={16}
+						/>{/if}<span>{msg}</span>
+				</p>
+				{#if !pending && !fixed}{@const issue = inspection.issues.find((i) => i.message === msg)}
+					{#if issue?.code === 'deprecated-path' && inspection.config && 'path' in inspection.config && !('hpath' in inspection.config)}
+						<button type="button" disabled={locked} onclick={migratePath}
+							>Replace path with hpath</button
+						>
+					{/if}
+					{#if msg === legacyMetadataIssue && inspection.config && 'hpm' in inspection.config}
+						<button
+							type="button"
+							disabled={locked}
+							onclick={() => onchange(changeKey(text, ['hpm'], undefined))}
+							>Remove HPM metadata</button
+						>
+					{/if}
+					{#if issue?.code === 'invalid-json' && syntax?.fixed}<button
+							type="button"
+							disabled={locked}
+							onclick={() => syntax && onchange(syntax.text)}>Repair JSON syntax</button
+						>{/if}
+				{/if}
+			</div>{/each}
 	</section>
 {/snippet}
 <div class="editor">
@@ -443,6 +449,16 @@
 		padding: 0.85rem 0.25rem;
 		margin-top: 0.6rem;
 		overflow-wrap: anywhere;
+	}
+	.issue-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.35rem;
+	}
+	.issue-row button {
+		justify-self: start;
+		max-width: 100%;
+		margin-left: 0;
 	}
 	.issues p {
 		display: flex;

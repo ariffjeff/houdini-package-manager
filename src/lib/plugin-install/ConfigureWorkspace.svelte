@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { openSettingsDialog, settingsDialogState } from '../settings/settings-dialog.svelte';
+	import { slide } from 'svelte/transition';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
@@ -15,6 +16,7 @@
 		ArrowRight,
 		GitBranch,
 		CircleAlert,
+		CircleCheck,
 		LoaderCircle,
 		Check
 	} from '@lucide/svelte';
@@ -84,7 +86,8 @@
 	let applying = $state<string[]>([]);
 	let checking = $state(false);
 	function draftStatus(entry: PackageDraft) {
-		if (applying.includes(entry.id)) return checking ? 'Checking…' : 'Applying…';
+		if (applying.includes(entry.id))
+			return { busy: true, count: 0, label: checking ? 'Checking…' : 'Applying…' };
 		const changed =
 			!entry.source ||
 			entry.text !== entry.original ||
@@ -96,13 +99,17 @@
 			entry.remove || entry.downloadOnly
 				? 0
 				: (status?.messages.length ?? inspectPackageConfig(entry.text).issues.length);
-		return [
-			changed ? 'Unsaved' : '',
-			status?.checking ? 'Checking folders…' : '',
-			count ? count + ' ' + (count === 1 ? 'issue' : 'issues') : ''
-		]
-			.filter(Boolean)
-			.join(' · ');
+		return {
+			busy: status?.checking,
+			count,
+			label: [
+				changed ? 'Unsaved' : '',
+				status?.checking ? 'Checking folders…' : '',
+				count ? count + ' ' + (count === 1 ? 'issue' : 'issues') : ''
+			]
+				.filter(Boolean)
+				.join(' · ')
+		};
 	}
 	let writing = $derived(applying.length > 0);
 	let locked = $derived(!storage && applying.includes(active));
@@ -322,9 +329,14 @@
 		drafts.push(next);
 		select(next.id);
 	}
-	function discard(id: string) {
-		drafts = drafts.filter((d) => d.id !== id);
-		select(drafts[0]?.id ?? '');
+	function removeDrafts(ids: string[]) {
+		const index = drafts.findIndex((d) => d.id === active);
+		drafts = drafts.filter((d) => !ids.includes(d.id));
+		if (ids.includes(active)) {
+			const next = drafts[Math.min(index, drafts.length - 1)]?.id ?? '';
+			if (storage) active = next;
+			else select(next);
+		}
 	}
 	function repoForm(url: string, options: string[] = [], initial = '') {
 		select('');
@@ -515,8 +527,7 @@
 			checking = false;
 			const result = await workspace({ action: 'apply', drafts: batch, digest });
 			if (result.discovery) setLibraryDiscoveryCache(result.discovery);
-			drafts = drafts.filter((d) => !batch.some((b) => b.id === d.id));
-			if (applying.includes(active) && !storage) select(drafts[0]?.id ?? '');
+			removeDrafts(applying);
 			message = result.message ?? 'Applied';
 			recordActivityEvent(
 				{
@@ -731,9 +742,25 @@
 		<fieldset class="body" disabled={!!busy}>
 			<div class="columns">
 				<aside>
+					<button class="create" onclick={() => add()}><Plus /> Blank config</button>
+					<button class="create" onclick={() => repoForm('')}><GitBranch /> From GitHub</button>
+					<a href={resolve('discover')}>Discover plugins <ArrowRight /></a>
+					<SearchPicker
+						title="Package files"
+						trigger={'Open config (' + existing.length + ')'}
+						items={fileChoices}
+						selected={draft?.source}
+						disabled={!existing.length}
+						onchoose={(item) => job('Opening config', () => editFile(item.value))}
+					/>
 					<h2>Drafts <span>{drafts.length}</span></h2>
-					{#if drafts.length}<div class="draft-list">
-							{#each drafts as entry (entry.id)}
+					<div class="draft-list">
+						{#each drafts as entry (entry.id)}{@const status = draftStatus(entry)}
+							<div
+								out:slide={{
+									duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160
+								}}
+							>
 								<button
 									class="item"
 									aria-pressed={!storage && entry.id === active}
@@ -746,19 +773,17 @@
 													? 'Edit'
 													: (entry.revision?.ref ?? 'New')}
 											{entry.scopes.join(', ')}</small
-										><small aria-live="polite"
-											>{#if entry.id === active && !entry.remove && !entry.downloadOnly && readStatus?.().checking}<LoaderCircle
+										><small aria-live="polite">{status.label}</small></span
+									>
+									{#if (!entry.remove && !entry.downloadOnly) || status.busy}<span
+											class={['card-health', { problem: status.count > 0 }]}
+											>{#if status.busy}<LoaderCircle
 													class="card-spinner"
-													size={13}
-												/>{/if}{draftStatus(entry)}</small
-										></span
-									></button
-								>
-							{/each}
-						</div>{/if}
-					<button class="create" onclick={() => add()}><Plus /> Blank config</button>
-					<button class="create" onclick={() => repoForm('')}><GitBranch /> From GitHub</button>
-					<a href={resolve('discover')}>Discover plugins <ArrowRight /></a>
+												/>{:else if status.count}<CircleAlert />{:else}<CircleCheck />{/if}</span
+										>{/if}
+								</button>
+							</div>{/each}
+					</div>
 					{#if pluginDiscoveryState.installQueue.length}
 						<h2>Staged from Discover</h2>
 						{#each pluginDiscoveryState.installQueue as candidate (candidate.id)}
@@ -776,16 +801,6 @@
 							</div>
 						{/each}
 					{/if}
-					<h2>Existing files</h2>
-					<SearchPicker
-						title="Package files"
-						trigger={'Open config (' + existing.length + ')'}
-						items={fileChoices}
-						selected={draft?.source}
-						disabled={!existing.length}
-						onchoose={(item) => job('Opening config', () => editFile(item.value))}
-					/>
-					{#if !existing.length}<p>No user configs found.</p>{/if}
 					{#if issuePanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render issuePanel()}{/if}
 				</aside>
 				<fieldset class="main" disabled={locked} aria-busy={locked}>
@@ -936,7 +951,7 @@
 												if (
 													window.confirm('Discard this draft? Files on disk will stay unchanged.')
 												)
-													discard(d.id);
+													removeDrafts([d.id]);
 											}}><Trash2 /> Discard</button
 										>
 									</div>
@@ -1305,10 +1320,29 @@
 		padding: 3px;
 		margin: -3px;
 	}
+	.draft-list .item {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		width: 100%;
+		padding: 0.5rem 0.6rem;
+	}
+	.card-health {
+		display: grid;
+		place-items: center;
+		align-self: stretch;
+		border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+		padding-left: 0.5rem;
+	}
+	.item[aria-pressed='false'] .card-health {
+		color: var(--hpm-success-text, #51c7a1);
+	}
+	.item[aria-pressed='false'] .card-health.problem {
+		color: var(--accent-orange);
+	}
 	.item :global(.card-spinner) {
 		display: inline-block;
 		vertical-align: middle;
-		margin-right: 0.3rem;
+
 		animation: card-spin 0.9s linear infinite;
 	}
 	@keyframes card-spin {

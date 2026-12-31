@@ -4,6 +4,7 @@ import { inspectPackageConfig } from '../houdini/package-ingester';
 import { fullVersion, evaluateEnable } from '../houdini/activation';
 import type { HoudiniInstall } from '../houdini/types';
 import { runHoudiniPluginAction } from '../houdini/client';
+export const legacyMetadataIssue = 'This file contains legacy HPM metadata. New configs omit it.';
 export function diagnose(
 	text: string,
 	inspection: ReturnType<typeof inspectPackageConfig>,
@@ -14,8 +15,7 @@ export function diagnose(
 ) {
 	const list = inspection.issues.map((i) => i.message);
 	if (!inspection.config) return list;
-	if ('hpm' in inspection.config)
-		list.push('This file contains legacy HPM metadata. New configs omit it.');
+	if ('hpm' in inspection.config) list.push(legacyMetadataIssue);
 	const refs = findConfigErrorRanges(text, result.variables).filter((r) => r.kind === 'variable');
 	for (const ref of refs) list.push(ref.description);
 	if (enabled !== false) {

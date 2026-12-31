@@ -99,6 +99,7 @@
 		/>{/if}</button
 >
 <dialog
+	closedby="any"
 	{@attach (node) => {
 		dialog = node;
 	}}

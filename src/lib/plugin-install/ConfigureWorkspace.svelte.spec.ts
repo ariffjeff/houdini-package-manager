@@ -629,3 +629,27 @@ it('opens issues before review finishes and respects cancellation', async () => 
 	await expect.element(dialog).not.toBeInTheDocument();
 	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
 });
+
+it('selects the next neighbor on discard and the previous neighbor after applying the last draft', async () => {
+	const drafts = ['A', 'B', 'C'].map((id) => ({
+		id,
+		file: id + '.json',
+		name: id,
+		scopes: ['21.0'],
+		text: '{"enable":true}',
+		original: '{"enable":true}'
+	}));
+	localStorage.setItem('hpm.package-drafts.v2', JSON.stringify({ active: 'B', drafts }));
+	const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+	try {
+		render(ConfigureWorkspace);
+		await page.getByRole('button', { name: 'Discard' }).click();
+		const field = page.getByLabelText('Package filename');
+		await expect.element(field).toHaveValue('C.json');
+		await page.getByRole('button', { name: 'Apply changes' }).click();
+		await expect.element(field).toHaveValue('A.json');
+		await expect.element(page.getByRole('button', { name: /C\.json/ })).not.toBeInTheDocument();
+	} finally {
+		confirm.mockRestore();
+	}
+});
