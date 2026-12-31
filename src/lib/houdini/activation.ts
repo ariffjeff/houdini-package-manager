@@ -37,6 +37,9 @@ export function intersectEnable(rule: unknown, scopes: string[]) {
 	if (rule === undefined || rule === true) return condition;
 	return combine(rule, 'and', condition, complement(scopes));
 }
+export function activationRule(rule: unknown, action: 'enable' | 'disable', scopes: string[]) {
+	return action === 'enable' ? includeScopes(rule, scopes) : excludeScopes(rule, scopes);
+}
 export function includeScopes(rule: unknown, scopes: string[]) {
 	const condition = scopeExpression(scopes);
 	if (rule === undefined || rule === true) return rule;

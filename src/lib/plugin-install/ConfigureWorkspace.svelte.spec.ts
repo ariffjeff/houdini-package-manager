@@ -169,6 +169,14 @@ it('selects a specific build to reactivate a stored config with no download', as
 	await page.getByRole('button', { name: /MOPS\.json/ }).click();
 	await page.getByRole('combobox', { name: 'Activation' }).selectOptions('enable');
 	await page.getByRole('button', { name: '21.0.559', exact: true }).click();
+	const editor = page.getByLabelText('Corrected package manifest JSON');
+	await expect.element(editor).toBeDisabled();
+	expect(JSON.parse((editor.element() as HTMLTextAreaElement).value).enable).toBe(
+		"houdini_version == '21.0.559'"
+	);
+	await page.getByRole('button', { name: 'Edit base JSON' }).click();
+	await expect.element(editor).toBeEnabled();
+	expect(JSON.parse((editor.element() as HTMLTextAreaElement).value).enable).toBe(false);
 	await page.getByRole('button', { name: 'Apply changes' }).click();
 	await expect.element(page.getByText('Changes applied')).toBeVisible();
 	expect(api.mock.calls.find(([req]) => req.action === 'review')?.[0]).toMatchObject({
@@ -458,6 +466,7 @@ it('locks only submitted drafts and keeps the active editor and changes after an
 		.mockReturnValueOnce(deferred.promise);
 	await page.getByRole('button', { name: 'Apply changes' }).click();
 	await expect.element(file).toBeDisabled();
+	await expect.element(second).toHaveTextContent('Applying');
 	await first.click();
 	await file.fill('Keep.json');
 	await second.click();
@@ -545,4 +554,24 @@ it('opens Configure settings in the global dialog and keeps local versions separ
 	await page.getByRole('button', { name: 'Local versions' }).click();
 	await expect.element(page.getByText(/Git checkouts on disk/)).toBeVisible();
 	await expect.element(page.getByLabelText('Default plugins folder')).not.toBeInTheDocument();
+});
+
+it('keeps fixes in the sidebar, reports health and marks a changed draft', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"enable":true,"hpm":{"old":1}}');
+	const issues = page.getByRole('region', { name: 'Config issues' });
+	await expect.element(issues.getByText(/legacy HPM metadata/)).toBeVisible();
+	await issues.getByRole('button', { name: 'Remove HPM metadata' }).click();
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({ enable: true });
+	await input.fill('{"enable":false,}');
+	await expect
+		.element(page.getByRole('status', { name: 'Config health' }))
+		.toHaveTextContent('Invalid JSON');
+	await expect
+		.element(page.getByRole('button', { name: /Package\.json/ }))
+		.toHaveTextContent('Unsaved');
+	await issues.getByRole('button', { name: 'Repair JSON syntax' }).click();
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({ enable: false });
 });

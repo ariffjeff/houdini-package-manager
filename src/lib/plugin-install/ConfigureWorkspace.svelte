@@ -41,15 +41,22 @@
 	import SearchPicker, { type Choice } from './SearchPicker.svelte';
 	import FolderField from './FolderField.svelte';
 	import { parseGithubRepositoryUrl } from '../plugin-discovery/repository-url';
+	import { inspectPackageConfig } from '../houdini/package-ingester';
 	import PackageEditor from './PackageEditor.svelte';
 	const draftKey = 'hpm.package-drafts.v2';
 	let info = $state<WorkspaceInfo>(),
 		current = $state<HoudiniDiscoveryResponse>();
+	type Status = () => { messages: string[]; checking: boolean };
+	let readStatus = $state<Status>();
 	let issuePanel = $state<Snippet>();
-	function registerIssues(panel: Snippet) {
+	function registerIssues(panel: Snippet, read: Status) {
+		readStatus = read;
 		issuePanel = panel;
 		return () => {
-			if (issuePanel === panel) issuePanel = undefined;
+			if (issuePanel === panel) {
+				issuePanel = undefined;
+				readStatus = undefined;
+			}
 		};
 	}
 	let drafts = $state<PackageDraft[]>([]),
@@ -69,6 +76,28 @@
 	let repoOptions = $state<string[]>([]),
 		showRepo = $state(false);
 	let applying = $state<string[]>([]);
+	let checking = $state(false);
+	function draftStatus(entry: PackageDraft) {
+		if (applying.includes(entry.id)) return checking ? 'Checking…' : 'Applying…';
+		const changed =
+			!entry.source ||
+			entry.text !== entry.original ||
+			entry.activation ||
+			entry.remove ||
+			entry.removeVersion;
+		const status = entry.id === active && !storage ? readStatus?.() : undefined;
+		const count =
+			entry.remove || entry.downloadOnly
+				? 0
+				: (status?.messages.length ?? inspectPackageConfig(entry.text).issues.length);
+		return [
+			changed ? 'Unsaved' : '',
+			status?.checking ? 'Checking folders…' : '',
+			count ? count + ' ' + (count === 1 ? 'issue' : 'issues') : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
 	let writing = $derived(applying.length > 0);
 	let locked = $derived(!storage && applying.includes(active));
 	type Confirmation = { batch: PackageDraft[]; digest: string; warnings: string[] };
@@ -414,6 +443,7 @@
 		try {
 			let digest = checkedDigest;
 			if (!digest) {
+				checking = true;
 				const { review } = await workspace({ action: 'review', drafts: batch });
 				if (!review?.digest) throw Error('Could not validate the draft. Try again.');
 				const warnings = consequences(review, batch);
@@ -425,6 +455,7 @@
 				}
 				digest = review.digest;
 			}
+			checking = false;
 			const result = await workspace({ action: 'apply', drafts: batch, digest });
 			if (result.discovery) setLibraryDiscoveryCache(result.discovery);
 			drafts = drafts.filter((d) => !batch.some((b) => b.id === d.id));
@@ -453,6 +484,7 @@
 			return;
 		} finally {
 			applying = [];
+			checking = false;
 		}
 		try {
 			await refresh();
@@ -622,15 +654,13 @@
 									onclick={() => select(entry.id)}
 									><FileJson /><span
 										>{entry.downloadOnly ? entry.name : entry.file}<small
-											>{applying.includes(entry.id)
-												? 'Applying…'
-												: entry.remove
-													? 'Remove'
-													: entry.source
-														? 'Edit'
-														: (entry.revision?.ref ?? 'New')}
+											>{entry.remove
+												? 'Remove'
+												: entry.source
+													? 'Edit'
+													: (entry.revision?.ref ?? 'New')}
 											{entry.scopes.join(', ')}</small
-										></span
+										><small aria-live="polite">{draftStatus(entry)}</small></span
 									></button
 								>
 							{/each}
@@ -991,6 +1021,8 @@
 							</section>
 							{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
 								<PackageEditor
+									activation={d.activation}
+									scopes={d.scopes}
 									{locked}
 									{registerIssues}
 									{loadPaths}

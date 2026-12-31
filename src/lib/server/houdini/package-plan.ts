@@ -14,7 +14,7 @@ import {
 	excludeScopes,
 	fullVersion,
 	intersectEnable,
-	includeScopes,
+	activationRule,
 	matchesScope,
 	scopeExpression
 } from '../../houdini/activation.js';
@@ -140,10 +140,7 @@ export async function reviewPackages(
 			if (source && draft.activation) {
 				if (!draft.scopes.every((s) => installs.some((i) => matchesScope(i, s))))
 					throw Error('Select a build which reads this file.');
-				const updated =
-					draft.activation === 'enable'
-						? includeScopes(config.enable, draft.scopes)
-						: excludeScopes(config.enable, draft.scopes);
+				const updated = activationRule(config.enable, draft.activation, draft.scopes);
 				if (updated !== config.enable) text = changeKey(text, ['enable'], updated);
 				if (draft.activation === 'enable' && typeof config.enable === 'string')
 					warnings.add(
