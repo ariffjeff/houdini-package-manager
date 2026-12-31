@@ -14,6 +14,8 @@
 		Trash2,
 		ArrowRight,
 		GitBranch,
+		CircleAlert,
+		LoaderCircle,
 		Check
 	} from '@lucide/svelte';
 	import { getActivityHistoryRetention } from '../settings/activity-settings.svelte';
@@ -50,11 +52,14 @@
 	type Status = () => { messages: string[]; checking: boolean; installId?: string };
 	let readStatus = $state<Status>();
 	let issuePanel = $state<Snippet>();
-	function registerIssues(panel: Snippet, read: Status) {
+	let healthPanel = $state<Snippet>();
+	function registerIssues(panel: Snippet, health: Snippet, read: Status) {
+		healthPanel = health;
 		readStatus = read;
 		issuePanel = panel;
 		return () => {
 			if (issuePanel === panel) {
+				healthPanel = undefined;
 				issuePanel = undefined;
 				readStatus = undefined;
 			}
@@ -456,6 +461,15 @@
 			if (!digest) {
 				checking = true;
 				const configs = batch.filter((d) => !d.remove && !d.downloadOnly);
+				const visible = configs.find((d) => d.id === active);
+				const early = visible ? readStatus?.().messages : undefined;
+				if (early?.length && visible)
+					pending = {
+						batch,
+						issues: early.map((m) => (batch.length > 1 ? visible.file + ' · ' + m : m)),
+						warnings: []
+					};
+				const preview = pending;
 				const issues = (
 					await Promise.all(
 						configs.map(async (d) => {
@@ -472,6 +486,7 @@
 						})
 					)
 				).flat();
+				if (preview && pending !== preview) return;
 				if (configs.some((d) => !inspectPackageConfig(d.text).config)) {
 					pending = {
 						batch,
@@ -481,10 +496,16 @@
 					return;
 				}
 				const { review } = await workspace({ action: 'review', drafts: batch });
+				if (preview && pending !== preview) return;
 				if (!review?.digest) throw Error('Could not validate the draft. Try again.');
 				const warnings = consequences(review, batch);
-				if (warnings.length || issues.length) {
-					pending = { batch, digest: review.digest, warnings, issues };
+				if (warnings.length || issues.length || preview) {
+					pending = {
+						batch,
+						digest: review.digest,
+						warnings,
+						issues: issues.length ? issues : (early ?? [])
+					};
 					if (!applying.includes(active))
 						message = 'Check warnings for ' + names + ' before applying.';
 					return;
@@ -507,6 +528,7 @@
 				getActivityHistoryRetention()
 			);
 		} catch (e) {
+			pending = undefined;
 			recordActivityEvent(
 				{
 					kind,
@@ -654,10 +676,14 @@
 			{#if draft && !storage && !confirmation}<button
 					class="primary"
 					disabled={!!busy || writing}
-					onclick={() => apply([draft!])}><Check />{locked ? 'Applying…' : 'Apply changes'}</button
+					onclick={() => apply([draft!])}
+					>{#if readStatus?.().messages.length}<CircleAlert
+							aria-label="Config has issues"
+						/>{:else}<Check />{/if}{locked ? 'Applying…' : 'Apply changes'}</button
 				>{/if}
 		</div>
 	</header>
+	{#if healthPanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render healthPanel()}{/if}
 	{#if confirmation && !storage}
 		{@const checked = confirmation}
 		{#if checked.issues.length}
@@ -671,6 +697,7 @@
 					{checked.issues.length} config {checked.issues.length === 1 ? 'issue' : 'issues'}
 				</h2>
 				<div class="problems">
+					{#if checking}<p role="status">Checking changes…</p>{/if}
 					{#each checked.issues as issue, i (i)}<p>{issue}</p>{/each}
 					{#each checked.warnings as warning (warning)}<p class="warn">{warning}</p>{/each}
 				</div>
@@ -719,7 +746,12 @@
 													? 'Edit'
 													: (entry.revision?.ref ?? 'New')}
 											{entry.scopes.join(', ')}</small
-										><small aria-live="polite">{draftStatus(entry)}</small></span
+										><small aria-live="polite"
+											>{#if entry.id === active && !entry.remove && !entry.downloadOnly && readStatus?.().checking}<LoaderCircle
+													class="card-spinner"
+													size={13}
+												/>{/if}{draftStatus(entry)}</small
+										></span
 									></button
 								>
 							{/each}
@@ -1272,6 +1304,17 @@
 		overflow: auto;
 		padding: 3px;
 		margin: -3px;
+	}
+	.item :global(.card-spinner) {
+		display: inline-block;
+		vertical-align: middle;
+		margin-right: 0.3rem;
+		animation: card-spin 0.9s linear infinite;
+	}
+	@keyframes card-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 	.item {
 		justify-content: flex-start;

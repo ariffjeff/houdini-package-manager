@@ -257,8 +257,9 @@
 		font-weight: 600;
 	}
 	.trigger.compact {
-		display: grid;
-		place-items: center;
+		display: flex;
+		justify-content: center;
+		align-items: center;
 		padding: 0;
 		inline-size: 34px;
 		block-size: 34px;

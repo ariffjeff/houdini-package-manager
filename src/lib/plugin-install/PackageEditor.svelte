@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { diagnose } from './draft-health';
 	import { onMount, type Snippet } from 'svelte';
-	import { Activity, CircleCheck, CircleAlert } from '@lucide/svelte';
+	import { Activity, LoaderCircle, CircleCheck, CircleAlert } from '@lucide/svelte';
 	import type { Choice } from './SearchPicker.svelte';
 	import PlatformPicker from '../houdini/PlatformPicker.svelte';
 	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
@@ -40,13 +40,14 @@
 		scopes: string[];
 		registerIssues: (
 			panel: Snippet,
+			health: Snippet,
 			read: () => { messages: string[]; checking: boolean; installId?: string }
 		) => () => void;
 		onchange: (s: string) => void;
 	} = $props();
 	const id = $props.id();
 	onMount(() =>
-		registerIssues(issues, () => ({
+		registerIssues(issues, health, () => ({
 			messages,
 			installId: installation?.id,
 			checking: !!pathKey && !checked
@@ -209,31 +210,40 @@
 	}
 </script>
 
-<div class="health" role="status" aria-label="Config health">
-	<Activity size={15} /><strong>{inspection.fatal ? 'Invalid JSON' : 'JSON valid'}</strong>
-	<span
-		>{!inspection.config
-			? 'Folder check paused'
-			: !result.paths.length
-				? 'No load paths'
-				: checkout
-					? 'Checkout paths checked on Apply'
-					: !pathKey
-						? 'Folder checks require a local build'
-						: !checked
-							? 'Checking load folders for ' + build + '…'
-							: checked.error
-								? 'Folder check unavailable'
-								: checked.missing.length
-									? checked.missing.length + ' missing folders'
-									: result.paths.length + ' load paths checked'}</span
+{#snippet health()}
+	{@const checking = !!pathKey && !checked}
+	<div
+		class={['health', { checking, attention: !!messages.length }]}
+		role="status"
+		aria-label="Config health"
 	>
-	<span
-		>{messages.length
-			? messages.length + ' open ' + (messages.length === 1 ? 'issue' : 'issues')
-			: 'No open issues'}</span
-	>
-</div>
+		{#if checking}<LoaderCircle class="health-spinner" size={15} />{:else}<Activity
+				size={15}
+			/>{/if}<strong>{inspection.fatal ? 'Invalid JSON' : 'JSON valid'}</strong>
+		<span
+			>{!inspection.config
+				? 'Folder check paused'
+				: !result.paths.length
+					? 'No load paths'
+					: checkout
+						? 'Checkout paths checked on Apply'
+						: !pathKey
+							? 'Folder checks require a local build'
+							: !checked
+								? 'Checking load folders for ' + build + '…'
+								: checked.error
+									? 'Folder check unavailable'
+									: checked.missing.length
+										? checked.missing.length + ' missing folders'
+										: result.paths.length + ' load paths checked'}</span
+		>
+		<span
+			>{messages.length
+				? messages.length + ' open ' + (messages.length === 1 ? 'issue' : 'issues')
+				: 'No open issues'}</span
+		>
+	</div>
+{/snippet}
 <section aria-label="Config preview" class="report">
 	<div class="preview-options">
 		<strong>Preview only</strong>
@@ -285,7 +295,7 @@
 				!!(!inspection.config && !messages.includes(msg)) ||
 				(msg.startsWith('Missing folder · ') && !!pathKey && (!checked || !!checked.error))}
 			{@const fixed = !pending && !messages.includes(msg)}
-			<p class={{ fixed, pending }}>
+			<p class={{ repaired: fixed, pending }}>
 				{#if fixed}<CircleCheck aria-label="Fixed" size={16} />{:else}<CircleAlert
 						aria-label={pending ? 'Unchecked' : 'Open'}
 						size={16}
@@ -332,17 +342,6 @@
 					onclick={() => (showBase = !showBase)}
 					>{showingActivation ? 'Edit base JSON' : 'View applied JSON'}</button
 				>{/if}
-			{#if messages.length}
-				<button
-					class="issues-link"
-					type="button"
-					onclick={() => {
-						const report = document.getElementById(id + '-report');
-						report?.focus({ preventScroll: true });
-						report?.scrollIntoView({ block: 'nearest' });
-					}}>View {messages.length} {messages.length === 1 ? 'issue' : 'issues'} ↑</button
-				>
-			{/if}
 		</div>
 		<ConfigPreviewPanel
 			locked={locked || showingActivation}
@@ -364,22 +363,27 @@
 	.health {
 		display: flex;
 		align-items: center;
-		gap: 0.8rem;
-		font-size: 0.79rem;
-		padding: 0.45rem 0.8rem;
-		border: 1px solid var(--line);
-		border-radius: 7px;
-		overflow: auto;
-		white-space: nowrap;
+		gap: 0.55rem;
+		flex-wrap: wrap;
+		font-size: 0.78rem;
 		color: var(--text-muted);
+		padding: 0.35rem 0;
+		justify-content: flex-end;
 	}
-	.health strong {
-		color: var(--text);
+	.health.attention {
+		color: var(--accent-orange);
 	}
-	.health span:last-child {
-		margin-left: auto;
+	.health.checking {
+		color: #facc15;
 	}
-
+	.health :global(.health-spinner) {
+		animation: checking-spin 0.9s linear infinite;
+	}
+	@keyframes checking-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
 	.report {
 		display: grid;
 		min-width: 0;
@@ -430,6 +434,9 @@
 	}
 	.issues {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-width: 0;
+		flex: none;
 		gap: 0.55rem;
 		font-size: 0.82rem;
 		border-top: 1px solid var(--line);
@@ -447,7 +454,7 @@
 		flex: none;
 		margin-top: 0.15rem;
 	}
-	.issues p.fixed {
+	.issues p.repaired {
 		color: var(--hpm-success-text, #51c7a1);
 	}
 	.issues p.clean,
@@ -456,6 +463,9 @@
 		color: var(--text-muted);
 	}
 	.issues button {
+		white-space: normal;
+		min-width: 0;
+		height: auto;
 		font-size: 0.78rem;
 	}
 	@media (max-width: 740px) {

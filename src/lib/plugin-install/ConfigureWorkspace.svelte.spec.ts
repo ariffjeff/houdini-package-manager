@@ -612,3 +612,20 @@ it('counts issues in inactive drafts and waits for Apply anyway on the reviewed 
 		drafts: [{ file: 'Local.json' }, { file: 'Local-copy.json' }]
 	});
 });
+
+it('opens issues before review finishes and respects cancellation', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	await page.getByLabelText('Corrected package manifest JSON').fill('{"path":"D:/tools"}');
+	const deferred = Promise.withResolvers<unknown>();
+	api.mockReturnValueOnce(deferred.promise);
+	await expect.element(page.getByLabelText('Config has issues')).toBeVisible();
+	await page.getByRole('button', { name: /Apply changes/ }).click();
+	const dialog = page.getByRole('dialog', { name: '1 config issue' });
+	await expect.element(dialog).toHaveTextContent('Checking changes');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	deferred.resolve({ review: { digest: 'd', files: [], warnings: [], removals: [] } });
+	await expect.element(page.getByRole('button', { name: /Apply changes/ })).toBeEnabled();
+	await expect.element(dialog).not.toBeInTheDocument();
+	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
+});
