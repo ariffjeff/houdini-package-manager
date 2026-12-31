@@ -128,3 +128,15 @@ describe('activation graph model', () => {
 		});
 	});
 });
+
+it('warns on Houdini diagnostics or broken configs while ignoring normal verbose logs', () => {
+	const node = (diagnostics: string[], targets: ActivationTarget[] = []) =>
+		createActivationGraph(
+			[plugin('package:custom', 'Custom', 'user')],
+			[{ ...install, diagnostics }],
+			targets
+		).nodes.find((n) => n.id === install.id)?.data;
+	expect(node(['= = = Houdini Package log = = =\\nProcessing: MOPS.json'])?.hasWarning).toBe(false);
+	expect(node(['WARNING: missing dependency'])?.hasWarning).toBe(true);
+	expect(node([], [target('package:custom', 'missing')])?.hasWarning).toBe(true);
+});

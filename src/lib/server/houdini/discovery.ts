@@ -359,18 +359,12 @@ export async function scanHoudiniWorkspace(
 
 	if (request.stage === 'installs') {
 		const discovered = await discoverInstallScans();
-		const previousInstalls = new Map(
-			(discoveryCache?.scannedInstalls ?? []).map((scanned) => [scanned.install.id, scanned])
+		// Refresh package paths and per-file load evidence with the new hconfig run.
+		const scannedInstalls = await discoverPluginsForInstalls(
+			discovered.scannedInstalls,
+			undefined,
+			false
 		);
-		const scannedInstalls = discovered.scannedInstalls.map((scanned) => {
-			const previous = previousInstalls.get(scanned.install.id);
-			if (!previous) return scanned;
-
-			return {
-				install: updateInstallPackageData(scanned.install, previous.packages),
-				packages: previous.packages
-			};
-		});
 		return cacheAndBuild(
 			scannedInstalls,
 			discovered.scannedAt,
@@ -380,7 +374,8 @@ export async function scanHoudiniWorkspace(
 			discovered.gitSyncedAtByPluginId,
 			{
 				...discovered.stageScannedAt,
-				installs: discovered.scannedAt
+				installs: discovered.scannedAt,
+				plugins: new Date().toISOString()
 			}
 		);
 	}

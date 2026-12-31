@@ -61,6 +61,17 @@ function gridPosition(index: number, originX: number, columns: number) {
 	};
 }
 
+export function hconfigWarning(install: HoudiniInstall) {
+	return (
+		install.health === 'error' ||
+		/^(?:\s*)(?:warning|error|fatal)\b/im.test(install.hconfigOutput ?? '') ||
+		install.diagnostics.some(
+			(line) =>
+				!line.startsWith('One or more package JSON files') &&
+				(!line.includes('Houdini Package log') || /^\s*(?:warning|error|fatal)\b/im.test(line))
+		)
+	);
+}
 export function isOfficialPlugin(plugin: PluginRecord): boolean {
 	return plugin.origin === 'install' || plugin.origin === 'site';
 }
@@ -161,7 +172,19 @@ export function createActivationGraph(
 					target.status !== 'missing' &&
 					!officialPluginIds.includes(target.pluginId)
 			).length;
-			const status: ActivationStatus = install.health === 'ready' ? 'enabled' : 'warning';
+			const hasWarning =
+				install.health !== 'ready' ||
+				hconfigWarning(install) ||
+				targets.some(
+					(t) =>
+						t.installId === install.id &&
+						!!t.packagePath &&
+						(isTargetIssue(t) ||
+							t.issues?.length ||
+							t.status === 'warning' ||
+							t.status === 'incompatible')
+				);
+			const status: ActivationStatus = hasWarning ? 'warning' : 'enabled';
 			const statusLabel =
 				install.health === 'error'
 					? 'hconfig unavailable'
@@ -183,7 +206,8 @@ export function createActivationGraph(
 					meta: `Build ${install.build}`,
 					status,
 					statusLabel,
-					totalPluginCount: install.health === 'error' ? undefined : userPackageCount,
+					hasWarning,
+					totalPluginCount: userPackageCount,
 					accent: '#334447',
 					searchText: `${install.label} ${install.version} ${install.build} ${install.platform} ${install.hfs}`
 				}

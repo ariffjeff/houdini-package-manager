@@ -83,7 +83,7 @@ const discoveryResponse = {
 			houdiniPath: [],
 			variables: {},
 			health: 'ready',
-			diagnostics: [],
+			diagnostics: [] as string[],
 			scannedAt: '2026-09-06T00:00:00.000Z'
 		}
 	],
@@ -2213,4 +2213,25 @@ describe('activation workspace', () => {
 				'/configure?pluginId=package%3Amops&installId=install%3Ahoudini-21.0-455-test&packageFile=MOPS-copy.json&packagePath=C%3A%2FUsers%2Ftest%2FDocuments%2Fhoudini21.0%2Fpackages%2FMOPS-copy.json'
 			);
 	});
+});
+
+it('keeps hconfig diagnostics compact and prevents opening a missing config', async () => {
+	stubDiscovery({
+		...discoveryResponse,
+		installs: discoveryResponse.installs.map((i) => ({
+			...i,
+			diagnostics: ['WARNING: verbose output from hconfig']
+		})),
+		targets: discoveryResponse.targets.map((t) =>
+			t.pluginId === 'package:mops' ? { ...t, status: 'missing' as const } : t
+		)
+	});
+	await render(Page);
+	await page
+		.getByRole('group', { name: /Houdini 21.0, / })
+		.first()
+		.click();
+	await expect.element(page.getByText('hconfig needs review')).toBeVisible();
+	await expect.element(page.getByText(/verbose output from hconfig/)).not.toBeInTheDocument();
+	await expect.element(page.getByRole('button', { name: /Open config file MOPS/ })).toBeDisabled();
 });

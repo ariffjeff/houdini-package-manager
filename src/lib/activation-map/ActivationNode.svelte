@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
-	import { Blocks, GitCommitHorizontal, Globe, TriangleAlert } from '@lucide/svelte';
+	import { Package, Blocks, GitCommitHorizontal, Globe, TriangleAlert } from '@lucide/svelte';
 	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
 	import type { ActivationNode } from './types';
 
@@ -39,11 +39,13 @@
 	role="group"
 	aria-label={`${data.label}, ${data.statusLabel}${data.kind === 'plugin' ? `, ${gitSyncLabel(data.hasGitRepository, data.gitSyncedAt)}` : ''}`}
 >
-	{#if data.kind === 'plugin' && (data.status === 'warning' || data.hasWarning === true)}
+	{#if data.hasWarning || (data.kind === 'plugin' && data.status === 'warning')}
 		<span
 			class="node-warning-icon"
 			role="img"
-			aria-label="Warning: package config needs review"
+			aria-label={data.kind === 'install'
+				? 'Houdini scan needs review'
+				: 'Warning: package config needs review'}
 			title="Package config needs review"
 		>
 			<TriangleAlert size={16} strokeWidth={2} aria-hidden="true" />
@@ -142,17 +144,13 @@
 				{:else}
 					<span class="node-eyebrow">{data.eyebrow}</span>
 				{/if}
-				{#if data.kind === 'install' && data.totalPluginCount !== undefined}
-					<span class="node-state node-install-count" aria-label={data.statusLabel}>
-						<Blocks class="node-blocks-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
-						<span>{data.totalPluginCount}</span>
-					</span>
-				{:else}
-					<span class={['node-state', `status-${data.status}`]}>{data.statusLabel}</span>
-				{/if}
 			</div>
 			<strong>{data.label}</strong>
-			<span class="node-meta">{data.meta}</span>
+			<div class="install-footer">
+				<span class="node-state node-install-count" aria-label={data.statusLabel}
+					><Package size={16} aria-hidden="true" />{data.totalPluginCount}</span
+				><span class="node-meta">{data.meta}</span>
+			</div>
 		{/if}
 	</div>
 
@@ -192,6 +190,15 @@
 		filter: brightness(0.62) saturate(0.72);
 	}
 
+	.install-footer {
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+	}
+	.install-footer .node-install-count {
+		font-size: 14px;
+		gap: 0.3rem;
+	}
 	.node-warning-icon {
 		position: absolute;
 		z-index: 2;

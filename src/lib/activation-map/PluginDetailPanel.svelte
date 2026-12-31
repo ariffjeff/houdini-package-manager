@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		Check,
+		CircleCheck,
 		CloudDownload,
 		Archive,
 		Trash2,
@@ -34,7 +35,7 @@
 		type PluginDetailActionState,
 		type PluginTargetGroup
 	} from './plugin-detail';
-	import { isOfficialPlugin, statusLabel } from './model';
+	import { hconfigWarning, isOfficialPlugin, statusLabel } from './model';
 	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
 	import HconfigDialog from './HconfigDialog.svelte';
 
@@ -658,7 +659,10 @@
 										]}
 										aria-label={`Open JSON config for ${currentInstall.label}`}
 										data-tooltip="Open JSON config"
-										disabled={isScanActive || pluginActionState === 'working'}
+										disabled={isScanActive ||
+											pluginActionState === 'working' ||
+											!target.packagePath ||
+											target.status === 'missing'}
 										onclick={(event) => {
 											stopActionPropagation(event);
 											void onPluginAction({
@@ -867,24 +871,6 @@
 			<button type="button" class="path-fact" onclick={() => void onOpenInstallPath(install.hfs)}>
 				<span>HFS</span><code>{install.hfs}</code>
 			</button>
-			<div class="path-fact hconfig-path-fact">
-				<button
-					type="button"
-					class="path-fact-link"
-					onclick={() => void onOpenInstallPath(install.hconfig)}
-				>
-					<span>hconfig</span><code>{install.hconfig}</code>
-				</button>
-				<button
-					type="button"
-					class="node-action-button icon-action-button"
-					aria-label={`Run hconfig for ${install.label}`}
-					data-tooltip="Run hconfig"
-					onclick={openHconfigDialog}
-				>
-					<Terminal size={16} strokeWidth={1.8} aria-hidden="true" />
-				</button>
-			</div>
 			<button
 				type="button"
 				class="path-fact"
@@ -919,14 +905,33 @@
 				</button>
 			{/each}
 		</div>
-		{#if install.diagnostics.length}
-			<div class="diagnostics">
-				<strong>Scan diagnostics</strong>
-				{#each install.diagnostics as diagnostic (diagnostic)}
-					<p>{diagnostic}</p>
-				{/each}
+		{@const warning = hconfigWarning(install)}
+		<section class="hconfig-summary" aria-label="hconfig scan">
+			<div class="path-fact hconfig-path-fact">
+				<button
+					type="button"
+					class="path-fact-link"
+					onclick={() => void onOpenInstallPath(install.hconfig)}
+				>
+					<span>hconfig</span><code>{install.hconfig}</code>
+				</button>
+				<button
+					type="button"
+					class="node-action-button icon-action-button"
+					aria-label={`Run hconfig for ${install.label}`}
+					data-tooltip="Run hconfig"
+					onclick={openHconfigDialog}
+				>
+					<Terminal size={16} strokeWidth={1.8} aria-hidden="true" />
+				</button>
 			</div>
-		{/if}
+
+			<div class={['scan-result', { warning }]}>
+				{#if warning}<TriangleAlert size={14} /> hconfig needs review{:else}<CircleCheck
+						size={14}
+					/> hconfig completed{/if}
+			</div>
+		</section>
 		<div class="target-heading">
 			<span>Plugin targets</span>
 			<span>{userInstallTargets.length}</span>
@@ -1003,7 +1008,10 @@
 							class="node-action-button icon-action-button"
 							aria-label={`Open config file ${target.packageFile} for ${install.label}`}
 							data-tooltip="Open config file"
-							disabled={isScanActive || pluginActionState === 'working' || !target.packagePath}
+							disabled={isScanActive ||
+								pluginActionState === 'working' ||
+								!target.packagePath ||
+								target.status === 'missing'}
 							onclick={(event) => {
 								stopActionPropagation(event);
 								void onPluginAction({
@@ -2156,7 +2164,14 @@
 		cursor: pointer;
 	}
 
-	.path-facts .hconfig-path-fact {
+	.hconfig-summary {
+		margin-bottom: 1.2rem;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		padding: 0.65rem;
+	}
+	.hconfig-path-fact {
+		display: flex;
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
@@ -2215,8 +2230,7 @@
 
 	.path-facts span,
 	.path-facts code,
-	.diagnostics strong,
-	.diagnostics p {
+	.hconfig-summary code {
 		font-family: 'Cascadia Code', 'Courier New', monospace;
 	}
 
@@ -2227,7 +2241,8 @@
 		text-transform: uppercase;
 	}
 
-	.path-facts code {
+	.path-facts code,
+	.hconfig-summary code {
 		overflow-wrap: anywhere;
 		color: var(--text-muted);
 		font-size: 12px;
@@ -2265,28 +2280,19 @@
 			color 120ms ease;
 	}
 
-	.diagnostics {
-		margin-bottom: 24px;
-		padding: 10px;
-		border: 1px solid rgba(223, 109, 88, 0.32);
-		border-radius: 5px;
-		background: rgba(223, 109, 88, 0.07);
+	.scan-result {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		border-top: 1px solid var(--line);
+		padding-top: 0.5rem;
+		margin-top: 0.5rem;
+		font-size: 0.8rem;
+		color: var(--hpm-success-text, #51c7a1);
 	}
-
-	.diagnostics strong {
-		color: #df6d58;
-		font-size: 12px;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
+	.scan-result.warning {
+		color: #facc15;
 	}
-
-	.diagnostics p {
-		margin: 7px 0 0;
-		color: var(--text-muted);
-		font-size: 12px;
-		line-height: 1.45;
-	}
-
 	.install-facts span {
 		color: var(--text-dim);
 		font-family: 'Cascadia Code', 'Courier New', monospace;
