@@ -75,7 +75,12 @@ export type WorkspaceRequest =
 			commit?: string;
 			local?: string;
 	  }
-	| { action: 'review' | 'apply'; drafts: PackageDraft[]; digest?: string };
+	| {
+			action: 'review' | 'apply';
+			drafts: PackageDraft[];
+			digest?: string;
+			allowInvalidText?: boolean;
+	  };
 export type WorkspaceResponse = {
 	choices?: RevisionChoice[];
 	folder?: string;

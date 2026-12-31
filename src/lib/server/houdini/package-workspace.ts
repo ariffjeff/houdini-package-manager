@@ -119,7 +119,8 @@ export async function packageWorkspace(
 				live,
 				request.drafts,
 				await inventory(live, prefs),
-				prefs.automaticCleanup
+				prefs.automaticCleanup,
+				request.allowInvalidText === true
 			);
 			if (request.action === 'review') return { review };
 			if (review.digest !== request.digest)
