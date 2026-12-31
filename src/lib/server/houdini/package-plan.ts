@@ -33,8 +33,7 @@ export async function reviewPackages(
 	current: HoudiniDiscoveryResponse,
 	drafts: PackageDraft[],
 	versions: StoredVersion[] = [],
-	auto = false,
-	allowInvalidText = false
+	auto = false
 ): Promise<PackageReview> {
 	if (!drafts.length) throw Error('Choose at least one draft.');
 	const files = new Map<string, FileChange>(),
@@ -106,30 +105,7 @@ export async function reviewPackages(
 			else if (!draft.removeVersion) throw Error('Choose a config or version to remove.');
 			continue;
 		}
-		let config;
-		try {
-			config = configObject(draft.text);
-		} catch (error) {
-			// This is a literal edit of one existing user file. Treat it as unavailable
-			// when checking dependents. Never attempt scope or checkout changes here.
-			if (
-				!allowInvalidText ||
-				!source ||
-				drafts.length !== 1 ||
-				draft.activation ||
-				draft.scopes.length ||
-				revision ||
-				draft.removeVersion ||
-				draft.file !== source.packageFile ||
-				!draft.text.trim()
-			)
-				throw error;
-			warnings.add(
-				'Houdini may skip this invalid config. Undo last change restores the previous file until the next write.'
-			);
-			add({ path: source.packagePath, before: draft.sourceText!, after: draft.text });
-			continue;
-		}
+		const config = configObject(draft.text);
 		if (!source && 'hpm' in config) throw Error('Remove HPM metadata from the new file.');
 		const filename = safeDeveloperPackageFile(draft.file);
 		const destinations = new Map<string, { file: string; installs: HoudiniInstall[] }>();
@@ -330,14 +306,7 @@ export async function reviewPackages(
 		const lost = new Set<string>();
 		for (const [id, change] of files) {
 			if (!ids.has(id) || !change.before) continue;
-			let after = null;
-			if (change.after !== null) {
-				try {
-					after = configObject(change.after);
-				} catch (error) {
-					if (!allowInvalidText) throw error;
-				}
-			}
+			const after = change.after === null ? null : configObject(change.after);
 			if (after && evaluateEnable(after.enable, vars) === true) continue;
 			try {
 				const before = configObject(change.before);
