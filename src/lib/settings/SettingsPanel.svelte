@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { sections, settingsDialogState, type Section } from './settings-dialog.svelte';
+	import { workspace, type PackageSettings } from '../houdini/workspace';
+	import FolderField from '../plugin-install/FolderField.svelte';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
@@ -29,16 +32,51 @@
 	import type { HpmLocalDataKind } from '#lib/settings/local-storage.ts';
 
 	let {
+		initialSection = 'Library',
 		onClose = null,
 		onActivitySettingsSaved = null,
 		onClearLocalData = null
 	}: {
+		initialSection?: Section;
 		onClose?: (() => void) | null;
 		onActivitySettingsSaved?: (() => void) | null;
 		onClearLocalData?:
 			((kind: HpmLocalDataKind | 'discovery-cache') => void | Promise<void>) | null;
 	} = $props();
 
+	let section = $derived(initialSection);
+	let savedStorage = $state<PackageSettings>(),
+		folder = $state(''),
+		automatic = $state(false),
+		loading = $state(false),
+		saving = $state(false),
+		storageError = $state('');
+	let storageChanged = $derived(
+		!!savedStorage && (folder !== savedStorage.root || automatic !== savedStorage.automaticCleanup)
+	);
+	function syncStorage(settings: PackageSettings) {
+		savedStorage = settings;
+		folder = settings.root;
+		automatic = settings.automaticCleanup;
+	}
+	async function loadStorage() {
+		if (savedStorage || loading) return;
+		loading = true;
+		storageError = '';
+		try {
+			const { info } = await workspace({ action: 'info', light: true });
+			if (!info) throw Error('Storage preferences unavailable.');
+			syncStorage(info.settings);
+		} catch (e) {
+			storageError = String(e);
+		} finally {
+			loading = false;
+		}
+	}
+	function selectSection(next: Section) {
+		section = next;
+		if (next === 'Configure') void loadStorage();
+	}
 	let activityHistoryRetention = $state(DEFAULT_ACTIVITY_HISTORY_RETENTION);
 	let editingRetention = $state(false);
 	let retentionDraft = $state(String(DEFAULT_ACTIVITY_HISTORY_RETENTION));
@@ -51,12 +89,13 @@
 		normalizeActivityHistoryRetention(Number(retentionDraft)) !== activityHistoryRetention
 	);
 	let hasUnsavedChanges = $derived(
-		hasUnsavedRetentionChanges || libraryViewDraft !== savedLibraryView
+		storageChanged || hasUnsavedRetentionChanges || libraryViewDraft !== savedLibraryView
 	);
 	let displayedRetention = $derived(normalizeActivityHistoryRetention(Number(retentionDraft)));
 	let isRetentionNonDefault = $derived(displayedRetention !== DEFAULT_ACTIVITY_HISTORY_RETENTION);
 
 	onMount(() => {
+		if (section === 'Configure') void loadStorage();
 		initializeActivitySettings();
 		activityHistoryRetention = getActivityHistoryRetention();
 		retentionDraft = String(activityHistoryRetention);
@@ -89,8 +128,29 @@
 		changesSaved = false;
 	}
 
-	function saveChanges() {
+	async function saveChanges() {
 		const savedChanges: string[] = [];
+		if (storageChanged) {
+			saving = true;
+			storageError = '';
+			try {
+				const { info } = await workspace({
+					action: 'settings',
+					root: folder.trim(),
+					automaticCleanup: automatic
+				});
+				if (!info) throw Error('Cannot confirm storage preferences.');
+				syncStorage(info.settings);
+				settingsDialogState.storage = info.settings;
+				savedChanges.push('Updated Configure storage settings');
+			} catch (e) {
+				storageError = String(e);
+				section = 'Configure';
+				return;
+			} finally {
+				saving = false;
+			}
+		}
 		finishEditingRetention();
 		if (hasUnsavedRetentionChanges) {
 			activityHistoryRetention = setActivityHistoryRetention(Number(retentionDraft));
@@ -111,6 +171,8 @@
 
 	function revertChanges() {
 		if (!hasUnsavedChanges) return;
+		if (savedStorage) syncStorage(savedStorage);
+		storageError = '';
 		retentionDraft = String(activityHistoryRetention);
 		libraryViewDraft = savedLibraryView;
 		editingRetention = false;
@@ -169,7 +231,7 @@
 		{#if onClose}
 			<button type="button" class="brand-link" aria-label="Close settings" onclick={onClose}>
 				<ArrowLeft size={17} strokeWidth={1.8} aria-hidden="true" />
-				<span>Library</span>
+				<span>Close</span>
 			</button>
 		{:else}
 			<a class="brand-link" href={resolve('')} aria-label="Back to HPM home">
@@ -185,14 +247,19 @@
 			<button
 				type="button"
 				class="revert-button"
-				disabled={!hasUnsavedChanges}
+				disabled={!hasUnsavedChanges || saving}
 				onclick={revertChanges}
 			>
 				<RotateCcw size={15} strokeWidth={1.8} aria-hidden="true" />
 				Revert changes
 			</button>
-			<button type="button" class="save-button" disabled={!hasUnsavedChanges} onclick={saveChanges}>
-				{#if changesSaved}
+			<button
+				type="button"
+				class="save-button"
+				disabled={!hasUnsavedChanges || saving}
+				onclick={saveChanges}
+			>
+				{#if changesSaved && !hasUnsavedChanges}
 					<Check size={15} strokeWidth={2} aria-hidden="true" />
 					Saved
 				{:else}
@@ -208,200 +275,309 @@
 			<h1 id="settings-dialog-title">Settings</h1>
 		</div>
 
-		<section class="settings-section" aria-labelledby="library-view-title">
-			<div class="section-heading">
-				<div>
-					<h2 id="library-view-title">Library view</h2>
-				</div>
-			</div>
-			<div class="setting-control library-view-control">
-				<p id="default-library-view-help">
-					Choose whether the library opens in Map or Table view. This preference is saved with Save
-					changes and takes effect the next time you visit HPM. It will not switch the view during
-					your current visit.
-				</p>
-				<fieldset class="library-view-options" aria-describedby="default-library-view-help">
-					<legend>Default library view</legend>
-					<label for="default-library-view-map">
-						<input
-							id="default-library-view-map"
-							type="radio"
-							name="default-library-view"
-							value="map"
-							bind:group={libraryViewDraft}
-							onchange={handleLibraryViewChange}
-						/>
-						Map
-					</label>
-					<label for="default-library-view-table">
-						<input
-							id="default-library-view-table"
-							type="radio"
-							name="default-library-view"
-							value="table"
-							bind:group={libraryViewDraft}
-							onchange={handleLibraryViewChange}
-						/>
-						Table
-					</label>
-				</fieldset>
-			</div>
-		</section>
-
-		<section class="settings-section updates-section" aria-labelledby="hpm-updates-title">
-			<div class="section-heading">
-				<div>
-					<h2 id="hpm-updates-title">HPM updates</h2>
-				</div>
-			</div>
-			<div class="setting-control hpm-updates-control">
-				<p id="hpm-updates-help">
-					Open the HPM version menu and choose Check for updates to view GitHub releases. HPM never
-					installs or executes a release automatically.
-				</p>
-			</div>
-		</section>
-
-		<section class="settings-section" aria-labelledby="activity-settings-title">
-			<div class="section-heading">
-				<div>
-					<h2 id="activity-settings-title">History retention</h2>
-				</div>
-			</div>
-			<div class="setting-control">
-				<div>
-					<p id="activity-history-help">
-						Activity history is kept across HPM restarts and page refreshes. Older entries are
-						removed when this limit is applied. Set this to 0 to keep history only for the current
-						session.
-					</p>
-				</div>
-				<div class="retention-control">
-					{#if isRetentionNonDefault}
-						<button
-							type="button"
-							class="default-indicator is-modified"
-							aria-label="Reset history retention to default"
-							title="Reset to default"
-							onclick={resetRetentionToDefault}
-						>
-							<span class="indicator-dot" aria-hidden="true"></span>
-						</button>
-					{:else}
-						<span class="default-indicator" aria-label="History retention is set to default">
-							<span class="indicator-dot" aria-hidden="true"></span>
-						</span>
-					{/if}
-					{#if editingRetention}
-						<div class="retention-editor">
-							<input
-								{@attach selectRetentionInput}
-								id="activity-history-retention"
-								type="number"
-								min={MIN_ACTIVITY_HISTORY_RETENTION}
-								max={MAX_ACTIVITY_HISTORY_RETENTION}
-								step="1"
-								bind:value={retentionDraft}
-								class={{ 'has-unsaved': hasUnsavedRetentionChanges }}
-								aria-label="Events to retain"
-								aria-describedby="activity-history-help"
-								onblur={finishEditingRetention}
-								oninput={() => (changesSaved = false)}
-								onfocus={(event) => (event.currentTarget as HTMLInputElement).select()}
-								onkeydown={handleRetentionKeydown}
-							/>
-							<div class="retention-stepper" aria-label="Adjust events to retain">
-								<button
-									type="button"
-									aria-label="Increase events to retain"
-									onmousedown={(event) => {
-										event.preventDefault();
-										adjustRetention(1);
-									}}
+		<div class="preferences">
+			<nav aria-label="Settings sections">
+				{#each sections as name (name)}<button
+						type="button"
+						aria-pressed={section === name}
+						onclick={() => selectSection(name)}>{name}</button
+					>{/each}
+			</nav>
+			<div class="settings-content">
+				{#if section === 'Configure'}
+					<section class="settings-section">
+						<h2>Plugin storage</h2>
+						{#if loading}<p role="status">Loading storage preferences…</p>{/if}
+						{#if storageError}<p role="alert">{storageError}</p>{/if}
+						{#if savedStorage}
+							<fieldset disabled={saving} oninput={() => (changesSaved = false)}>
+								<FolderField
+									label="Default plugins folder"
+									bind:value={folder}
+									locations={savedStorage.locations}
+								/>
+								<label class="cleanup"
+									><input type="checkbox" bind:checked={automatic} />Automatically archive a clean
+									version when I remove its last config</label
 								>
-									<ChevronUp size={13} strokeWidth={2} aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									aria-label="Decrease events to retain"
-									onmousedown={(event) => {
-										event.preventDefault();
-										adjustRetention(-1);
-									}}
-								>
-									<ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
-								</button>
+								<p>
+									New downloads use this folder. Existing checkouts stay in place. HPM protects
+									modified or referenced versions from automatic cleanup.
+								</p>
+							</fieldset>
+						{:else if !loading}<button type="button" class="revert-button" onclick={loadStorage}
+								>Retry</button
+							>{/if}
+					</section>
+				{:else if section === 'Library'}
+					<section class="settings-section" aria-labelledby="library-view-title">
+						<div class="section-heading">
+							<div>
+								<h2 id="library-view-title">Library view</h2>
 							</div>
 						</div>
-					{:else}
-						<button
-							type="button"
-							class={['retention-value', { 'has-unsaved': hasUnsavedRetentionChanges }]}
-							aria-label={`Edit history retention, currently ${displayedRetention} events`}
-							title="Edit history retention"
-							onclick={beginEditingRetention}
-						>
-							{displayedRetention}
-						</button>
-					{/if}
-				</div>
+						<div class="setting-control library-view-control">
+							<p id="default-library-view-help">
+								Choose whether the library opens in Map or Table view. This preference is saved with
+								Save changes and takes effect the next time you visit HPM. It will not switch the
+								view during your current visit.
+							</p>
+							<fieldset class="library-view-options" aria-describedby="default-library-view-help">
+								<legend>Default library view</legend>
+								<label for="default-library-view-map">
+									<input
+										id="default-library-view-map"
+										type="radio"
+										name="default-library-view"
+										value="map"
+										bind:group={libraryViewDraft}
+										onchange={handleLibraryViewChange}
+									/>
+									Map
+								</label>
+								<label for="default-library-view-table">
+									<input
+										id="default-library-view-table"
+										type="radio"
+										name="default-library-view"
+										value="table"
+										bind:group={libraryViewDraft}
+										onchange={handleLibraryViewChange}
+									/>
+									Table
+								</label>
+							</fieldset>
+						</div>
+					</section>
+				{:else if section === 'Updates'}<section
+						class="settings-section updates-section"
+						aria-labelledby="hpm-updates-title"
+					>
+						<div class="section-heading">
+							<div>
+								<h2 id="hpm-updates-title">HPM updates</h2>
+							</div>
+						</div>
+						<div class="setting-control hpm-updates-control">
+							<p id="hpm-updates-help">
+								Open the HPM version menu and choose Check for updates to view GitHub releases. HPM
+								never installs or executes a release automatically.
+							</p>
+						</div>
+					</section>
+				{:else if section === 'Activity'}<section
+						class="settings-section"
+						aria-labelledby="activity-settings-title"
+					>
+						<div class="section-heading">
+							<div>
+								<h2 id="activity-settings-title">History retention</h2>
+							</div>
+						</div>
+						<div class="setting-control">
+							<div>
+								<p id="activity-history-help">
+									Activity history is kept across HPM restarts and page refreshes. Older entries are
+									removed when this limit is applied. Set this to 0 to keep history only for the
+									current session.
+								</p>
+							</div>
+							<div class="retention-control">
+								{#if isRetentionNonDefault}
+									<button
+										type="button"
+										class="default-indicator is-modified"
+										aria-label="Reset history retention to default"
+										title="Reset to default"
+										onclick={resetRetentionToDefault}
+									>
+										<span class="indicator-dot" aria-hidden="true"></span>
+									</button>
+								{:else}
+									<span class="default-indicator" aria-label="History retention is set to default">
+										<span class="indicator-dot" aria-hidden="true"></span>
+									</span>
+								{/if}
+								{#if editingRetention}
+									<div class="retention-editor">
+										<input
+											{@attach selectRetentionInput}
+											id="activity-history-retention"
+											type="number"
+											min={MIN_ACTIVITY_HISTORY_RETENTION}
+											max={MAX_ACTIVITY_HISTORY_RETENTION}
+											step="1"
+											bind:value={retentionDraft}
+											class={{ 'has-unsaved': hasUnsavedRetentionChanges }}
+											aria-label="Events to retain"
+											aria-describedby="activity-history-help"
+											onblur={finishEditingRetention}
+											oninput={() => (changesSaved = false)}
+											onfocus={(event) => (event.currentTarget as HTMLInputElement).select()}
+											onkeydown={handleRetentionKeydown}
+										/>
+										<div class="retention-stepper" aria-label="Adjust events to retain">
+											<button
+												type="button"
+												aria-label="Increase events to retain"
+												onmousedown={(event) => {
+													event.preventDefault();
+													adjustRetention(1);
+												}}
+											>
+												<ChevronUp size={13} strokeWidth={2} aria-hidden="true" />
+											</button>
+											<button
+												type="button"
+												aria-label="Decrease events to retain"
+												onmousedown={(event) => {
+													event.preventDefault();
+													adjustRetention(-1);
+												}}
+											>
+												<ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+											</button>
+										</div>
+									</div>
+								{:else}
+									<button
+										type="button"
+										class={['retention-value', { 'has-unsaved': hasUnsavedRetentionChanges }]}
+										aria-label={`Edit history retention, currently ${displayedRetention} events`}
+										title="Edit history retention"
+										onclick={beginEditingRetention}
+									>
+										{displayedRetention}
+									</button>
+								{/if}
+							</div>
+						</div>
+					</section>
+				{:else}<section class="settings-section danger-section" aria-labelledby="local-data-title">
+						<div class="section-heading">
+							<div>
+								<h2 id="local-data-title">Cache and local data</h2>
+							</div>
+						</div>
+						<div class="setting-control local-data-control">
+							<p>
+								Clear individual HPM data categories, or remove everything and start with a clean
+								workspace.
+							</p>
+							<div class="clear-data-actions">
+								<button
+									type="button"
+									class="clear-data-button"
+									disabled={!onClearLocalData || isClearingLocalData}
+									onclick={() =>
+										void clearLocalData('activity', 'activity history and preferences')}
+								>
+									Activity history
+								</button>
+								<button
+									type="button"
+									class="clear-data-button"
+									disabled={!onClearLocalData || isClearingLocalData}
+									onclick={() => void clearLocalData('pinned-updates', 'pinned update decisions')}
+								>
+									Pinned updates
+								</button>
+								<button
+									type="button"
+									class="clear-data-button"
+									disabled={!onClearLocalData || isClearingLocalData}
+									onclick={() =>
+										void clearLocalData('discovery-cache', 'the saved discovery snapshot')}
+								>
+									Discovery cache
+								</button>
+								<button
+									type="button"
+									class="clear-data-button clear-all-data-button"
+									disabled={!onClearLocalData || isClearingLocalData}
+									onclick={() => void clearLocalData('all', 'all HPM cache and local data')}
+								>
+									{isClearingLocalData ? 'Clearing...' : 'Clear all'}
+								</button>
+								{#if clearLocalDataError}
+									<p class="clear-data-error" role="alert">{clearLocalDataError}</p>
+								{/if}
+							</div>
+						</div>
+					</section>
+				{/if}
 			</div>
-		</section>
-
-		<section class="settings-section danger-section" aria-labelledby="local-data-title">
-			<div class="section-heading">
-				<div>
-					<h2 id="local-data-title">Cache and local data</h2>
-				</div>
-			</div>
-			<div class="setting-control local-data-control">
-				<p>
-					Clear individual HPM data categories, or remove everything and start with a clean
-					workspace.
-				</p>
-				<div class="clear-data-actions">
-					<button
-						type="button"
-						class="clear-data-button"
-						disabled={!onClearLocalData || isClearingLocalData}
-						onclick={() => void clearLocalData('activity', 'activity history and preferences')}
-					>
-						Activity history
-					</button>
-					<button
-						type="button"
-						class="clear-data-button"
-						disabled={!onClearLocalData || isClearingLocalData}
-						onclick={() => void clearLocalData('pinned-updates', 'pinned update decisions')}
-					>
-						Pinned updates
-					</button>
-					<button
-						type="button"
-						class="clear-data-button"
-						disabled={!onClearLocalData || isClearingLocalData}
-						onclick={() => void clearLocalData('discovery-cache', 'the saved discovery snapshot')}
-					>
-						Discovery cache
-					</button>
-					<button
-						type="button"
-						class="clear-data-button clear-all-data-button"
-						disabled={!onClearLocalData || isClearingLocalData}
-						onclick={() => void clearLocalData('all', 'all HPM cache and local data')}
-					>
-						{isClearingLocalData ? 'Clearing...' : 'Clear all'}
-					</button>
-					{#if clearLocalDataError}
-						<p class="clear-data-error" role="alert">{clearLocalDataError}</p>
-					{/if}
-				</div>
-			</div>
-		</section>
+		</div>
 	</main>
 </div>
 
 <style>
+	.preferences {
+		display: grid;
+		grid-template-columns: 155px minmax(0, 1fr);
+		gap: 18px;
+		align-items: start;
+		min-height: 310px;
+	}
+	.settings-content,
+	fieldset {
+		min-width: 0;
+	}
+	fieldset {
+		border: 0;
+		padding: 0;
+		margin: 0;
+	}
+	.cleanup {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		margin: 1rem 0;
+	}
+	nav {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	nav button {
+		cursor: pointer;
+		border: 1px solid transparent;
+		border-radius: 6px;
+		color: var(--text-muted);
+		font-size: 0.88rem;
+		text-align: left;
+		padding: 0.6rem 0.8rem;
+	}
+	nav button:hover:enabled {
+		border-color: var(--accent-orange);
+		color: var(--text);
+	}
+	nav button[aria-pressed='true'] {
+		color: var(--page);
+		background: var(--accent-orange);
+		font-weight: 600;
+	}
+	nav button[aria-pressed='true']:hover:enabled {
+		color: var(--page);
+		background: color-mix(in srgb, var(--accent-orange), white 14%);
+	}
+	nav button:active:enabled {
+		filter: brightness(0.85);
+	}
+	nav button:focus-visible {
+		outline: 2px solid var(--accent-orange);
+		outline-offset: 2px;
+	}
+	@media (max-width: 720px) {
+		.preferences {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		nav {
+			flex-direction: row;
+			flex-wrap: wrap;
+		}
+	}
+
 	.settings-page {
 		min-height: 100%;
 		padding: 0 24px 64px;

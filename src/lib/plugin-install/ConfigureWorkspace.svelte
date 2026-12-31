@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { openSettingsDialog, settingsDialogState } from '../settings/settings-dialog.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
@@ -9,6 +10,7 @@
 		Copy,
 		Undo2,
 		FolderOpen,
+		Settings,
 		Trash2,
 		ArrowRight,
 		GitBranch,
@@ -57,9 +59,9 @@
 		busy = $state(''),
 		error = $state(''),
 		message = $state('');
-	let root = $state(''),
-		auto = $state(false),
-		repository = $state(''),
+	let preferences = $derived(settingsDialogState.storage ?? info?.settings);
+	let root = $derived(preferences?.root ?? '');
+	let repository = $state(''),
 		ref = $state(''),
 		destination = $state('');
 	let quickScope = $state('');
@@ -128,7 +130,7 @@
 	let location = $derived(draft?.revision?.root ?? '');
 	let locations = $derived([
 		...new Set([
-			...(info?.settings.locations ?? []),
+			...(preferences?.locations ?? []),
 			...(current?.plugins.flatMap(
 				(p) => p.sources?.filter((s) => s.exists).map((s) => s.path) ?? []
 			) ?? [])
@@ -137,7 +139,7 @@
 	let loadPaths = $derived.by(() => {
 		const choices = new SvelteMap<string, Choice>();
 		const normalize = (path: string) => path.replaceAll('\\', '/').replace(/([^:])\/$/, '$1');
-		const globalFolder = info?.settings.root;
+		const globalFolder = preferences?.root;
 		const managed = (folder: string) =>
 			globalFolder && normalize(folder).startsWith(normalize(globalFolder) + '/');
 		function add(folder: string | undefined, label: string, group: string) {
@@ -252,8 +254,7 @@
 		inventoryLoading = false;
 		current = data.discovery;
 		info = data.info;
-		root = info?.settings.root ?? '';
-		auto = info?.settings.automaticCleanup ?? false;
+		settingsDialogState.storage = info?.settings;
 	}
 	function select(id: string) {
 		active = id;
@@ -573,7 +574,10 @@
 					pending = undefined;
 					storage = !storage;
 					showRepo = false;
-				}}><FolderOpen /> Storage &amp; versions</button
+				}}><FolderOpen /> Local versions</button
+			>
+			<button aria-haspopup="dialog" onclick={() => openSettingsDialog('Configure')}
+				><Settings />Configure settings</button
 			>
 			{#if drafts.length > 1 && !confirmation && !storage && !showRepo}<button
 					disabled={!!busy || writing}
@@ -666,27 +670,11 @@
 				<fieldset class="main" disabled={locked} aria-busy={locked}>
 					{#if storage}
 						<section class="panel">
-							<h2>Plugin storage</h2>
-							<FolderField label="Default plugins folder" bind:value={root} {locations} />
-							<label class="line"
-								><input type="checkbox" bind:checked={auto} /> Automatically archive a clean version when
-								I remove its last config</label
-							>
+							<h2>Local versions</h2>
 							<p>
-								Archives stay under the plugin folder. Modified and referenced checkouts are
-								protected.
+								Git checkouts on disk. Configure a checkout or archive an unused version. See
+								Installs for job history.
 							</p>
-							<button
-								onclick={() =>
-									job('Saving settings', async () => {
-										await workspace({ action: 'settings', root, automaticCleanup: auto });
-										await refresh();
-										message = 'Storage settings saved.';
-									})}>Save preferences</button
-							>
-						</section>
-						<section class="panel">
-							<h2>Downloaded versions</h2>
 							{#if inventoryLoading}<p role="status">Checking local Git versions…</p>{/if}
 							{#each versions as v (v.directory)}
 								<div class="version">
@@ -1226,9 +1214,6 @@
 		width: 1rem;
 		height: 1rem;
 		accent-color: var(--accent-orange);
-	}
-	.panel > button {
-		align-self: start;
 	}
 	.notice {
 		background: var(--surface-raised);

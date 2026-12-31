@@ -1,6 +1,14 @@
-export const settingsDialogState = $state({ open: false });
+import type { PackageSettings } from '../houdini/workspace';
+export const sections = ['Library', 'Configure', 'Activity', 'Updates', 'Local data'] as const;
+export type Section = (typeof sections)[number];
+export const settingsDialogState = $state({
+	open: false,
+	section: 'Library' as Section,
+	storage: undefined as PackageSettings | undefined
+});
 
-export function openSettingsDialog() {
+export function openSettingsDialog(section: Section = 'Library') {
+	settingsDialogState.section = section;
 	settingsDialogState.open = true;
 }
 

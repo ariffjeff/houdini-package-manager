@@ -2,7 +2,10 @@
 	import { clearHoudiniDiscoveryCache } from '#lib/houdini/client.ts';
 	import { clearHpmLocalData, type HpmLocalDataKind } from '#lib/settings/local-storage.ts';
 	import SettingsPanel from '#lib/settings/SettingsPanel.svelte';
-	import { closeSettingsDialog, settingsDialogState } from '#lib/settings/settings-dialog.svelte.ts';
+	import {
+		closeSettingsDialog,
+		settingsDialogState
+	} from '#lib/settings/settings-dialog.svelte.ts';
 
 	async function clearLocalData(kind: HpmLocalDataKind | 'discovery-cache') {
 		if (kind === 'discovery-cache' || kind === 'all') await clearHoudiniDiscoveryCache();
@@ -26,7 +29,11 @@
 			onclick={closeSettingsDialog}
 		></button>
 		<dialog open class="settings-dialog" aria-labelledby="settings-dialog-title">
-			<SettingsPanel onClose={closeSettingsDialog} onClearLocalData={clearLocalData} />
+			<SettingsPanel
+				initialSection={settingsDialogState.section}
+				onClose={closeSettingsDialog}
+				onClearLocalData={clearLocalData}
+			/>
 		</dialog>
 	</div>
 {/if}

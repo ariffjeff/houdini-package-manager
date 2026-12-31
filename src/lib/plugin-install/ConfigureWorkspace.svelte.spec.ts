@@ -1,12 +1,15 @@
 import { page } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import SettingsDialog from '../settings/SettingsDialog.svelte';
+import { closeSettingsDialog } from '../settings/settings-dialog.svelte';
 import ConfigureWorkspace from './ConfigureWorkspace.svelte';
 import { pluginDiscoveryState } from '../plugin-discovery/discovery-state.svelte';
 import type { PluginDiscoveryCandidate } from '../plugin-discovery/types';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../houdini/workspace', () => ({ workspace: api }));
 vi.mock('../houdini/client', () => ({
+	clearHoudiniDiscoveryCache: vi.fn(),
 	runHoudiniPluginAction: async () => ({ configText: '{"enable":false,"hpath":"$MOPS"}' })
 }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/configure') } }));
@@ -39,6 +42,12 @@ const data = {
 beforeEach(() => {
 	localStorage.removeItem('hpm.package-drafts.v2');
 	api.mockReset().mockImplementation(async (req) => {
+		if (req.action === 'settings')
+			return {
+				info: {
+					settings: { root: req.root, automaticCleanup: req.automaticCleanup, locations: [] }
+				}
+			};
 		if (req.action === 'info')
 			return {
 				discovery: data,
@@ -84,6 +93,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup();
+	closeSettingsDialog();
 	pluginDiscoveryState.installCandidate = null;
 	pluginDiscoveryState.installQueue = [];
 	localStorage.removeItem('hpm.package-drafts.v2');
@@ -515,4 +525,24 @@ it('offers the saved global HPM folder and preserves conditional entry metadata 
 			}
 		]
 	});
+});
+
+it('opens Configure settings in the global dialog and keeps local versions separate', async () => {
+	render(ConfigureWorkspace);
+	render(SettingsDialog);
+	await page.getByRole('button', { name: 'Configure settings' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+	const folder = dialog.getByLabelText('Default plugins folder');
+	await expect.element(folder).toHaveValue('C:/plugins');
+	await folder.fill('D:/new');
+	await dialog.getByRole('button', { name: 'Library' }).click();
+	await dialog.getByRole('button', { name: 'Configure' }).click();
+	await expect.element(folder).toHaveValue('D:/new');
+	await dialog.getByRole('button', { name: 'Save changes' }).click();
+	await expect.element(dialog.getByRole('button', { name: 'Saved' })).toBeVisible();
+	expect(api).toHaveBeenCalledWith({ action: 'settings', root: 'D:/new', automaticCleanup: false });
+	await dialog.getByRole('button', { name: 'Close settings' }).click();
+	await page.getByRole('button', { name: 'Local versions' }).click();
+	await expect.element(page.getByText(/Git checkouts on disk/)).toBeVisible();
+	await expect.element(page.getByLabelText('Default plugins folder')).not.toBeInTheDocument();
 });

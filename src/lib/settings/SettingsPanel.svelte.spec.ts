@@ -66,6 +66,7 @@ describe('SettingsPanel history retention', () => {
 	it('records the retention change when settings are saved', async () => {
 		render(SettingsPanel);
 
+		await page.getByRole('button', { name: 'Activity' }).click();
 		await page.getByRole('button', { name: /Edit history retention/ }).click();
 		const input = page.getByRole('spinbutton', { name: 'Events to retain' });
 		await input.fill('25');
@@ -85,6 +86,7 @@ describe('SettingsPanel HPM updates', () => {
 	it('shows manual update instructions', async () => {
 		render(SettingsPanel);
 
+		await page.getByRole('button', { name: 'Updates' }).click();
 		await expect
 			.element(page.getByText(/Open the HPM version menu and choose Check for updates/))
 			.toBeInTheDocument();
