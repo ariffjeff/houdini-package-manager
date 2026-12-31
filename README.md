@@ -22,7 +22,9 @@ Library groups known Git sources by repository and shows the version for each de
    are estimates. The sidebar keeps resolved original issues marked with a green check.
 5. Select target builds. **Quick setup** preselects a whole series. **Apply changes** validates and writes
    the current draft. **Apply all** submits the drafts together. Confirm warnings, removals and changes to
-   other configs before HPM writes them. You can edit other drafts while a write runs.
+   other configs before HPM writes them. Invalid JSON blocks the entire batch. For valid JSON with
+   warnings, review the affected drafts and choose **Apply anyway** or **Cancel**. You can edit other
+   drafts while a write runs.
 6. Restart Houdini after applying changes. Rescan Library to pick up edits made outside HPM.
 
 ### Example with two MOPS versions
@@ -34,13 +36,15 @@ Selecting **21.0** targets the whole series. A major version selection covers th
 New preference folders need their own config.
 
 To switch back later, open the v1 file, select **Activate on selected builds**, choose **21.0.559** and click **Apply changes**.
+Configure previews the resulting JSON. Select **Edit base JSON** to edit the original rule.
 The activation override takes precedence over that file's existing enable rule on the selected builds.
 Inspect any existing platform or environment restrictions before applying.
 
 ### Storage and recovery
 
-- **Storage & versions** lists Git checkouts under the configured storage locations, including downloads without a config.
-  Downloading alone leaves Houdini's package files alone.
+- **Configure settings** opens the Configure section of Settings for storage locations and automatic archiving.
+- **Local versions** in Configure lists Git checkouts under the configured storage locations, including downloads without a config.
+  The Installs page tracks job history. Downloading alone leaves Houdini’s package files alone.
 - **Remove config** removes the selected JSON file for every build that reads it.
   **Archive** moves an unused, clean checkout into the plugin's archive folder. Automatic archiving is optional.
 - **Undo last change** restores the last applied Configure file change and associated archived versions.
