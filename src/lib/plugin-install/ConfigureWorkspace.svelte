@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { SvelteMap } from 'svelte/reactivity';
-	import { onMount, tick, type Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import {
 		Plus,
 		FileJson,
-		Download,
 		Copy,
 		Undo2,
 		FolderOpen,
@@ -36,7 +35,6 @@
 	} from '../plugin-discovery/discovery-state.svelte';
 	import type { PluginDiscoveryCandidate } from '../plugin-discovery/types';
 	import { sortAndMarkLatestVersionOptions } from '../activation-map/plugin-detail';
-	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
 	import BuildPicker from './BuildPicker.svelte';
 	import SearchPicker, { type Choice } from './SearchPicker.svelte';
 	import FolderField from './FolderField.svelte';
@@ -68,16 +66,29 @@
 	let queuedId = $state('');
 	let repoOptions = $state<string[]>([]),
 		showRepo = $state(false);
-	let inspected = $state<PackageReview>(),
-		batch = $state<PackageDraft[]>([]);
-	let review = $derived(
-		inspected &&
-			batch.every(
+	let applying = $state<string[]>([]);
+	let writing = $derived(applying.length > 0);
+	let locked = $derived(!storage && applying.includes(active));
+	type Confirmation = { batch: PackageDraft[]; digest: string; warnings: string[] };
+	let pending = $state<Confirmation>();
+	let confirmation = $derived(
+		pending &&
+			pending.batch.some((d) => d.id === active) &&
+			pending.batch.every(
 				(saved) => JSON.stringify(drafts.find((d) => d.id === saved.id)) === JSON.stringify(saved)
 			)
-			? inspected
+			? pending
 			: undefined
 	);
+	function consequences(review: PackageReview, batch: PackageDraft[]) {
+		const warnings = [...review.warnings, ...review.removals.map((folder) => 'Archive ' + folder)];
+		for (const file of review.files) {
+			if (file.after === null) warnings.push('Remove ' + file.path);
+			else if (file.before !== null && !batch.some((d) => d.source === file.path))
+				warnings.push('Also update ' + file.path);
+		}
+		return [...new Set(warnings)];
+	}
 	let draft = $derived(drafts.find((d) => d.id === active));
 	let installs = $derived(current?.installs ?? []);
 	let series = $derived([...new Set(installs.map((i) => i.version))]);
@@ -248,7 +259,7 @@
 		active = id;
 		storage = false;
 		showRepo = false;
-		inspected = undefined;
+		pending = undefined;
 		error = '';
 		message = '';
 	}
@@ -391,22 +402,32 @@
 			choice === 'local' ? retarget(withoutMetadata(baseline), d.revision.directory) : baseline;
 		d.starter = choice;
 	}
-	async function inspect(list: PackageDraft[]) {
-		inspected = undefined;
-		batch = $state.snapshot(list);
-		inspected = (await workspace({ action: 'review', drafts: batch })).review;
-		await tick();
-		document.getElementById('file-summary')?.focus({ preventScroll: true });
-	}
-	async function apply() {
-		if (!review) return;
+	async function apply(list: PackageDraft[], checkedDigest?: string) {
+		if (writing || busy || !list.length) return;
+		const batch = $state.snapshot(list);
+		applying = batch.map((d) => d.id);
+		pending = undefined;
+		message = error = '';
 		const names = batch.map((d) => d.name + (d.revision ? ' ' + d.revision.ref : '')).join(', ');
 		const kind = batch.some((d) => d.revision) ? 'install' : 'config';
 		try {
-			const result = await workspace({ action: 'apply', drafts: batch, digest: review.digest });
+			let digest = checkedDigest;
+			if (!digest) {
+				const { review } = await workspace({ action: 'review', drafts: batch });
+				if (!review?.digest) throw Error('Could not validate the draft. Try again.');
+				const warnings = consequences(review, batch);
+				if (warnings.length) {
+					pending = { batch, digest: review.digest, warnings };
+					if (!applying.includes(active))
+						message = 'Check warnings for ' + names + ' before applying.';
+					return;
+				}
+				digest = review.digest;
+			}
+			const result = await workspace({ action: 'apply', drafts: batch, digest });
 			if (result.discovery) setLibraryDiscoveryCache(result.discovery);
 			drafts = drafts.filter((d) => !batch.some((b) => b.id === d.id));
-			select(drafts[0]?.id ?? '');
+			if (applying.includes(active) && !storage) select(drafts[0]?.id ?? '');
 			message = result.message ?? 'Applied';
 			recordActivityEvent(
 				{
@@ -427,9 +448,16 @@
 				},
 				getActivityHistoryRetention()
 			);
-			throw e;
+			error = names + ' · ' + (e instanceof Error ? e.message : String(e));
+			return;
+		} finally {
+			applying = [];
 		}
-		await refresh();
+		try {
+			await refresh();
+		} catch {
+			error = 'Changes saved. Refresh the Library to reload the latest state.';
+		}
 	}
 	async function undo() {
 		const data = await workspace({ action: 'undo' });
@@ -441,20 +469,8 @@
 		await start();
 		const next = drafts.at(-1);
 		if (!next || !next.revision) return;
-		const only = quickScope;
-		next.scopes = only ? [only] : [];
-		if (
-			!only ||
-			next.needsChoice ||
-			next.revision.generated ||
-			next.revision.files.length !== 1 ||
-			!series.includes(only)
-		) {
-			message = 'Choose the target and review the config before installing.';
-			return;
-		}
-
-		await inspect([next]);
+		next.scopes = quickScope ? [quickScope] : [];
+		message = 'Check the target and config, then click Apply changes.';
 	}
 	async function openRecommended() {
 		showRepo = false;
@@ -539,7 +555,7 @@
 			<p>Packages and plugin versions</p>
 		</div>
 		<div class="actions">
-			{#if info?.canUndo && !review}<button
+			{#if info?.canUndo && !writing}<button
 					disabled={!!busy}
 					onclick={() => {
 						if (
@@ -554,24 +570,36 @@
 				disabled={!!busy}
 				aria-pressed={storage}
 				onclick={() => {
-					inspected = undefined;
+					pending = undefined;
 					storage = !storage;
 					showRepo = false;
 				}}><FolderOpen /> Storage &amp; versions</button
 			>
-			{#if drafts.length > 1 && !review && !storage && !showRepo}<button
-					disabled={!!busy}
-					onclick={() => job('Checking drafts', () => inspect(drafts))}
-					>Review all ({drafts.length})</button
+			{#if drafts.length > 1 && !confirmation && !storage && !showRepo}<button
+					disabled={!!busy || writing}
+					onclick={() => apply(drafts)}>Apply all ({drafts.length})</button
 				>{/if}
-			{#if draft && !storage && !review}<button
+			{#if draft && !storage && !confirmation}<button
 					class="primary"
-					disabled={!!busy}
-					onclick={() => job('Checking files', () => inspect([draft!]))}
-					>Review changes <ArrowRight /></button
+					disabled={!!busy || writing}
+					onclick={() => apply([draft!])}><Check />{locked ? 'Applying…' : 'Apply changes'}</button
 				>{/if}
 		</div>
 	</header>
+	{#if confirmation && !storage}
+		{@const checked = confirmation}
+		<div role="alert" class="notice warn">
+			{#each checked.warnings as warning (warning)}<p>{warning}</p>{/each}
+			<div class="actions">
+				<button
+					class="primary"
+					disabled={!!busy || writing}
+					onclick={() => apply(checked.batch, checked.digest)}
+					>Confirm {checked.batch.length === 1 ? 'changes' : 'all changes'}</button
+				>
+				<button onclick={() => (pending = undefined)}>Cancel</button>
+			</div>
+		</div>{/if}
 	{#if busy}<p class="notice" role="status">{busy}…</p>{/if}
 	{#if error || persistedError}<p class="notice warn" role="alert">
 			{error || persistedError}
@@ -590,11 +618,13 @@
 									onclick={() => select(entry.id)}
 									><FileJson /><span
 										>{entry.downloadOnly ? entry.name : entry.file}<small
-											>{entry.remove
-												? 'Remove'
-												: entry.source
-													? 'Edit'
-													: (entry.revision?.ref ?? 'New')}
+											>{applying.includes(entry.id)
+												? 'Applying…'
+												: entry.remove
+													? 'Remove'
+													: entry.source
+														? 'Edit'
+														: (entry.revision?.ref ?? 'New')}
 											{entry.scopes.join(', ')}</small
 										></span
 									></button
@@ -631,53 +661,9 @@
 						onchoose={(item) => job('Opening config', () => editFile(item.value))}
 					/>
 					{#if !existing.length}<p>No user configs found.</p>{/if}
-					{#if issuePanel}{@render issuePanel()}{/if}
+					{#if issuePanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render issuePanel()}{/if}
 				</aside>
-				<div class="main">
-					{#if review}
-						<section class="review" aria-label="Checked changes" id="file-summary" tabindex="-1">
-							<h2>Review {batch.length} {batch.length === 1 ? 'draft' : 'drafts'}</h2>
-							<p>
-								Check the final files below. Editing a reviewed draft clears this summary. Applying
-								replaces the previous undo point.
-							</p>
-							{#each review.warnings as warning (warning)}<p class="warn">{warning}</p>{/each}
-							{#each review.checkouts as folder (folder)}<div class="line">
-									<Download /> Download or reuse <code>{folder}</code>
-								</div>{/each}
-							{#each review.removals as folder (folder)}<div class="line warn">
-									Archive version <code>{folder}</code>
-								</div>{/each}
-							{#if review.evaluated.length}<div class="effects">
-									{#each review.evaluated as value, i (i)}<p>{value}</p>{/each}
-								</div>{/if}
-							{#each review.files as file (file.path)}
-								<details class="change">
-									<summary>
-										{file.after === null ? 'Remove' : file.before === null ? 'Create' : 'Edit'}
-										<code>{file.path}</code>
-									</summary>
-									{#if file.after !== null}
-										<ConfigPreviewPanel originalText={file.before ?? ''} previewText={file.after} />
-									{:else}<pre>{file.before}</pre>{/if}
-								</details>
-							{/each}
-							<div class="actions">
-								<button
-									class="primary"
-									disabled={!!busy}
-									onclick={() => job('Applying changes and rescanning', apply)}
-									><Check />Apply changes</button
-								>
-								<button
-									disabled={!!busy}
-									onclick={() => {
-										inspected = undefined;
-										error = '';
-									}}>Dismiss summary</button
-								>
-							</div>
-						</section>{/if}
+				<fieldset class="main" disabled={locked} aria-busy={locked}>
 					{#if storage}
 						<section class="panel">
 							<h2>Plugin storage</h2>
@@ -779,7 +765,7 @@
 							/>
 							<p>
 								Choose a GitHub version or keep HEAD for the default branch. Quick setup preselects
-								a whole series for review.
+								a whole series.
 							</p>
 							<div class="actions">
 								<button
@@ -798,15 +784,14 @@
 									{/if}
 									<button
 										disabled={!quickScope || !repository.trim() || !ref.trim()}
-										onclick={() => job('Checking quick install', quickInstall)}
+										onclick={() => job('Preparing draft', quickInstall)}
 										>Quick setup{quickScope ? ' for ' + quickScope : ''}</button
 									>
 								{/if}
 							</div>
 						</section>
-					{:else if draft}
-						{@const d = draft}
-						{#key d.id}
+					{:else}
+						{#each draft ? [draft] : [] as d (d.id)}
 							<section class="panel">
 								<div class="heading">
 									<h2>
@@ -876,7 +861,7 @@
 										{#if d.activation}
 											<p>
 												{d.activation === 'enable'
-													? 'This overrides the enable rule on the selected builds. Review any other versions HPM will disable.'
+													? 'This overrides the enable rule on the selected builds. HPM will warn you before disabling another version.'
 													: 'Only the selected builds will be excluded from this file.'}
 											</p>
 											<BuildPicker
@@ -1018,6 +1003,7 @@
 							</section>
 							{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
 								<PackageEditor
+									{locked}
 									{registerIssues}
 									{loadPaths}
 									text={d.text}
@@ -1035,22 +1021,19 @@
 									onchange={(value) => (d.text = value)}
 								/>
 							{/if}
-						{/key}
-					{:else}
-						<section class="panel empty">
-							<FileJson />
-							<h2>Choose a configuration</h2>
-							<p>
-								Use Open config to edit an existing file, start a blank config or choose a GitHub
-								plugin.
-							</p>
-							<div class="actions">
-								<button class="primary" onclick={() => repoForm('')}>Install from GitHub</button
-								><button onclick={() => add()}>Create config</button>
-							</div>
-						</section>
-					{/if}
-				</div>
+						{:else}<section class="panel empty">
+								<FileJson />
+								<h2>Choose a configuration</h2>
+								<p>
+									Use Open config to edit an existing file, start a blank config or choose a GitHub
+									plugin.
+								</p>
+								<div class="actions">
+									<button class="primary" onclick={() => repoForm('')}>Install from GitHub</button
+									><button onclick={() => add()}>Create config</button>
+								</div>
+							</section>{/each}{/if}
+				</fieldset>
 			</div>
 		</fieldset>
 	{/if}
@@ -1179,8 +1162,7 @@
 	}
 	aside,
 	.main,
-	.panel,
-	.review {
+	.panel {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
@@ -1218,8 +1200,7 @@
 		overflow-wrap: anywhere;
 		min-height: fit-content;
 	}
-	.panel,
-	.review {
+	.panel {
 		padding: 1.1rem;
 		border: 1px solid var(--line);
 		border-radius: 12px;
@@ -1258,8 +1239,7 @@
 	.warn {
 		color: var(--hpm-warning-text);
 	}
-	.version,
-	.change {
+	.version {
 		border-top: 1px solid var(--line);
 		padding-top: 0.9rem;
 	}
@@ -1267,19 +1247,14 @@
 		cursor: pointer;
 		overflow-wrap: anywhere;
 	}
-	.effects {
-		max-height: 10rem;
-		overflow: auto;
-		font-size: 0.84rem;
+	.main:disabled {
+		opacity: 0.72;
+		pointer-events: none;
 	}
-	.review {
-		border-color: var(--accent-orange);
+	.notice.warn p {
+		color: inherit;
 	}
-	.change summary {
-		margin-bottom: 0.7rem;
-	}
-	code,
-	pre {
+	code {
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		color: var(--text-muted);

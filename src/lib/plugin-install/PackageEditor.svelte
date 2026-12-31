@@ -25,6 +25,7 @@
 		packageNames = [],
 		loadPaths,
 		registerIssues,
+		locked = false,
 		onchange
 	}: {
 		text: string;
@@ -34,6 +35,7 @@
 		checkout?: string;
 		packageNames?: string[];
 		loadPaths: Choice[];
+		locked?: boolean;
 		registerIssues: (panel: Snippet) => () => void;
 		onchange: (s: string) => void;
 	} = $props();
@@ -262,7 +264,7 @@
 			</p>
 		{/each}
 		{#if inspection.config && 'path' in inspection.config && !('hpath' in inspection.config)}
-			<button type="button" onclick={migratePath}>Replace path with hpath</button>
+			<button type="button" disabled={locked} onclick={migratePath}>Replace path with hpath</button>
 		{/if}
 	</section>
 {/snippet}
@@ -307,6 +309,7 @@
 			{/if}
 		</div>
 		<ConfigPreviewPanel
+			{locked}
 			originalText={original}
 			previewText={text}
 			editable

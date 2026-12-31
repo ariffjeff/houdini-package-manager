@@ -18,21 +18,22 @@ Library groups known Git sources by repository and shows the version for each de
    If the repository has no recognized manifest, check the generated load path against the plugin's instructions.
    **Blank config** opens the same editor for a package you write yourself.
 4. Use **Preview only** to check a version, OS or compiler without editing the file. Use **Version and
-   platform rules** to restrict an individual value or the whole package. Preview results are estimates.
-5. Select the target builds. **Review changes** checks the current draft. **Review all** checks multiple
-   drafts together. **Quick setup** preselects a whole series. Expand each file in the inline summary
-   and click **Apply changes** when ready. Editing a reviewed draft clears the summary.
+   platform rules** for individual values and **Enable** for whole-package conditions. Preview results
+   are estimates. The sidebar keeps resolved original issues marked with a green check.
+5. Select target builds. **Quick setup** preselects a whole series. **Apply changes** validates and writes
+   the current draft. **Apply all** submits the drafts together. Confirm warnings, removals and changes to
+   other configs before HPM writes them. You can edit other drafts while a write runs.
 6. Restart Houdini after applying changes. Rescan Library to pick up edits made outside HPM.
 
 ### Example with two MOPS versions
 
 Suppose v1 runs on all 21.0 builds. To try v2 on 21.0.559, select only **21.0.559** in the v2 draft.
-The review should show a new file enabling v2 for that build and an edit excluding it from v1.
+HPM asks before changing v1. On confirmation it enables v2 for that build and excludes it from v1.
 Other 21.0 builds, including future ones that read the same folder, keep v1.
 Selecting **21.0** targets the whole series. A major version selection covers the detected series in that major version.
 New preference folders need their own config.
 
-To switch back later, open the v1 file, select **Activate on selected builds**, choose **21.0.559** and review.
+To switch back later, open the v1 file, select **Activate on selected builds**, choose **21.0.559** and click **Apply changes**.
 The activation override takes precedence over that file's existing enable rule on the selected builds.
 Inspect any existing platform or environment restrictions before applying.
 
@@ -43,7 +44,7 @@ Inspect any existing platform or environment restrictions before applying.
 - **Remove config** removes the selected JSON file for every build that reads it.
   **Archive** moves an unused, clean checkout into the plugin's archive folder. Automatic archiving is optional.
 - **Undo last change** restores the last applied Configure file change and associated archived versions.
-  Downloads stay on disk. If a file has changed since the review or apply step, HPM stops so you can inspect it.
+  Downloads stay on disk. If a file has changed since validation or the last write, HPM stops so you can inspect it.
 - **Migrate** copies or moves the original file with its existing rules. To change those rules for another series,
   duplicate the file in Configure and review the resulting JSON.
 

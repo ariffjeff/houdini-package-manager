@@ -88,7 +88,7 @@ afterEach(() => {
 	pluginDiscoveryState.installQueue = [];
 	localStorage.removeItem('hpm.package-drafts.v2');
 });
-it('requires a starter and sends only the requested build for review without writing', async () => {
+it('warns before changing another config and invalidates confirmation on further edits', async () => {
 	render(ConfigureWorkspace);
 	await page.getByRole('button', { name: 'From GitHub', exact: true }).click();
 	await page.getByLabelText('Public repository').fill(repo);
@@ -112,16 +112,26 @@ it('requires a starter and sends only the requested build for review without wri
 	await expect
 		.element(page.getByRole('button', { name: '21.0', exact: true }))
 		.toHaveAttribute('aria-pressed', 'false');
-	await page.getByRole('button', { name: 'Review changes' }).click();
-	await expect.element(page.getByText('21.0.559 will load v2')).toBeVisible();
+	api.mockResolvedValueOnce({
+		review: {
+			digest: 'xyz',
+			warnings: [],
+			removals: [],
+			files: [{ path: 'C:/packages/MOPS.json', before: '{}', after: '{"enable":false}' }]
+		}
+	});
+	await page.getByRole('button', { name: 'Apply changes' }).click();
+	await expect.element(page.getByText('Also update C:/packages/MOPS.json')).toBeVisible();
 	expect(api.mock.calls.at(-1)?.[0]).toMatchObject({
 		action: 'review',
 		drafts: [{ scopes: ['21.0.559'], starter: 'upstream', text: '{"hpath":"$MOPS"}' }]
 	});
-	await expect.element(page.getByText('C:/packages/MOPS-v2.json', { exact: true })).toBeVisible();
-	await expect.element(page.getByRole('button', { name: 'Apply changes' })).toBeVisible();
+
+	await expect.element(page.getByRole('button', { name: 'Confirm changes' })).toBeVisible();
 	await page.getByLabelText('Package filename').fill('Rename.json');
-	await expect.element(page.getByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument();
+	await expect
+		.element(page.getByRole('button', { name: 'Confirm changes' }))
+		.not.toBeInTheDocument();
 	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
 });
 it('keeps independent blank drafts and restores hand-written variable references', async () => {
@@ -149,9 +159,9 @@ it('selects a specific build to reactivate a stored config with no download', as
 	await page.getByRole('button', { name: /MOPS\.json/ }).click();
 	await page.getByRole('combobox', { name: 'Activation' }).selectOptions('enable');
 	await page.getByRole('button', { name: '21.0.559', exact: true }).click();
-	await page.getByRole('button', { name: 'Review changes' }).click();
-	await expect.element(page.getByText('21.0.559 will load v2')).toBeVisible();
-	expect(api.mock.calls.at(-1)?.[0]).toMatchObject({
+	await page.getByRole('button', { name: 'Apply changes' }).click();
+	await expect.element(page.getByText('Changes applied')).toBeVisible();
+	expect(api.mock.calls.find(([req]) => req.action === 'review')?.[0]).toMatchObject({
 		action: 'review',
 		drafts: [
 			{
@@ -162,8 +172,7 @@ it('selects a specific build to reactivate a stored config with no download', as
 			}
 		]
 	});
-	await page.getByRole('button', { name: 'Apply changes' }).click();
-	await expect.element(page.getByText('Changes applied')).toBeVisible();
+
 	expect(api.mock.calls.filter(([r]) => r.action === 'apply')).toEqual([
 		[
 			{
@@ -312,10 +321,10 @@ it('checks a simple quick setup for a whole series and waits for explicit approv
 	});
 	await page.getByRole('button', { name: 'Quick setup for 21.0' }).click();
 	await expect.element(page.getByRole('button', { name: 'Apply changes' })).toBeVisible();
-	expect(api.mock.calls.at(-1)?.[0]).toMatchObject({
-		action: 'review',
-		drafts: [{ scopes: ['21.0'] }]
-	});
+	await expect
+		.element(page.getByRole('button', { name: '21.0', exact: true }))
+		.toHaveAttribute('aria-pressed', 'true');
+	expect(api.mock.calls.some(([r]) => r.action === 'review')).toBe(false);
 	await expect
 		.element(page.getByLabelText('Corrected package manifest JSON'))
 		.toHaveValue('{"hpath":"$TOOL"}');
@@ -414,4 +423,59 @@ it('offers the range tool immediately for recommends and keeps a manually entere
 		recommends: { "houdini_version == '21.0'": 'MOPS' },
 		hpath: '$MOPS'
 	});
+});
+
+it('locks only submitted drafts and keeps the active editor and changes after an async write', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const file = page.getByLabelText('Package filename');
+	await file.fill('First.json');
+	await page.getByRole('button', { name: 'Duplicate' }).click();
+	const first = page.getByRole('button', { name: /First\.json/ });
+	const second = page.getByRole('button', { name: /First-copy\.json/ });
+	const deferred = Promise.withResolvers<{ message: string }>();
+	api
+		.mockResolvedValueOnce({ review: { digest: 'd', files: [], removals: [], warnings: [] } })
+		.mockReturnValueOnce(deferred.promise);
+	await page.getByRole('button', { name: 'Apply changes' }).click();
+	await expect.element(file).toBeDisabled();
+	await first.click();
+	await file.fill('Keep.json');
+	await second.click();
+	await expect.element(file).toBeDisabled();
+	await page.getByRole('button', { name: /Keep\.json/ }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"enable":false}');
+	deferred.resolve({ message: 'Done saving' });
+	await expect.element(page.getByText('Done saving')).toBeVisible();
+	await expect.element(file).toHaveValue('Keep.json');
+	await expect.element(input).toHaveValue('{"enable":false}');
+	await expect.element(second).not.toBeInTheDocument();
+	expect(api.mock.calls.find(([r]) => r.action === 'apply')?.[0]).toMatchObject({
+		digest: 'd',
+		drafts: [{ file: 'First-copy.json' }]
+	});
+});
+it('confirms removals once and unlocks a failed write without losing drafts', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	await page.getByRole('button', { name: 'Duplicate' }).click();
+	api
+		.mockResolvedValueOnce({
+			review: {
+				digest: 'remove',
+				files: [{ path: 'old.json', before: '{}', after: null }],
+				warnings: [],
+				removals: []
+			}
+		})
+		.mockRejectedValueOnce(Error('Disk changed'));
+	await page.getByRole('button', { name: 'Apply all (2)' }).click();
+	await expect.element(page.getByText('Remove old.json')).toBeVisible();
+	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
+	await page.getByRole('button', { name: 'Confirm all changes' }).click();
+	await expect.element(page.getByText(/Disk changed/)).toBeVisible();
+	await expect.element(page.getByRole('button', { name: 'Apply all (2)' })).toBeEnabled();
+	await expect.element(page.getByLabelText('Package filename')).toBeEnabled();
+	expect(api.mock.calls.at(-1)?.[0]).toMatchObject({ action: 'apply', digest: 'remove' });
 });
