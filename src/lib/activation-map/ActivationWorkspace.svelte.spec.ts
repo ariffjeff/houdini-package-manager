@@ -2231,7 +2231,7 @@ it('keeps hconfig diagnostics compact and prevents opening a missing config', as
 		.getByRole('group', { name: /Houdini 21.0, / })
 		.first()
 		.click();
-	await expect.element(page.getByText('hconfig needs review')).toBeVisible();
+	await expect.element(page.getByText('1 warning, 0 errors')).toBeVisible();
 	await expect.element(page.getByText(/verbose output from hconfig/)).not.toBeInTheDocument();
 	await expect.element(page.getByRole('button', { name: /Open config file MOPS/ })).toBeDisabled();
 });

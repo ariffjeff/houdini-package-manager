@@ -61,16 +61,19 @@ function gridPosition(index: number, originX: number, columns: number) {
 	};
 }
 
-export function hconfigWarning(install: HoudiniInstall) {
-	return (
-		install.health === 'error' ||
-		/^(?:\s*)(?:warning|error|fatal)\b/im.test(install.hconfigOutput ?? '') ||
-		install.diagnostics.some(
-			(line) =>
-				!line.startsWith('One or more package JSON files') &&
-				(!line.includes('Houdini Package log') || /^\s*(?:warning|error|fatal)\b/im.test(line))
-		)
-	);
+export function hconfigCounts(install: HoudiniInstall, output = install.hconfigOutput) {
+	const raw =
+		output ??
+		install.diagnostics
+			.filter((line) => !line.startsWith('One or more package JSON files'))
+			.join('\n');
+	const warnings = raw.match(/^\s*warning\b/gim)?.length ?? 0;
+	const errors = raw.match(/^\s*(?:error|fatal)\b/gim)?.length ?? 0;
+	return { warnings, errors: Math.max(errors, install.health === 'error' ? 1 : 0) };
+}
+function hconfigWarning(install: HoudiniInstall) {
+	const counts = hconfigCounts(install);
+	return counts.errors > 0 || counts.warnings > 0;
 }
 export function isOfficialPlugin(plugin: PluginRecord): boolean {
 	return plugin.origin === 'install' || plugin.origin === 'site';

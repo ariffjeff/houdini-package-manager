@@ -23,16 +23,8 @@
 
 	let isExpanded = $state(true);
 	let copyState = $state<'idle' | 'formatted' | 'raw'>('idle');
-	let dialogElement = $state<HTMLDialogElement>();
-	let preservedSize = $state<{ width: number; height: number } | null>(null);
 	let displayedOutput = $derived(isExpanded && expandedOutput ? expandedOutput : rawOutput);
 	let formattedCapturedAt = $derived(capturedAt ? new Date(capturedAt).toLocaleString() : null);
-	let dialogStyle = $derived(
-		preservedSize && (!capturedAt || isWorking)
-			? `width: ${preservedSize.width}px; height: ${preservedSize.height}px;`
-			: undefined
-	);
-
 	function formatHconfigOutput(output: string | null) {
 		if (!output) return output ?? '';
 
@@ -60,16 +52,7 @@
 
 	function refreshHconfig() {
 		if (isWorking) return;
-		const bounds = dialogElement?.getBoundingClientRect();
-		if (bounds) preservedSize = { width: bounds.width, height: bounds.height };
 		onRefresh();
-	}
-
-	function attachDialogElement(element: HTMLDialogElement) {
-		dialogElement = element;
-		return () => {
-			if (dialogElement === element) dialogElement = undefined;
-		};
 	}
 </script>
 
@@ -80,13 +63,7 @@
 		aria-label="Close hconfig output"
 		onclick={onClose}
 	></button>
-	<dialog
-		{@attach attachDialogElement}
-		open
-		class="issues-dialog hconfig-dialog"
-		aria-labelledby="hconfig-output-title"
-		style={dialogStyle}
-	>
+	<dialog open class="issues-dialog hconfig-dialog" aria-labelledby="hconfig-output-title">
 		<div class="issues-dialog-header">
 			<div>
 				<h2 id="hconfig-output-title">hconfig output</h2>
@@ -101,7 +78,12 @@
 					disabled={isWorking}
 					onclick={refreshHconfig}
 				>
-					<RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />
+					<RefreshCw
+						class={isWorking ? 'animate-spin motion-reduce:animate-none' : ''}
+						size={18}
+						strokeWidth={1.8}
+						aria-hidden="true"
+					/>
 				</button>
 				<button
 					type="button"
@@ -195,7 +177,11 @@
 		position: relative;
 		z-index: 1;
 		display: flex;
-		max-height: min(900px, calc(100dvh - 48px));
+		box-sizing: border-box;
+		width: min(1040px, calc(100vw - 48px));
+		height: min(1100px, calc(100dvh - 48px));
+		min-width: 0;
+		max-width: 100%;
 		flex-direction: column;
 		overflow: hidden;
 		padding: 22px;
@@ -297,7 +283,10 @@
 	}
 
 	.hconfig-output {
-		max-height: min(620px, calc(100dvh - 170px));
+		flex: 1;
+		min-height: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 		margin: 20px 0 0;
 		overflow: auto;
 		padding: 12px;

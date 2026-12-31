@@ -35,7 +35,7 @@
 		type PluginDetailActionState,
 		type PluginTargetGroup
 	} from './plugin-detail';
-	import { hconfigWarning, isOfficialPlugin, statusLabel } from './model';
+	import { hconfigCounts, isOfficialPlugin, statusLabel } from './model';
 	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
 	import HconfigDialog from './HconfigDialog.svelte';
 
@@ -285,6 +285,7 @@
 	<button
 		type="button"
 		class={['node-action-button', 'icon-action-button', 'plugin-rescan-button', className]}
+		aria-busy={pluginScanState === 'working'}
 		aria-label={pluginScanState === 'working'
 			? 'Rescanning plugin configs'
 			: 'Rescan plugin configs'}
@@ -801,6 +802,7 @@
 									<button
 										type="button"
 										class="node-action-button icon-action-button issue-refresh-button"
+										aria-busy={pluginScanState === 'working'}
 										aria-label={`Rescan config for ${currentInstall.label}`}
 										data-tooltip="Rescan config"
 										disabled={isScanActive || pluginScanState === 'working'}
@@ -866,6 +868,7 @@
 				<button
 					type="button"
 					class="node-action-button icon-action-button plugin-rescan-button"
+					aria-busy={isInstallScanWorking}
 					aria-label={`Rescan ${install.label}`}
 					data-tooltip={`Rescan ${install.label}`}
 					disabled={isScanActive}
@@ -920,32 +923,39 @@
 				</button>
 			{/each}
 		</div>
-		{@const warning = hconfigWarning(install)}
+		{@const counts = hconfigCounts(
+			install,
+			dialogHconfigOutput?.installId === install.id &&
+				hconfigStageScanState === 'idle' &&
+				hconfigState === 'idle'
+				? (dialogHconfigOutput.raw ?? undefined)
+				: undefined
+		)}
+		{@const warning = !!(counts.warnings || counts.errors)}
 		<section class="hconfig-summary" aria-label="hconfig scan">
-			<div class="path-fact hconfig-path-fact">
-				<button
-					type="button"
-					class="path-fact-link"
-					onclick={() => void onOpenInstallPath(install.hconfig)}
+			<button
+				type="button"
+				class="path-fact-link"
+				onclick={() => void onOpenInstallPath(install.hconfig)}
+			>
+				<span>hconfig</span><code>{install.hconfig}</code>
+				<span class={['scan-result', { warning }]}
+					>{#if warning}<TriangleAlert size={14} />{:else}<CircleCheck
+							size={14}
+						/>{/if}{counts.warnings}
+					{counts.warnings === 1 ? 'warning' : 'warnings'}, {counts.errors}
+					{counts.errors === 1 ? 'error' : 'errors'}</span
 				>
-					<span>hconfig</span><code>{install.hconfig}</code>
-				</button>
-				<button
-					type="button"
-					class="node-action-button icon-action-button"
-					aria-label={`Run hconfig for ${install.label}`}
-					data-tooltip="Run hconfig"
-					onclick={openHconfigDialog}
-				>
-					<Terminal size={16} strokeWidth={1.8} aria-hidden="true" />
-				</button>
-			</div>
-
-			<div class={['scan-result', { warning }]}>
-				{#if warning}<TriangleAlert size={14} /> hconfig needs review{:else}<CircleCheck
-						size={14}
-					/> hconfig completed{/if}
-			</div>
+			</button>
+			<button
+				type="button"
+				class="node-action-button icon-action-button"
+				aria-label={`Run hconfig for ${install.label}`}
+				data-tooltip="Run hconfig"
+				onclick={openHconfigDialog}
+			>
+				<Terminal size={16} strokeWidth={1.8} aria-hidden="true" />
+			</button>
 		</section>
 		<div class="target-heading">
 			<span>Plugin targets</span>
@@ -2197,19 +2207,46 @@
 	}
 
 	.hconfig-summary {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 3.25rem;
 		margin-bottom: 1.2rem;
-		border: 1px solid var(--line);
+		border: 1px solid var(--line-strong);
 		border-radius: 6px;
-		padding: 0.65rem;
 	}
-	.hconfig-path-fact {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
+	.hconfig-summary .icon-action-button {
+		width: 100%;
+		height: 100%;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-left: 1px solid var(--line-strong);
+		border-radius: 0 6px 6px 0;
 	}
-
+	.hconfig-summary .path-fact-link {
+		padding: 0.7rem;
+		border-radius: 6px 0 0 6px;
+	}
+	.hconfig-summary button:hover {
+		background: var(--hpm-hover-bg-strong);
+	}
+	.hconfig-summary button:focus-visible {
+		outline: 2px solid var(--accent-orange);
+	}
+	.plugin-rescan-button[aria-busy='true'] :global(svg),
+	.issue-refresh-button[aria-busy='true'] :global(svg) {
+		animation: scan-spin 1s linear infinite;
+	}
+	@keyframes scan-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.plugin-rescan-button[aria-busy='true'] :global(svg),
+		.issue-refresh-button[aria-busy='true'] :global(svg) {
+			animation: none;
+		}
+	}
 	.path-fact-link {
 		display: flex;
 		min-width: 0;
@@ -2230,10 +2267,6 @@
 	.path-fact-link:focus-visible {
 		color: var(--text);
 		outline: none;
-	}
-
-	.hconfig-path-fact > .icon-action-button {
-		align-self: center;
 	}
 
 	.path-fact:hover,
@@ -2316,9 +2349,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		border-top: 1px solid var(--line);
-		padding-top: 0.5rem;
-		margin-top: 0.5rem;
+		margin-top: 0.25rem;
 		font-size: 0.8rem;
 		color: var(--hpm-success-text, #51c7a1);
 	}

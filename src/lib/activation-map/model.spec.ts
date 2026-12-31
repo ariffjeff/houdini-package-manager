@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createActivationGraph, isTargetIssue, OFFICIAL_NODE_ID } from './model';
+import { hconfigCounts, createActivationGraph, isTargetIssue, OFFICIAL_NODE_ID } from './model';
 import type { ActivationTarget, HoudiniInstall, PluginRecord } from './types';
 
 const install: HoudiniInstall = {
@@ -139,4 +139,14 @@ it('warns on Houdini diagnostics or broken configs while ignoring normal verbose
 	expect(node(['= = = Houdini Package log = = =\\nProcessing: MOPS.json'])?.hasWarning).toBe(false);
 	expect(node(['WARNING: missing dependency'])?.hasWarning).toBe(true);
 	expect(node([], [target('package:custom', 'missing')])?.hasWarning).toBe(true);
+});
+
+it('counts hconfig warnings and errors once even when stderr repeats the log', () => {
+	const log =
+		'WARNING: path missing\n    Warning: duplicate\nERROR: invalid\nFATAL: failed\nNo errors';
+	expect(hconfigCounts({ ...install, hconfigOutput: log, diagnostics: [log] })).toEqual({
+		warnings: 2,
+		errors: 2
+	});
+	expect(hconfigCounts({ ...install, health: 'error' })).toEqual({ warnings: 0, errors: 1 });
 });

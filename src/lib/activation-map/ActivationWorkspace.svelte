@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CloudDownload, Filter, FunnelX, Play, Search, X } from '@lucide/svelte';
+	import { LoaderCircle, CloudDownload, Filter, FunnelX, Play, Search, X } from '@lucide/svelte';
 	import ActivationMap from './ActivationMap.svelte';
 	import ActivationTable from './ActivationTable.svelte';
 	import PluginDetailPanel from './PluginDetailPanel.svelte';
@@ -189,7 +189,9 @@
 				onclick={() => (isScanActive ? onCancelScan() : void onGlobalScan())}
 				data-tooltip={isScanActive ? 'Cancel active scan' : 'Run all discovery stages'}
 			>
-				{#if isScanActive}<X />{:else}<Play />{/if}
+				{#if isScanActive}<LoaderCircle class="animate-spin motion-reduce:animate-none" /><X
+						size={14}
+					/>{:else}<Play />{/if}
 			</button>
 			<div class="flex gap-1.5">
 				{#each scanStages as scan (scan.stage)}
@@ -236,11 +238,14 @@
 						<button
 							type="button"
 							class="scan-action p-2"
+							aria-busy={scanStatuses[scan.stage].state === 'loading'}
 							aria-label={`${scan.stage === 'git' ? 'Sync' : 'Scan'} ${scan.label}`}
 							disabled={isScanActive}
 							onclick={() => void onScanStage(scan.stage)}
 						>
-							{#if scan.stage === 'git'}
+							{#if scanStatuses[scan.stage].state === 'loading'}<LoaderCircle
+									class="animate-spin motion-reduce:animate-none"
+								/>{:else if scan.stage === 'git'}
 								<CloudDownload />
 							{:else}
 								<Search class="green" />
