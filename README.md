@@ -40,6 +40,27 @@ Configure previews the resulting JSON. Select **Edit base JSON** to edit the ori
 The activation override takes precedence over that file's existing enable rule on the selected builds.
 Inspect any existing platform or environment restrictions before applying.
 
+### Removing a local source
+
+Rescan Library to group load paths from the same Git checkout under one **Local Sources** card.
+Separate clones keep separate cards even when they share a tag. Open **Remove source…** on the card
+and review the affected files before confirming. The change applies to every build that reads those files.
+
+- **Disable configs** sets `enable` to false and keeps the files.
+- **Unlink configs** removes linked user JSON files and keeps the source, even with automatic archiving on.
+- **Archive source** removes linked configs and moves a clean managed checkout to HPM's archive.
+- **Delete to Recycle Bin** removes linked configs and sends the clean managed checkout to the system trash.
+  On Windows, use a fixed local drive. To recover, restore the checkout from the Recycle Bin first.
+
+Use **Undo last change** in Configure before the next write to restore configs and any HPM archive move.
+Edit shared or multi-source configs individually in Configure.
+
+### GitHub request limits
+
+Discover and Configure share GitHub API results for five minutes. Discover fetches a commit date
+only for the latest tag. If GitHub limits requests, HPM shows when to retry. For more frequent use,
+start HPM with `GITHUB_TOKEN` or `GH_TOKEN` in the server environment.
+
 ### Storage and recovery
 
 - **Configure settings** opens the Configure section of Settings for storage locations and automatic archiving.
