@@ -72,7 +72,7 @@ export async function resolveGithubRepository(
 	const defaultBranchName = readString(metadata.default_branch) || 'main';
 	const [tags, tree] = await Promise.all([
 		requestGithub<GithubTagResponse[]>(
-			`${githubApiBase}${repository.apiPath}/tags?per_page=50`,
+			`${githubApiBase}${repository.apiPath}/tags?per_page=100`,
 			fetcher
 		),
 		requestGithub<GithubTreeResponse>(
@@ -134,9 +134,33 @@ export async function fetchGithubFile(
 
 export function clearGithubRepositoryCache(): void {
 	metadataCache.clear();
+	apiCache.clear();
+	retryAt = 0;
 }
 
+// Share responses and in-flight requests between Discover and Configure.
+const apiCache = new Map<string, { expiresAt: number; response: Promise<unknown> }>();
+let retryAt = 0;
+function limited() {
+	return Error(
+		'GitHub API rate limit reached. Try again after ' + new Date(retryAt).toLocaleString() + '.'
+	);
+}
 async function requestGithub<T>(url: string, fetcher: typeof fetch): Promise<T> {
+	const cached = apiCache.get(url);
+	if (cached && cached.expiresAt > Date.now()) return cached.response as Promise<T>;
+	if (retryAt > Date.now()) throw limited();
+	if (apiCache.size >= 128) apiCache.delete(apiCache.keys().next().value!);
+	const response = loadGithub<T>(url, fetcher);
+	apiCache.set(url, { expiresAt: Date.now() + cacheDuration, response });
+	try {
+		return await response;
+	} catch (error) {
+		if (apiCache.get(url)?.response === response) apiCache.delete(url);
+		throw error;
+	}
+}
+async function loadGithub<T>(url: string, fetcher: typeof fetch): Promise<T> {
 	let response: Response;
 	try {
 		response = await fetcher(url, {
@@ -153,15 +177,20 @@ async function requestGithub<T>(url: string, fetcher: typeof fetch): Promise<T> 
 	}
 
 	if (!response.ok) {
-		if (response.status === 403 || response.status === 429) {
-			const resetSeconds = Number(response.headers.get('x-ratelimit-reset'));
-			const resetDate =
-				Number.isFinite(resetSeconds) && resetSeconds > 0 ? new Date(resetSeconds * 1000) : null;
-			throw new Error(
-				resetDate
-					? `GitHub API rate limit reached. Try again after ${resetDate.toLocaleString()}.`
-					: 'GitHub API rate limit reached. Try again later.'
+		if (
+			response.status === 429 ||
+			(response.status === 403 &&
+				(response.headers.get('x-ratelimit-remaining') === '0' ||
+					response.headers.has('retry-after') ||
+					/rate limit/i.test(await response.text())))
+		) {
+			const retry = Number(response.headers.get('retry-after'));
+			const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
+			retryAt = Math.max(
+				retryAt,
+				retry > 0 ? Date.now() + retry * 1000 : reset > Date.now() ? reset : Date.now() + 60000
 			);
+			throw limited();
 		}
 		if (response.status === 404) {
 			throw new Error('The GitHub repository was not found or is not public.');
@@ -187,9 +216,10 @@ async function createVersions(
 				kind: 'tag' as const,
 				isLatest: index === 0,
 				url: `https://github.com/${repository.owner}/${repository.repository}/releases/tag/${encodeURIComponent(tag.name)}`,
-				...(await fetchGithubCommitDate(repository, tag.commitUrl || tag.name, fetcher)
-					.then((date) => (date ? { date } : {}))
-					.catch(() => ({})))
+				...(index === 0 &&
+					(await fetchGithubCommitDate(repository, tag.commitUrl || tag.name, fetcher)
+						.then((date) => (date ? { date } : {}))
+						.catch(() => ({}))))
 			}))
 	);
 	if (versions.length) return versions;
@@ -252,10 +282,9 @@ export async function githubRevision(input: string, ref: string, fetcher: typeof
 	if (!ref.trim() || ref.startsWith('-') || [...ref].some((c) => c.charCodeAt(0) < 32))
 		throw Error('Enter a tag, branch or commit.');
 	const api = githubApiBase + repository.apiPath;
-	const { sha } = await requestGithub<{ sha: string }>(
-		api + '/commits/' + encodeURIComponent(ref),
-		fetcher
-	);
+	const { sha } = /^[a-f0-9]{40}$/i.test(ref)
+		? { sha: ref }
+		: await requestGithub<{ sha: string }>(api + '/commits/' + encodeURIComponent(ref), fetcher);
 	if (!/^[a-f0-9]{40}$/i.test(sha)) throw Error('GitHub did not return a full commit.');
 	const tree = await requestGithub<GithubTreeResponse>(
 		api + '/git/trees/' + sha + '?recursive=1',

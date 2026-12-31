@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	clearGithubRepositoryCache,
+	githubChoices,
+	githubRevision,
 	parseGithubRepositoryUrl,
 	resolveGithubRepository
 } from './github';
@@ -152,4 +154,46 @@ describe('GitHub repository resolution', () => {
 			}
 		]);
 	});
+});
+
+it('shares tag requests across pages and resolves a pinned version with only one tree request', async () => {
+	const urls: string[] = [];
+	const sha = 'a'.repeat(40);
+	const fetcher = async (input: RequestInfo | URL) => {
+		const url = String(input);
+		urls.push(url);
+		if (url.includes('/tags?'))
+			return Response.json(
+				Array.from({ length: 50 }, (_, i) => ({ name: 'v' + i, commit: { sha } }))
+			);
+		if (url.includes('/git/trees/')) return Response.json({ tree: [] });
+		if (url.includes('/branches?') || url.includes('/commits?')) return Response.json([]);
+		return Response.json({});
+	};
+	const repo = 'https://github.com/example/tools';
+	const [snapshot] = await Promise.all([
+		resolveGithubRepository(repo, fetcher),
+		githubChoices(repo, fetcher)
+	]);
+	expect(snapshot.versions).toHaveLength(50);
+	expect(urls.filter((u) => u.includes('/tags?'))).toHaveLength(1);
+	expect(urls.filter((u) => u.includes('/commits/'))).toHaveLength(1);
+	urls.length = 0;
+	await githubRevision(repo, sha, fetcher);
+	await githubRevision(repo, sha, fetcher);
+	expect(urls).toEqual([
+		'https://api.github.com/repos/example/tools/git/trees/' + sha + '?recursive=1'
+	]);
+});
+it('respects Retry-After across repository requests', async () => {
+	let count = 0;
+	const fetcher = async () => {
+		count++;
+		return new Response('', { status: 429, headers: { 'retry-after': '120' } });
+	};
+	for (const repo of ['first', 'second'])
+		await expect(
+			resolveGithubRepository('https://github.com/example/' + repo, fetcher)
+		).rejects.toThrow('Try again after');
+	expect(count).toBe(1);
 });
