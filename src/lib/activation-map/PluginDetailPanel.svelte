@@ -800,7 +800,7 @@
 									<div class="target-builds" aria-label="Install builds">
 										{#each variants as variant (variant.representativeInstall.id)}{#each installBuildLabels(variant.installs) as build (build)}
 												<span data-tooltip={`Build ${build}`}
-													>{build} · {statusLabel(variant.target.status)}</span
+													><strong>{build}</strong> · {statusLabel(variant.target.status)}</span
 												>{/each}{/each}
 									</div>
 								</div>
