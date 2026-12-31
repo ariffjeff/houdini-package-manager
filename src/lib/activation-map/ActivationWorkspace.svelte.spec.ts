@@ -2198,7 +2198,10 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 			.toBeInTheDocument();
-		await page.getByRole('button', { name: 'Configure Houdini 21.0 · MOPS.json · 455' }).click();
+		const card = page.getByRole('region', { name: 'Houdini 21.0 configs' });
+		await expect.element(card).toHaveTextContent('2 configs');
+		await expect.element(card.getByText('MOPS-copy.json', { exact: true })).toBeVisible();
+		await card.getByRole('button', { name: 'Configure Houdini 21.0 · MOPS.json · 455' }).click();
 		await expect
 			.poll(() => navigationMocks.goto)
 			.toHaveBeenCalledWith(

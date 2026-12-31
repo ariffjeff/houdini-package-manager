@@ -69,6 +69,23 @@ export function createPluginTargetGroups(
 	return groups;
 }
 
+export function targetSeries(groups: PluginTargetGroup[]) {
+	const series = new Map<string, Map<string, PluginTargetGroup[]>>();
+	for (const group of groups) {
+		const { version } = group.representativeInstall;
+		const file = group.target.packagePath;
+		if (!file) continue;
+		const files = series.get(version) ?? new Map<string, PluginTargetGroup[]>();
+		const variants = files.get(file) ?? [];
+		variants.push(group);
+		files.set(file, variants);
+		series.set(version, files);
+	}
+	return Array.from(series, ([version, files]) => ({
+		version,
+		configs: Array.from(files.values())
+	}));
+}
 export function installBuildLabels(installs: HoudiniInstall[]): string[] {
 	return [...new Set(installs.map((install) => install.build))];
 }

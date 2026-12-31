@@ -28,6 +28,7 @@
 	import {
 		installedVersionLabel,
 		installBuildLabels,
+		targetSeries,
 		githubTagUrl,
 		isGitTagVersion,
 		localSourceCards,
@@ -129,6 +130,7 @@
 		{ mode: 'archive', label: 'Archive source', icon: Archive },
 		{ mode: 'recycle', label: 'Delete to Recycle Bin', icon: Trash2 }
 	] as const;
+	let series = $derived(targetSeries(pluginTargetGroups));
 	let installTargets = $derived(
 		selectedTargets.filter(
 			(target: ActivationTarget) =>
@@ -565,259 +567,284 @@
 				</div>
 				<div class="target-section-heading-actions">
 					{@render rescanPluginConfigsButton('target-rescan-button')}
-					<strong class="panel-section-count">{pluginTargetGroups.length}</strong>
+					<strong class="panel-section-count">{series.length}</strong>
 				</div>
 			</div>
 			<div class="target-list">
-				{#each pluginTargetGroups as group (group.representativeInstall.id + group.target.packagePath)}
-					{@const currentInstall = group.representativeInstall}
-					{@const target = group.target}
-					{@const sourcePaths = target.sourcePaths ?? []}
-					{@const targetVersion = target.artifactVersion ?? ''}
-					{@const targetTagUrl = githubTagUrl(plugin?.repositoryUrl, targetVersion)}
-					{@const existingSourcePath = plugin?.sources?.find(
-						(source: PluginSource) => source.exists && sourcePaths.includes(source.path)
-					)?.path}
-					<div class={['target-item', 'target-item-actions', `target-item-${target.status}`]}>
-						<div class="target-actions target-primary-actions">
-							<div class="node-action-row" aria-label={`${currentInstall.label} primary actions`}>
-								<button
-									type="button"
-									class={[
-										'node-action-button',
-										'toggle-action',
-										target.status === 'enabled' ? 'is-enabled' : 'is-disabled',
-										['warning', 'incompatible', 'missing'].includes(target.status)
-											? 'is-config-error'
-											: ''
-									]}
-									aria-label={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin for ${currentInstall.label}`}
-									aria-busy={pending(target)}
-									data-tooltip={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin`}
-									disabled={isScanActive ||
-										pluginActionState === 'working' ||
-										['warning', 'incompatible', 'missing'].includes(target.status)}
-									onclick={(event) => {
-										stopActionPropagation(event);
-										if (target.conditional || group.installs.length > 1) {
-											void onOpenTargetConfig(currentInstall, target);
-											return;
-										}
-										void toggle(target, {
-											action: 'set-enabled',
-											...(target.packagePath ? { packagePath: target.packagePath } : {}),
-											installId: currentInstall.id,
-											enabled: target.status !== 'enabled'
-										});
-									}}
-								>
-									{#if pending(target)}<RefreshCw
-											class="action-icon animate-spin motion-reduce:animate-none"
-											size={18}
-											aria-hidden="true"
-										/>{:else if target.status === 'enabled'}
-										<Check class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
-									{:else}
-										<Square class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
-									{/if}
-								</button>
-								<div class="grid grid-cols-2 gap-1.5">
-									<button
-										type="button"
-										class={[
-											'node-action-button icon-action-button',
-											{ 'issue-config-button': hasTargetIssues(target) }
-										]}
-										aria-label={'Configure ' +
-											currentInstall.label +
-											(pluginTargetGroups.filter(
-												(g) => g.representativeInstall.label === currentInstall.label
-											).length > 1
-												? ' · ' + target.packageFile + ' · ' + currentInstall.build
-												: '')}
-										data-tooltip="Configure"
-										disabled={isScanActive || pluginActionState === 'working'}
-										onclick={(event) => {
-											stopActionPropagation(event);
-											configuringTargetKey = `${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`;
-											void onOpenTargetConfig(currentInstall, target);
-											window.setTimeout(() => {
+				{#each series as row (row.version)}
+					<section class="series-card" aria-label={'Houdini ' + row.version + ' configs'}>
+						<h5>
+							Houdini {row.version}<span
+								>{row.configs.length} {row.configs.length === 1 ? 'config' : 'configs'}</span
+							>
+						</h5>
+						{#each row.configs as variants (variants[0].target.packagePath)}
+							{@const group = variants.find((g) => hasTargetIssues(g.target)) ?? variants[0]}
+							{@const currentInstall = group.representativeInstall}
+							{@const target = group.target}
+							{@const sourcePaths = target.sourcePaths ?? []}
+							{@const targetVersion = target.artifactVersion ?? ''}
+							{@const targetTagUrl = githubTagUrl(plugin?.repositoryUrl, targetVersion)}
+							{@const existingSourcePath = plugin?.sources?.find(
+								(source: PluginSource) => source.exists && sourcePaths.includes(source.path)
+							)?.path}
+							<div class={['target-item', 'target-item-actions', `target-item-${target.status}`]}>
+								<div class="target-actions target-primary-actions">
+									<div
+										class="node-action-row"
+										aria-label={`${currentInstall.label} primary actions`}
+									>
+										<button
+											type="button"
+											class={[
+												'node-action-button',
+												'toggle-action',
+												target.status === 'enabled' ? 'is-enabled' : 'is-disabled',
+												['warning', 'incompatible', 'missing'].includes(target.status)
+													? 'is-config-error'
+													: ''
+											]}
+											aria-label={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin for ${currentInstall.label}`}
+											aria-busy={pending(target)}
+											data-tooltip={`${target.status === 'enabled' ? 'Disable' : 'Enable'} plugin`}
+											disabled={isScanActive ||
+												pluginActionState === 'working' ||
+												['warning', 'incompatible', 'missing'].includes(target.status)}
+											onclick={(event) => {
+												stopActionPropagation(event);
 												if (
-													configuringTargetKey ===
-													`${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`
+													target.conditional ||
+													group.installs.length > 1 ||
+													variants.length > 1
 												) {
-													configuringTargetKey = null;
+													void onOpenTargetConfig(currentInstall, target);
+													return;
 												}
-											}, 3000);
-										}}
-									>
-										<Cog
-											class={configuringTargetKey ===
-											`${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`
-												? 'configure-opening-icon'
-												: ''}
-											size={22}
-											strokeWidth={1.8}
-											aria-hidden="true"
-										/>
-									</button>
-									<button
-										type="button"
-										class={[
-											'node-action-button',
-											'icon-action-button',
-											target.usesLegacyPath ||
-											['warning', 'incompatible', 'missing'].includes(target.status)
-												? 'issue-config-button'
-												: ''
-										]}
-										aria-label={`Open JSON config for ${currentInstall.label}`}
-										data-tooltip="Open JSON config"
-										disabled={isScanActive ||
-											pluginActionState === 'working' ||
-											!target.packagePath ||
-											(target.status === 'missing' &&
-												!target.stalePaths?.length &&
-												!target.missingPaths?.length)}
-										onclick={(event) => {
-											stopActionPropagation(event);
-											void onPluginAction({
-												action: 'open-config',
-												...(target.packagePath ? { packagePath: target.packagePath } : {}),
-												installId: currentInstall.id
-											});
-										}}
-									>
-										<FileCog size={22} strokeWidth={1.8} aria-hidden="true" />
-									</button>
-									<button
-										type="button"
-										class="node-action-button icon-action-button"
-										aria-label={`Open packages folder for ${currentInstall.label}`}
-										data-tooltip="Open packages folder"
-										disabled={isScanActive || pluginActionState === 'working'}
-										onclick={(event) => {
-											stopActionPropagation(event);
-											void onPluginAction({
-												action: 'open-package-folder',
-												installId: currentInstall.id
-											});
-										}}
-									>
-										<FolderCode
-											class="detail-meta-icon"
-											size={22}
-											strokeWidth={1.8}
-											aria-hidden="true"
-										/>
-									</button>
-									<button
-										type="button"
-										class="node-action-button icon-action-button target-plugin-folder-button"
-										aria-label={`Open plugin folder for ${plugin.name} in ${currentInstall.label} at ${existingSourcePath ?? sourcePaths[0] ?? 'No configured path'}`}
-										data-tooltip={existingSourcePath
-											? 'Open plugin folder'
-											: 'Plugin folder unavailable'}
-										disabled={isScanActive ||
-											pluginActionState === 'working' ||
-											!existingSourcePath}
-										onclick={() => {
-											if (existingSourcePath) {
-												void onPluginAction({
-													action: 'open-source',
-													sourcePath: existingSourcePath
+												void toggle(target, {
+													action: 'set-enabled',
+													...(target.packagePath ? { packagePath: target.packagePath } : {}),
+													installId: currentInstall.id,
+													enabled: target.status !== 'enabled'
 												});
-											}
-										}}
+											}}
+										>
+											{#if pending(target)}<RefreshCw
+													class="action-icon animate-spin motion-reduce:animate-none"
+													size={18}
+													aria-hidden="true"
+												/>{:else if target.status === 'enabled'}
+												<Check class="action-icon" size={18} strokeWidth={2.2} aria-hidden="true" />
+											{:else}
+												<Square
+													class="action-icon"
+													size={18}
+													strokeWidth={2.2}
+													aria-hidden="true"
+												/>
+											{/if}
+										</button>
+										<div class="file-actions">
+											<button
+												type="button"
+												class={[
+													'node-action-button icon-action-button',
+													{ 'issue-config-button': hasTargetIssues(target) }
+												]}
+												aria-label={'Configure ' +
+													currentInstall.label +
+													(pluginTargetGroups.filter(
+														(g) => g.representativeInstall.label === currentInstall.label
+													).length > 1
+														? ' · ' + target.packageFile + ' · ' + currentInstall.build
+														: '')}
+												data-tooltip="Configure"
+												disabled={isScanActive || pluginActionState === 'working'}
+												onclick={(event) => {
+													stopActionPropagation(event);
+													configuringTargetKey = `${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`;
+													void onOpenTargetConfig(currentInstall, target);
+													window.setTimeout(() => {
+														if (
+															configuringTargetKey ===
+															`${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`
+														) {
+															configuringTargetKey = null;
+														}
+													}, 3000);
+												}}
+											>
+												<Cog
+													class={configuringTargetKey ===
+													`${currentInstall.id}:${target.packageFile}:${target.packagePath ?? ''}`
+														? 'configure-opening-icon'
+														: ''}
+													size={22}
+													strokeWidth={1.8}
+													aria-hidden="true"
+												/>
+											</button>
+											<button
+												type="button"
+												class={[
+													'node-action-button',
+													'icon-action-button',
+													target.usesLegacyPath ||
+													['warning', 'incompatible', 'missing'].includes(target.status)
+														? 'issue-config-button'
+														: ''
+												]}
+												aria-label={`Open JSON config for ${currentInstall.label}`}
+												data-tooltip="Open JSON config"
+												disabled={isScanActive ||
+													pluginActionState === 'working' ||
+													!target.packagePath ||
+													(target.status === 'missing' &&
+														!target.stalePaths?.length &&
+														!target.missingPaths?.length)}
+												onclick={(event) => {
+													stopActionPropagation(event);
+													void onPluginAction({
+														action: 'open-config',
+														...(target.packagePath ? { packagePath: target.packagePath } : {}),
+														installId: currentInstall.id
+													});
+												}}
+											>
+												<FileCog size={22} strokeWidth={1.8} aria-hidden="true" />
+											</button>
+											<button
+												type="button"
+												class="node-action-button icon-action-button"
+												aria-label={`Open packages folder for ${currentInstall.label}`}
+												data-tooltip="Open packages folder"
+												disabled={isScanActive || pluginActionState === 'working'}
+												onclick={(event) => {
+													stopActionPropagation(event);
+													void onPluginAction({
+														action: 'open-package-folder',
+														installId: currentInstall.id
+													});
+												}}
+											>
+												<FolderCode
+													class="detail-meta-icon"
+													size={22}
+													strokeWidth={1.8}
+													aria-hidden="true"
+												/>
+											</button>
+											<button
+												type="button"
+												class="node-action-button icon-action-button target-plugin-folder-button"
+												aria-label={`Open plugin folder for ${plugin.name} in ${currentInstall.label} at ${existingSourcePath ?? sourcePaths[0] ?? 'No configured path'}`}
+												data-tooltip={existingSourcePath
+													? 'Open plugin folder'
+													: 'Plugin folder unavailable'}
+												disabled={isScanActive ||
+													pluginActionState === 'working' ||
+													!existingSourcePath}
+												onclick={() => {
+													if (existingSourcePath) {
+														void onPluginAction({
+															action: 'open-source',
+															sourcePath: existingSourcePath
+														});
+													}
+												}}
+											>
+												<FolderHeart size={18} strokeWidth={1.8} aria-hidden="true" />
+											</button>
+										</div>
+									</div>
+								</div>
+								<div class="target-install-label">
+									<strong title={target.packagePath ?? undefined}>{target.packageFile}</strong>
+									{#if targetTagUrl}
+										<a
+											class="target-plugin-version target-plugin-version-link"
+											href={targetTagUrl}
+											target="_blank"
+											rel="external noopener noreferrer"
+											aria-label={`Open ${target.artifactVersion} release on GitHub`}
+											data-version-kind="tag"
+										>
+											<Tag size={13} strokeWidth={2} aria-hidden="true" />
+											{target.artifactVersion}
+										</a>
+									{:else}
+										<span
+											class="target-plugin-version"
+											role="img"
+											aria-label={targetVersion && isGitTagVersion(targetVersion)
+												? 'Tagged version'
+												: targetVersion
+													? 'Untagged commit version'
+													: 'Unresolved version'}
+											data-version-kind={targetVersion && isGitTagVersion(targetVersion)
+												? 'tag'
+												: targetVersion
+													? 'commit'
+													: 'unknown'}
+										>
+											{#if targetVersion && isGitTagVersion(targetVersion)}
+												<Tag size={13} strokeWidth={2} aria-hidden="true" />
+											{:else if targetVersion}
+												<GitCommitHorizontal size={13} strokeWidth={2} aria-hidden="true" />
+											{/if}
+											{target.artifactVersion ?? 'Version unresolved'}
+										</span>
+									{/if}
+									{#if !sourcePaths.length}
+										<small class="target-plugin-location">No plugin source configured</small>
+									{/if}
+									<div class="target-builds" aria-label="Install builds">
+										{#each variants as variant (variant.representativeInstall.id)}{#each installBuildLabels(variant.installs) as build (build)}
+												<span data-tooltip={`Build ${build}`}
+													>{build} · {statusLabel(variant.target.status)}</span
+												>{/each}{/each}
+									</div>
+								</div>
+								<div class="target-actions target-status-actions">
+									{#if hasTargetIssues(target)}
+										<button
+											type="button"
+											class="node-action-button icon-action-button issue-config-button"
+											aria-label={`Open issue list for ${currentInstall.label}`}
+											data-tooltip="Open issue list"
+											disabled={isScanActive || pluginActionState === 'working'}
+											onclick={(event) => {
+												stopActionPropagation(event);
+												onOpenTargetIssueDetails(currentInstall, target);
+											}}
+										>
+											<TriangleAlert size={18} strokeWidth={1.9} aria-hidden="true" />
+										</button>
+									{/if}
+									<div
+										class="node-action-row"
+										aria-label={`${currentInstall.label} plugin actions`}
 									>
-										<FolderHeart size={18} strokeWidth={1.8} aria-hidden="true" />
-									</button>
+										{#if ['warning', 'incompatible', 'missing'].includes(target.status)}
+											<button
+												type="button"
+												class="node-action-button icon-action-button issue-refresh-button"
+												aria-busy={pluginScanState === 'working'}
+												aria-label={`Rescan config for ${currentInstall.label}`}
+												data-tooltip="Rescan config"
+												disabled={isScanActive || pluginScanState === 'working'}
+												onclick={(event) => {
+													stopActionPropagation(event);
+													void onRescanPluginConfigs();
+												}}
+											>
+												<RefreshCw size={18} strokeWidth={1.9} aria-hidden="true" />
+											</button>
+										{/if}
+									</div>
 								</div>
 							</div>
-						</div>
-						<div class="target-install-label">
-							<strong>{currentInstall.label}</strong>
-							{#if targetTagUrl}
-								<a
-									class="target-plugin-version target-plugin-version-link"
-									href={targetTagUrl}
-									target="_blank"
-									rel="external noopener noreferrer"
-									aria-label={`Open ${target.artifactVersion} release on GitHub`}
-									data-version-kind="tag"
-								>
-									<Tag size={13} strokeWidth={2} aria-hidden="true" />
-									{target.artifactVersion}
-								</a>
-							{:else}
-								<span
-									class="target-plugin-version"
-									role="img"
-									aria-label={targetVersion && isGitTagVersion(targetVersion)
-										? 'Tagged version'
-										: targetVersion
-											? 'Untagged commit version'
-											: 'Unresolved version'}
-									data-version-kind={targetVersion && isGitTagVersion(targetVersion)
-										? 'tag'
-										: targetVersion
-											? 'commit'
-											: 'unknown'}
-								>
-									{#if targetVersion && isGitTagVersion(targetVersion)}
-										<Tag size={13} strokeWidth={2} aria-hidden="true" />
-									{:else if targetVersion}
-										<GitCommitHorizontal size={13} strokeWidth={2} aria-hidden="true" />
-									{/if}
-									{target.artifactVersion ?? 'Version unresolved'}
-								</span>
-							{/if}
-							{#if !sourcePaths.length}
-								<small class="target-plugin-location">No plugin source configured</small>
-							{/if}
-							<div class="target-builds" aria-label="Install builds">
-								{#each installBuildLabels(group.installs) as build (build)}
-									<span data-tooltip={`Build ${build}`}>{build}</span>
-								{/each}
-							</div>
-						</div>
-						<div class="target-actions target-status-actions">
-							{#if hasTargetIssues(target)}
-								<button
-									type="button"
-									class="node-action-button icon-action-button issue-config-button"
-									aria-label={`Open issue list for ${currentInstall.label}`}
-									data-tooltip="Open issue list"
-									disabled={isScanActive || pluginActionState === 'working'}
-									onclick={(event) => {
-										stopActionPropagation(event);
-										onOpenTargetIssueDetails(currentInstall, target);
-									}}
-								>
-									<TriangleAlert size={18} strokeWidth={1.9} aria-hidden="true" />
-								</button>
-							{/if}
-							<div class="node-action-row" aria-label={`${currentInstall.label} plugin actions`}>
-								{#if ['warning', 'incompatible', 'missing'].includes(target.status)}
-									<button
-										type="button"
-										class="node-action-button icon-action-button issue-refresh-button"
-										aria-busy={pluginScanState === 'working'}
-										aria-label={`Rescan config for ${currentInstall.label}`}
-										data-tooltip="Rescan config"
-										disabled={isScanActive || pluginScanState === 'working'}
-										onclick={(event) => {
-											stopActionPropagation(event);
-											void onRescanPluginConfigs();
-										}}
-									>
-										<RefreshCw size={18} strokeWidth={1.9} aria-hidden="true" />
-									</button>
-								{/if}
-							</div>
-						</div>
-					</div>
-				{/each}
+						{/each}
+					</section>{/each}
 			</div>
 		</section>
 	{:else if officialPlugins.length}
@@ -969,7 +996,16 @@
 				{@const existingSourcePath = targetPlugin?.sources?.find(
 					(source: PluginSource) => source.exists && target.sourcePaths?.includes(source.path)
 				)?.path}
-				<div class="target-item target-plugin-button">
+				<div
+					class={[
+						'target-item target-plugin-button',
+						{
+							'target-problem':
+								hasTargetIssues(target) ||
+								['missing', 'incompatible', 'warning'].includes(target.status)
+						}
+					]}
+				>
 					<button
 						type="button"
 						class={[
@@ -1016,7 +1052,10 @@
 					>
 						<div>
 							<div class="target-summary">
-								<strong>{targetPlugin?.name}</strong>
+								{#if hasTargetIssues(target) || ['missing', 'incompatible', 'warning'].includes(target.status)}<TriangleAlert
+										aria-label="Needs review"
+										size={16}
+									/>{/if}<strong>{targetPlugin?.name}</strong>
 								<span class="target-artifact-version">
 									{target.artifactVersion ?? 'No artifact resolved'}
 								</span>
@@ -1745,28 +1784,49 @@
 		gap: 6px;
 	}
 
-	.target-section .target-item {
-		padding-inline: 10px;
-		border-radius: 4px;
+	.series-card {
+		border: 1px solid var(--line-strong);
+		border-radius: 8px;
+		margin-bottom: 0.7rem;
 	}
-
-	.target-section .target-item-enabled {
-		background: rgba(57, 155, 130, 0.07);
+	.series-card h5 {
+		display: flex;
+		justify-content: space-between;
+		padding: 0.65rem 0.8rem;
+		font-weight: 650;
+		background: var(--surface-raised);
+		border-radius: 8px 8px 0 0;
 	}
-
-	.target-section .target-item-disabled {
-		background: rgba(173, 119, 105, 0.07);
+	.series-card h5 span {
+		color: var(--text-muted);
+		font-size: 0.8rem;
 	}
-
-	.target-section .target-item-warning {
-		background: rgba(211, 155, 56, 0.07);
+	.series-card .target-item {
+		padding: 0.7rem;
 	}
-
-	.target-section .target-item-incompatible,
-	.target-section .target-item-missing {
-		background: rgba(223, 109, 88, 0.07);
+	.target-install-label strong {
+		overflow-wrap: anywhere;
 	}
-
+	.target-item.target-problem,
+	.target-section
+		.target-item:is(.target-item-warning, .target-item-missing, .target-item-incompatible) {
+		background: color-mix(in srgb, var(--hpm-warning-text) 14%, var(--surface));
+		border-left: 4px solid var(--hpm-warning-text);
+		padding-inline: 0.65rem;
+	}
+	.target-item.target-problem .target-summary,
+	.target-item.target-problem .target-summary strong,
+	.target-item.target-problem .target-config-file,
+	.target-section
+		.target-item:is(.target-item-warning, .target-item-missing, .target-item-incompatible)
+		strong {
+		color: #ffda91;
+	}
+	.target-item.target-problem .toggle-action.is-config-error {
+		opacity: 1;
+		color: #ffda91;
+		border-color: var(--hpm-warning-text);
+	}
 	.target-item-actions {
 		align-items: flex-start;
 		flex-direction: column;
@@ -1901,20 +1961,27 @@
 	}
 
 	.target-section .target-item-actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.55rem;
 		align-items: center;
-		flex-direction: row;
-		justify-content: flex-start;
-		gap: 25px;
 	}
-
 	.target-primary-actions {
-		order: -1;
+		grid-column: 1/-1;
+		grid-row: 2;
 	}
-
+	.file-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
 	.target-status-actions {
-		margin-left: auto;
+		grid-column: 2;
+		grid-row: 1;
 	}
-
+	.target-section .node-action-row {
+		gap: 6px;
+	}
 	.target-install-label {
 		min-width: 0;
 		flex: 1 1 auto;
