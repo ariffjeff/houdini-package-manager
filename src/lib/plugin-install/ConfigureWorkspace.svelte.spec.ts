@@ -17,7 +17,7 @@ const installs = ['440', '559'].map((build) => ({
 	id: build,
 	version: '21.0',
 	build,
-	variables: {}
+	variables: { MOPS: 'C:/plugins/example/MOPS' }
 }));
 const repo = 'https://github.com/example/MOPS';
 const existing = {
@@ -574,4 +574,41 @@ it('keeps fixes in the sidebar, reports health and marks a changed draft', async
 		.toHaveTextContent('Unsaved');
 	await issues.getByRole('button', { name: 'Repair JSON syntax' }).click();
 	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({ enable: false });
+});
+
+it('blocks invalid JSON even for an existing config and keeps edits on cancel', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: /Open config/ }).click();
+	await page.getByRole('button', { name: /MOPS\.json/ }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"enable":true,}');
+	await page.getByRole('button', { name: 'Apply changes' }).click();
+	const dialog = page.getByRole('dialog', { name: '1 config issue' });
+	await expect.element(dialog).toHaveTextContent('Fix the JSON');
+	await expect.element(page.getByRole('button', { name: 'Apply anyway' })).not.toBeInTheDocument();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect.element(input).toHaveValue('{"enable":true,}');
+	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
+});
+it('counts issues in inactive drafts and waits for Apply anyway on the reviewed batch', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	await page.getByLabelText('Package filename').fill('Local.json');
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	await input.fill('{"path":"C:/tools"}');
+	await page.getByRole('button', { name: 'Duplicate' }).click();
+	await input.fill('{"enable":true}');
+	const submit = page.getByRole('button', { name: 'Apply all (2)' });
+	await submit.click();
+	const dialog = page.getByRole('dialog', { name: '1 config issue' });
+	await expect.element(dialog).toHaveTextContent('Local.json');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
+	await submit.click();
+	await dialog.getByRole('button', { name: 'Apply anyway' }).click();
+	await expect.element(page.getByText('Changes applied')).toBeVisible();
+	expect(api.mock.calls.find(([r]) => r.action === 'apply')?.[0]).toMatchObject({
+		digest: 'abc',
+		drafts: [{ file: 'Local.json' }, { file: 'Local-copy.json' }]
+	});
 });

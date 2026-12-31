@@ -42,11 +42,12 @@
 	import FolderField from './FolderField.svelte';
 	import { parseGithubRepositoryUrl } from '../plugin-discovery/repository-url';
 	import { inspectPackageConfig } from '../houdini/package-ingester';
+	import { draftIssues } from './draft-health';
 	import PackageEditor from './PackageEditor.svelte';
 	const draftKey = 'hpm.package-drafts.v2';
 	let info = $state<WorkspaceInfo>(),
 		current = $state<HoudiniDiscoveryResponse>();
-	type Status = () => { messages: string[]; checking: boolean };
+	type Status = () => { messages: string[]; checking: boolean; installId?: string };
 	let readStatus = $state<Status>();
 	let issuePanel = $state<Snippet>();
 	function registerIssues(panel: Snippet, read: Status) {
@@ -100,7 +101,16 @@
 	}
 	let writing = $derived(applying.length > 0);
 	let locked = $derived(!storage && applying.includes(active));
-	type Confirmation = { batch: PackageDraft[]; digest: string; warnings: string[] };
+	type Confirmation = {
+		batch: PackageDraft[];
+		digest?: string;
+		warnings: string[];
+		issues: string[];
+	};
+	function showIssues(node: HTMLDialogElement) {
+		node.showModal();
+		node.querySelector('button')?.focus();
+	}
 	let pending = $state<Confirmation>();
 	let confirmation = $derived(
 		pending &&
@@ -245,13 +255,14 @@
 		)
 	);
 	let source = $derived(existing.find((t) => t.packagePath === draft?.source));
-	let scopeInstalls = $derived(
-		installs.filter((i) =>
+	function affected(draft?: PackageDraft) {
+		return installs.filter((i) =>
 			draft?.source
 				? targets.some((t) => t.installId === i.id && t.packagePath === draft?.source)
 				: draft?.scopes.some((s) => matchesScope(i, s))
-		)
-	);
+		);
+	}
+	let scopeInstalls = $derived(affected(draft));
 	let versions = $derived(info?.versions ?? []);
 	let currentVersion = $derived(
 		versions.find((v) => draft?.source && v.references.includes(draft.source))
@@ -444,11 +455,36 @@
 			let digest = checkedDigest;
 			if (!digest) {
 				checking = true;
+				const configs = batch.filter((d) => !d.remove && !d.downloadOnly);
+				const issues = (
+					await Promise.all(
+						configs.map(async (d) => {
+							const live = d.id === active && !storage ? readStatus?.() : undefined;
+							const messages = await draftIssues(
+								d,
+								installs.find((i) => i.id === live?.installId) ?? affected(d)[0] ?? installs[0],
+								targets
+									.filter((t) => t.packagePath && t.packagePath !== d.source)
+									.map((t) => t.packageFile),
+								live
+							);
+							return messages.map((m) => (batch.length > 1 ? d.file + ' · ' + m : m));
+						})
+					)
+				).flat();
+				if (configs.some((d) => !inspectPackageConfig(d.text).config)) {
+					pending = {
+						batch,
+						issues: issues.length ? issues : ['Invalid package JSON.'],
+						warnings: ['Fix the JSON before applying changes.']
+					};
+					return;
+				}
 				const { review } = await workspace({ action: 'review', drafts: batch });
 				if (!review?.digest) throw Error('Could not validate the draft. Try again.');
 				const warnings = consequences(review, batch);
-				if (warnings.length) {
-					pending = { batch, digest: review.digest, warnings };
+				if (warnings.length || issues.length) {
+					pending = { batch, digest: review.digest, warnings, issues };
 					if (!applying.includes(active))
 						message = 'Check warnings for ' + names + ' before applying.';
 					return;
@@ -624,18 +660,41 @@
 	</header>
 	{#if confirmation && !storage}
 		{@const checked = confirmation}
-		<div role="alert" class="notice warn">
-			{#each checked.warnings as warning (warning)}<p>{warning}</p>{/each}
-			<div class="actions">
-				<button
-					class="primary"
-					disabled={!!busy || writing}
-					onclick={() => apply(checked.batch, checked.digest)}
-					>Confirm {checked.batch.length === 1 ? 'changes' : 'all changes'}</button
-				>
-				<button onclick={() => (pending = undefined)}>Cancel</button>
-			</div>
-		</div>{/if}
+		{#if checked.issues.length}
+			<dialog
+				class="issue-dialog"
+				{@attach showIssues}
+				aria-labelledby="config-issues-title"
+				oncancel={() => (pending = undefined)}
+			>
+				<h2 id="config-issues-title">
+					{checked.issues.length} config {checked.issues.length === 1 ? 'issue' : 'issues'}
+				</h2>
+				<div class="problems">
+					{#each checked.issues as issue, i (i)}<p>{issue}</p>{/each}
+					{#each checked.warnings as warning (warning)}<p class="warn">{warning}</p>{/each}
+				</div>
+				<div class="actions">
+					<button onclick={() => (pending = undefined)}>Cancel</button>
+					{#if checked.digest}<button
+							class="primary"
+							onclick={() => apply(checked.batch, checked.digest)}>Apply anyway</button
+						>{/if}
+				</div>
+			</dialog>
+		{:else}
+			<div role="alert" class="notice warn">
+				{#each checked.warnings as warning (warning)}<p>{warning}</p>{/each}
+				<div class="actions">
+					<button
+						class="primary"
+						disabled={!!busy || writing}
+						onclick={() => apply(checked.batch, checked.digest)}
+						>Confirm {checked.batch.length === 1 ? 'changes' : 'all changes'}</button
+					>
+					<button onclick={() => (pending = undefined)}>Cancel</button>
+				</div>
+			</div>{/if}{/if}
 	{#if busy}<p class="notice" role="status">{busy}…</p>{/if}
 	{#if error || persistedError}<p class="notice warn" role="alert">
 			{error || persistedError}
@@ -1246,6 +1305,28 @@
 		width: 1rem;
 		height: 1rem;
 		accent-color: var(--accent-orange);
+	}
+	.issue-dialog {
+		width: min(27rem, 92vw);
+		margin: auto;
+		background: var(--surface-raised);
+		color: inherit;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 1.3rem;
+		box-shadow: 0 18px 55px #0006;
+	}
+	.issue-dialog::backdrop {
+		background: #0009;
+	}
+	.problems {
+		max-height: 50vh;
+		overflow: auto;
+		overflow-wrap: anywhere;
+		margin: 1rem 0;
+	}
+	.issue-dialog .actions {
+		justify-content: flex-end;
 	}
 	.notice {
 		background: var(--surface-raised);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { diagnose } from './draft-health';
 	import { onMount, type Snippet } from 'svelte';
 	import { Activity, CircleCheck, CircleAlert } from '@lucide/svelte';
 	import type { Choice } from './SearchPicker.svelte';
@@ -7,11 +8,8 @@
 	import PackageConfigControls from '../live-json-editor/PackageConfigControls.svelte';
 	import PackageRules from './PackageRules.svelte';
 	import { runHoudiniPluginAction } from '../houdini/client';
-	import { evaluatePackage, packageDependencies } from '../houdini/package-evaluation';
-	import {
-		findConfigErrorRanges,
-		updatePackageConfigText
-	} from '../live-json-editor/config-editor';
+	import { evaluatePackage } from '../houdini/package-evaluation';
+	import { updatePackageConfigText } from '../live-json-editor/config-editor';
 	import { inspectPackageConfig, fixBasicJsonSyntax } from '../houdini/package-ingester';
 	import { changeKey } from '../houdini/config-text';
 	import { fullVersion, activationRule, evaluateEnable } from '../houdini/activation';
@@ -42,12 +40,18 @@
 		scopes: string[];
 		registerIssues: (
 			panel: Snippet,
-			read: () => { messages: string[]; checking: boolean }
+			read: () => { messages: string[]; checking: boolean; installId?: string }
 		) => () => void;
 		onchange: (s: string) => void;
 	} = $props();
 	const id = $props.id();
-	onMount(() => registerIssues(issues, () => ({ messages, checking: !!pathKey && !checked })));
+	onMount(() =>
+		registerIssues(issues, () => ({
+			messages,
+			installId: installation?.id,
+			checking: !!pathKey && !checked
+		}))
+	);
 	let previewVersion = $state(''),
 		platform = $state(''),
 		compiler = $state('');
@@ -163,56 +167,26 @@
 				? pathResult
 				: undefined
 	);
-	function diagnose(
-		text: string,
-		inspection: ReturnType<typeof inspectPackageConfig>,
-		result: ReturnType<typeof evaluatePackage>,
-		enabled: boolean | undefined
-	) {
-		const list = inspection.issues.map((i) => i.message);
-		if (!inspection.config) return list;
-		if ('hpm' in inspection.config)
-			list.push('This file contains legacy HPM metadata. New configs omit it.');
-		const refs = findConfigErrorRanges(text, result.variables).filter((r) => r.kind === 'variable');
-		for (const ref of refs) list.push(ref.description);
-		if (enabled !== false) {
-			const known = new Set(
-				(installation?.packageFiles ?? packageNames).map((file) =>
-					file.replace(/\.json$/i, '').toLowerCase()
-				)
-			);
-			for (const key of ['requires', 'recommends'] as const)
-				for (const dependency of packageDependencies(inspection.config[key], variables)) {
-					if (dependency.conditional)
-						list.push('Unresolved ' + key + ' condition for ' + dependency.name + '.');
-					else if (!known.has(dependency.name.toLowerCase()))
-						list.push(
-							(key === 'requires' ? 'Required' : 'Recommended') +
-								' package ' +
-								dependency.name +
-								' was not found in the scan.'
-						);
-				}
-		}
-		if (result.unknowns.length || enabled === undefined)
-			list.push(
-				'Some conditions could not be evaluated. Check the compiler build and environment.'
-			);
-		if (build && !/^\d+(\.\d+){1,2}$/.test(build))
-			list.push('Use a Houdini series or full build number.');
-		return [...new Set(list)];
-	}
 	let initial = $derived.by(() => {
 		const before = originalInspection;
 		return diagnose(
 			original,
 			before,
 			originalResult,
-			evaluateEnable(before.config?.enable, variables)
+			evaluateEnable(before.config?.enable, variables),
+			variables,
+			installation?.packageFiles ?? packageNames
 		);
 	});
 	let messages = $derived([
-		...diagnose(text, inspection, result, enabled),
+		...diagnose(
+			text,
+			inspection,
+			result,
+			enabled,
+			variables,
+			installation?.packageFiles ?? packageNames
+		),
 		...(projected?.error ? [projected.error] : []),
 		...(checked?.error ? [checked.error] : []),
 		...(checked?.missing ?? []).map((p) => 'Missing folder · ' + p)
