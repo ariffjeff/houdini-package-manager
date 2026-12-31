@@ -1,3 +1,4 @@
+import { loadPathEntries } from '../live-json-editor/load-path';
 import { evaluatePackage, packageDependencies } from '../houdini/package-evaluation';
 import { findConfigErrorRanges } from '../live-json-editor/config-editor';
 import { inspectPackageConfig } from '../houdini/package-ingester';
@@ -15,8 +16,7 @@ export function diagnose(
 ) {
 	const list = inspection.issues.map((i) => i.message);
 	if (!inspection.config) return list;
-	for (const key of ['path', 'hpath', 'HOUDINI_PATH']) {
-		const value = inspection.config[key];
+	for (const { key, value } of loadPathEntries(inspection.config)) {
 		if ((typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length))
 			list.push(key + ' is empty. Choose a folder, enter a variable or remove the path.');
 	}

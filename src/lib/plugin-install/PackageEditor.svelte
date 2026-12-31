@@ -194,11 +194,16 @@
 			(p) => 'Missing folder · ' + p
 		)
 	]);
-	let report = $derived([...new Set([...existing, ...messages])]);
+	let reviewed = $state<string[]>([]);
+	let report = $derived([...new Set([...reviewed, ...existing, ...messages])]);
+	function repair(next: string) {
+		reviewed = report;
+		onchange(next);
+	}
 	function migratePath() {
 		const config = inspection.config;
 		if (config && 'path' in config && !('hpath' in config))
-			onchange(changeKey(changeKey(text, ['path'], undefined), ['hpath'], config.path));
+			repair(changeKey(changeKey(text, ['path'], undefined), ['hpath'], config.path));
 	}
 	let syntax = $derived(inspection.fatal ? fixBasicJsonSyntax(text) : undefined);
 	function update(value: Record<string, unknown>) {
@@ -273,7 +278,7 @@
 							title="Remove HPM metadata"
 							type="button"
 							disabled={locked}
-							onclick={() => onchange(changeKey(text, ['hpm'], undefined))}
+							onclick={() => repair(changeKey(text, ['hpm'], undefined))}
 							><WandSparkles size={16} /></button
 						>
 					{/if}
@@ -282,7 +287,7 @@
 							title="Repair JSON syntax"
 							type="button"
 							disabled={locked}
-							onclick={() => syntax && onchange(syntax.text)}><WandSparkles size={16} /></button
+							onclick={() => syntax && repair(syntax.text)}><WandSparkles size={16} /></button
 						>{/if}
 				{/if}
 			</div>{/each}

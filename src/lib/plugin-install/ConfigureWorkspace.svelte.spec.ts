@@ -240,6 +240,9 @@ it('reports deprecated paths live and preserves variables when fixing one', asyn
 		env: [{ ROOT: 'C:/tools' }]
 	});
 	await expect.element(page.getByText('Config issues · 0')).toBeVisible();
+	await expect
+		.element(page.getByText('Config uses deprecated path key.'))
+		.toHaveStyle({ textDecorationLine: 'line-through' });
 });
 
 it('opens the recommended pinned draft from Discover, links its repository and switches to a searched commit', async () => {
@@ -280,15 +283,13 @@ it('retains issue counts on inactive drafts and explains a version string in rec
 	const add = page.getByRole('button', { name: 'Blank config' });
 	await add.click();
 	await page.getByLabelText('Package filename').fill('qLib.json');
-	await page
-		.getByLabelText('Corrected package manifest JSON')
-		.fill(
-			JSON.stringify({
-				hpath: ' ',
-				recommends: "houdini_version >= '17.5.321'",
-				hpm: { managed: true }
-			})
-		);
+	await page.getByLabelText('Corrected package manifest JSON').fill(
+		JSON.stringify({
+			hpath: ' ',
+			recommends: "houdini_version >= '17.5.321'",
+			hpm: { managed: true }
+		})
+	);
 	const card = page.getByRole('button', { name: /qLib\.json/ });
 	await expect.element(page.getByText(/hpath is empty/)).toBeVisible();
 	await expect.element(page.getByText(/as a recommended package name/)).toBeVisible();
@@ -380,10 +381,10 @@ it('keeps original issues in the sidebar after repair and removes newly fixed is
 it('switches Enable from a boolean to a condition and back without changing individual paths', async () => {
 	render(ConfigureWorkspace);
 	await page.getByRole('button', { name: 'Blank config' }).click();
-	const mode = page.getByRole('combobox', { name: 'Load package' });
+	const mode = page.getByRole('group', { name: 'Load package' });
 	const input = page.getByLabelText('Corrected package manifest JSON');
 	await input.fill('{"enable":true,"hpath":"$TOOLS"}');
-	await mode.selectOptions('condition');
+	await mode.getByRole('button', { name: 'Conditional' }).click();
 	await page.getByRole('button', { name: 'Only 21.0.559' }).click();
 	await expect
 		.element(page.getByRole('button', { name: 'Set enable condition' }))
@@ -399,7 +400,7 @@ it('switches Enable from a boolean to a condition and back without changing indi
 	await expect
 		.poll(() => JSON.parse((input.element() as HTMLTextAreaElement).value).enable)
 		.toBe("houdini_version == '21.0.559' and houdini_os == 'linux'");
-	await mode.selectOptions('off');
+	await mode.getByRole('button', { name: 'Disabled' }).click();
 	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
 		enable: false,
 		hpath: '$TOOLS'
@@ -499,13 +500,11 @@ it('offers the saved global HPM folder and preserves conditional entry metadata 
 		})
 	);
 	await expect.element(page.getByText('Path and environment rules')).not.toBeInTheDocument();
-	await expect
-		.element(input)
-		.toHaveValue(
-			JSON.stringify({
-				hpath: [{ "houdini_os == 'linux'": '$OLD', method: 'append', process_order: 3 }]
-			})
-		);
+	await expect.element(input).toHaveValue(
+		JSON.stringify({
+			hpath: [{ "houdini_os == 'linux'": '$OLD', method: 'append', process_order: 3 }]
+		})
+	);
 });
 
 it('opens Configure settings in the global dialog and keeps local versions separate', async () => {
@@ -624,4 +623,31 @@ it('selects the next neighbor on discard and the previous neighbor after applyin
 	} finally {
 		confirm.mockRestore();
 	}
+});
+
+it('moves paths between aliases without expanding variables or overwriting other environment entries', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	const env = [{ TOOLS: 'D:/tools' }];
+	await input.fill(JSON.stringify({ hpath: '$TOOLS', env }));
+	const group = page.getByRole('group', { name: 'Path package key' });
+	const envButton = group.getByRole('button', { name: 'HOUDINI_PATH' });
+	await envButton.click();
+	await expect.element(envButton).toHaveAttribute('aria-pressed', 'true');
+	const read = () => JSON.parse((input.element() as HTMLTextAreaElement).value);
+	const toggle = page.getByRole('button', { name: 'Top-level load paths' });
+	await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+	await toggle.click();
+	expect(read()).toEqual({ env });
+	await toggle.click();
+	expect(read()).toEqual({ env: [...env, { HOUDINI_PATH: '$TOOLS' }] });
+	await group.getByRole('button', { name: 'hpath', exact: true }).click();
+	expect(read()).toEqual({ hpath: '$TOOLS', env });
+	await input.fill(JSON.stringify({ env: [{ HOUDINI_PATH: '', OTHER: 'kept' }] }));
+	await expect.element(page.getByText(/HOUDINI_PATH is empty/)).toBeVisible();
+	await group.getByRole('button', { name: 'hpath', exact: true }).click();
+	expect(read()).toEqual({ env: [{ OTHER: 'kept' }], hpath: '' });
+	await page.getByLabelText('hpath', { exact: true }).fill('D:/tools');
+	await expect.element(page.getByText(/hpath is empty/)).not.toBeInTheDocument();
 });

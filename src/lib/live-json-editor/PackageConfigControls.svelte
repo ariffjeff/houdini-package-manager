@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ChoiceButtons from './ChoiceButtons.svelte';
+	import { loadPathEntries, editLoadPath } from './load-path';
 	import EnableControl from './EnableControl.svelte';
 	import SearchPicker, { type Choice } from '../plugin-install/SearchPicker.svelte';
 	import HoudiniCondition from '../houdini/HoudiniCondition.svelte';
@@ -192,7 +194,13 @@
 	let historyFuture = $state<unknown[]>([]);
 	let environmentHistoryObservedSignature = $state(environmentValueSignature(config.env));
 	let environmentRows = $derived(readEnvironmentRows(config.env));
+	let savedEnvPath = $state<{ before: unknown; after: string } | undefined>();
 	let preservedPathValues = $state<Record<string, unknown>>({});
+	const pathChoices = [
+		{ value: 'hpath', label: 'hpath' },
+		{ value: 'HOUDINI_PATH', label: 'HOUDINI_PATH' }
+	] as const;
+	let entries = $derived(loadPathEntries(config));
 	let pathGroupVisible = $derived(hasPathConfigValue());
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
@@ -217,9 +225,8 @@
 		if (hasConfigValue('path') || hasConfigValue('hpath') || hasConfigValue('HOUDINI_PATH')) {
 			return true;
 		}
-		// In Configure the Path control owns only top-level keys. The environment
-		// editor owns env entries, including HOUDINI_PATH.
-		if (standalone) return false;
+		// Restore an explicitly removed top-level path before touching a separate env entry.
+		if (standalone) return entries.length === 1 && !Object.keys(preservedPathValues).length;
 		if (Array.isArray(config.env)) {
 			return config.env.some(
 				(entry) =>
@@ -239,7 +246,18 @@
 	function togglePathControl(): void {
 		const present = hasPathConfigValue();
 		const nextConfig = clonePackageConfig(config);
+		if (standalone && present && entries.length === 1 && entries[0].index !== undefined) {
+			const without = editLoadPath(config, entries[0], 'hpath');
+			delete without.hpath;
+			savedEnvPath = {
+				before: cloneControlValue(config.env),
+				after: environmentValueSignature(without.env)
+			};
+			onChange?.(without);
+			return;
+		}
 		if (present) {
+			savedEnvPath = undefined;
 			preservedPathValues = {};
 			for (const key of destinationKeys) {
 				if (Object.prototype.hasOwnProperty.call(nextConfig, key)) {
@@ -250,7 +268,11 @@
 		} else if (standalone) {
 			if (Object.keys(preservedPathValues).length)
 				Object.assign(nextConfig, clonePackageConfig(preservedPathValues));
+			else if (savedEnvPath && savedEnvPath.after === environmentValueSignature(config.env))
+				nextConfig.env = cloneControlValue(savedEnvPath.before);
 			else nextConfig.hpath = '';
+			savedEnvPath = undefined;
+			preservedPathValues = {};
 		} else {
 			const preservedAliasValue = hasPreservedPathValue(pathAlias)
 				? cloneControlValue(preservedPathValues[pathAlias])
@@ -718,7 +740,7 @@
 						{ 'is-active': pathGroupVisible && hasPathConfigValue() }
 					]}
 					title={standalone
-						? 'Add or remove top-level load paths. Environment entries are kept.'
+						? 'Add or remove the selected load path. Other environment variables are kept.'
 						: 'Choose where the plugin source is installed.'}
 					aria-label={standalone ? 'Top-level load paths' : 'Path: Choose plugin destination'}
 					aria-pressed={pathGroupVisible}
@@ -749,39 +771,45 @@
 		>{#each packageNames as name (name)}<option value={name}></option>{/each}</datalist
 	>
 	<div class="package-config-card-list">
-		{#if pathGroupVisible && standalone}
-			{@const pathKey = destinationKeys.find((key) => typeof config[key] === 'string')}
+		{#if standalone && pathGroupVisible && entries.length}
+			{@const entry = entries[0]}
 			<section class="package-config-card">
 				<strong>Load path</strong>
-				{#if pathKey}
+				<ChoiceButtons
+					label="Path package key"
+					options={pathChoices}
+					selected={entry.key}
+					disabled={disabled || entries.length > 1}
+					onchoose={(alias) => {
+						if (alias !== entry.key) onChange?.(editLoadPath(config, entry, alias));
+					}}
+				/>
+				{#if entries.length > 1}<p class="package-config-hint">
+						Multiple path entries. Edit them in Package JSON to preserve both keys.
+					</p>
+				{:else if typeof entry.value === 'string'}
 					<div class="load-path">
-						<label for={dependencyId + '-path'}>{pathKey}</label>
 						<div>
 							<SearchPicker
 								compact
 								title="Load paths"
 								trigger="Choose load path"
 								items={loadPaths}
-								selected={String(config[pathKey])}
+								selected={entry.value}
 								disabled={disabled || !loadPaths.length}
-								onchoose={(item) => onChange?.({ ...config, [pathKey]: item.value })}
+								onchoose={(item) => onChange?.(editLoadPath(config, entry, entry.key, item.value))}
 							/>
 							<input
-								id={dependencyId + '-path'}
-								value={String(config[pathKey])}
+								aria-label={entry.key}
+								value={entry.value}
 								{disabled}
-								oninput={(e) => onChange?.({ ...config, [pathKey]: e.currentTarget.value })}
+								placeholder="Folder or $VARIABLE"
+								oninput={(e) =>
+									onChange?.(editLoadPath(config, entry, entry.key, e.currentTarget.value))}
 							/>
 						</div>
 					</div>
-					<p class="package-config-hint">
-						{loadPaths.length
-							? 'Pick a plugin folder or enter a path or variable below.'
-							: 'Enter a path or variable. Scan Library or select a plugin to see available folders.'}
-					</p>
-				{:else}
-					<p>Edit conditional paths and arrays in Package JSON.</p>
-				{/if}
+				{:else}<p>Edit conditional paths and arrays in Package JSON.</p>{/if}
 			</section>
 		{:else if pathGroupVisible}
 			<section
