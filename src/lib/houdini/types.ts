@@ -33,6 +33,7 @@ export type HoudiniScanRequest = {
 };
 
 export type PluginSource = {
+	checkoutRoot?: string;
 	path: string;
 	exists: boolean;
 	version: string | null;

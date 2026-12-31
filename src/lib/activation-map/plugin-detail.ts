@@ -1,4 +1,4 @@
-import type { PluginRecord } from '#lib/houdini/types.ts';
+import type { PluginRecord, PluginSource } from '#lib/houdini/types.ts';
 
 import type { ActivationTarget, HoudiniInstall } from './types';
 
@@ -187,19 +187,28 @@ export function sortAndMarkLatestVersionOptions<
 	}));
 }
 
-export function sourceTargets(
-	plugin: PluginRecord | undefined,
-	groups: PluginTargetGroup[],
-	sourcePath: string
-): PluginTargetGroup[] {
-	if (!plugin) return [];
-
-	const sourceKey = sourcePath.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
-	const matches = groups.filter(({ target }) =>
-		target.sourcePaths?.some(
-			(candidate) => candidate.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase() === sourceKey
+function sourceKey(path: string) {
+	const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '');
+	return /^(?:[a-z]:|\/\/)/i.test(normalized) ? normalized.toLowerCase() : normalized;
+}
+// One checkout can contribute several hpath entries. Separate clones at the
+// same tag remain independently manageable.
+export function localSourceCards(sources: PluginSource[], groups: PluginTargetGroup[]) {
+	const cards = new Map<string, { source: PluginSource; paths: Set<string> }>();
+	for (const source of sources) {
+		if (!source.exists) continue;
+		const root = source.checkoutRoot || source.path;
+		const key = sourceKey(root);
+		const card = cards.get(key) ?? { source: { ...source, path: root }, paths: new Set<string>() };
+		card.paths.add(sourceKey(source.path));
+		cards.set(key, card);
+	}
+	return Array.from(cards.values(), ({ source, paths }) => ({
+		source,
+		configs: groups.filter(({ target }) =>
+			target.sourcePaths?.length
+				? target.sourcePaths.some((p) => paths.has(sourceKey(p)))
+				: cards.size === 1
 		)
-	);
-	const localSources = plugin.sources?.filter((source) => source.exists) ?? [];
-	return matches.length || localSources.length !== 1 ? matches : groups;
+	}));
 }

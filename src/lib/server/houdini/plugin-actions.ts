@@ -53,10 +53,17 @@ export async function runPluginAction(
 
 	if (request.action === 'open-source') {
 		const source = plugin.sources?.find(
-			(candidate) => samePath(candidate.path, request.sourcePath) && candidate.exists
+			(candidate) =>
+				candidate.exists &&
+				(samePath(candidate.path, request.sourcePath) ||
+					(candidate.checkoutRoot && samePath(candidate.checkoutRoot, request.sourcePath)))
 		);
 		if (source) {
-			await openPath(source.path);
+			await openPath(
+				source.checkoutRoot && samePath(source.checkoutRoot, request.sourcePath)
+					? source.checkoutRoot
+					: source.path
+			);
 			return { message: `Opened ${plugin.name} source folder.` };
 		}
 		const versionSources =

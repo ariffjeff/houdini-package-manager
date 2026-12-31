@@ -25,7 +25,7 @@
 		installBuildLabels,
 		githubTagUrl,
 		isGitTagVersion,
-		sourceTargets,
+		localSourceCards,
 		type PluginDetailAction,
 		type PluginDetailActionState,
 		type PluginTargetGroup
@@ -354,80 +354,77 @@
 				{/if}
 			</span>
 		</div>
-		{#if plugin.sources?.some((source: PluginSource) => source.exists)}
+		{@const cards = localSourceCards(plugin.sources ?? [], pluginTargetGroups)}
+		{#if cards.length}
 			<section class="panel-section source-list" aria-labelledby="local-sources-title">
 				<div class="panel-section-heading">
 					<div>
 						<h4 id="local-sources-title">Local Sources</h4>
 						<p>Valid sources derived from package configs</p>
 					</div>
-					<strong class="panel-section-count"
-						>{plugin.sources.filter((source: PluginSource) => source.exists).length}</strong
-					>
+					<strong class="panel-section-count">{cards.length}</strong>
 				</div>
 				<div class="target-list">
-					{#each plugin.sources as source (source.path)}
-						{#if source.exists}
-							<div class="target-item target-item-actions source-item">
-								<div class="target-actions">
-									<div
-										class="node-action-row"
-										aria-label={`${source.version ?? 'Source'} plugin actions`}
+					{#each cards as { source, configs } (source.path)}
+						<div class="target-item target-item-actions source-item">
+							<div class="target-actions">
+								<div
+									class="node-action-row"
+									aria-label={`${source.version ?? 'Source'} plugin actions`}
+								>
+									<button
+										type="button"
+										class="node-action-button icon-action-button"
+										aria-label={`Open plugin folder for ${plugin.name} at ${source.path}`}
+										data-tooltip="Open plugin folder"
+										disabled={isScanActive || pluginActionState === 'working'}
+										onclick={(event) => {
+											stopActionPropagation(event);
+											void onPluginAction({ action: 'open-source', sourcePath: source.path });
+										}}
 									>
-										<button
-											type="button"
-											class="node-action-button icon-action-button"
-											aria-label={`Open plugin folder for ${plugin.name} at ${source.path}`}
-											data-tooltip="Open plugin folder"
-											disabled={isScanActive || pluginActionState === 'working'}
-											onclick={(event) => {
-												stopActionPropagation(event);
-												void onPluginAction({ action: 'open-source', sourcePath: source.path });
-											}}
-										>
-											<FolderHeart
-												class="detail-meta-icon"
-												size={22}
-												strokeWidth={1.8}
-												aria-hidden="true"
-											/>
-										</button>
-									</div>
-								</div>
-								<div>
-									<div class="source-version-label">
-										{#if pluginGitSource?.gitTag}
-											<Tag size={13} strokeWidth={2} aria-hidden="true" />
-										{/if}
-										<strong>{source.version ?? 'Unversioned source'}</strong>
-									</div>
-									<small>{source.path}</small>
-									{#if sourceTargets(plugin, pluginTargetGroups, source.path).length}
-										<div
-											class="source-target-versions"
-											aria-label={`Houdini configs pointing to ${source.path}`}
-										>
-											<span>Configs:</span>
-											{#each sourceTargets(plugin, pluginTargetGroups, source.path) as sourceTarget (sourceTarget.representativeInstall.id + sourceTarget.target.packagePath)}
-												<button
-													type="button"
-													class="source-version-button"
-													aria-label={`Edit ${plugin.name} config for Houdini ${sourceTarget.representativeInstall.version}`}
-													disabled={isScanActive || pluginActionState === 'working'}
-													onclick={() =>
-														onOpenTargetConfig(
-															sourceTarget.representativeInstall,
-															sourceTarget.target
-														)}
-												>
-													{sourceTarget.representativeInstall.version}
-												</button>
-											{/each}
-										</div>
-									{/if}
+										<FolderHeart
+											class="detail-meta-icon"
+											size={22}
+											strokeWidth={1.8}
+											aria-hidden="true"
+										/>
+									</button>
 								</div>
 							</div>
-						{/if}
+							<div>
+								<div class="source-version-label">
+									{#if pluginGitSource?.gitTag}
+										<Tag size={13} strokeWidth={2} aria-hidden="true" />
+									{/if}
+									<strong>{source.version ?? 'Unversioned source'}</strong>
+								</div>
+								<small>{source.path}</small>
+								{#if configs.length}
+									<div
+										class="source-target-versions"
+										aria-label={`Houdini configs pointing to ${source.path}`}
+									>
+										<span>Configs:</span>
+										{#each configs as sourceTarget (sourceTarget.representativeInstall.id + sourceTarget.target.packagePath)}
+											<button
+												type="button"
+												class="source-version-button"
+												aria-label={`Edit ${plugin.name} config for Houdini ${sourceTarget.representativeInstall.version}`}
+												disabled={isScanActive || pluginActionState === 'working'}
+												onclick={() =>
+													onOpenTargetConfig(
+														sourceTarget.representativeInstall,
+														sourceTarget.target
+													)}
+											>
+												{sourceTarget.representativeInstall.version}
+											</button>
+										{/each}
+									</div>
+								{/if}
+							</div>
+						</div>
 					{/each}
 				</div>
 			</section>

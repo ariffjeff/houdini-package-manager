@@ -127,6 +127,7 @@ let discoveryCache: DiscoveryCache | null = null;
 const validScanStages = new Set<HoudiniScanStage>(['all', 'installs', 'plugins', 'git']);
 
 export type GitMetadata = {
+	checkoutRoot?: string;
 	ref: string;
 	tag: string | null;
 	branch: string | null;
@@ -1617,6 +1618,7 @@ async function inspectGitSources(
 				metadata,
 				source: {
 					path: candidate,
+					checkoutRoot: metadata?.checkoutRoot,
 					exists,
 					version: metadata?.ref ?? null,
 					versionSource: metadata ? 'git' : 'unknown',
@@ -1678,6 +1680,7 @@ export async function inspectGitPath(
 	const repositoryUrl = normalizeRepositoryUrl(remote);
 
 	return {
+		checkoutRoot: path.normalize(repositoryRoot),
 		ref: description || commit || 'git',
 		tag: tag || null,
 		branch: branch || null,

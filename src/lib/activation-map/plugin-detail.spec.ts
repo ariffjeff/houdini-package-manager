@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	localSourceCards,
 	availablePluginUpdates,
 	githubTagUrl,
 	isGitTagVersion,
@@ -89,4 +90,22 @@ describe('availablePluginUpdates', () => {
 			})
 		).toEqual(['v1.2']);
 	});
+});
+
+it('groups the four qLib paths by checkout and preserves a second clone at the same tag', () => {
+	const source = {
+		checkoutRoot: 'C:/qLib',
+		exists: true,
+		version: 'v0.2.295',
+		versionSource: 'git' as const
+	};
+	const sources = ['base', 'future', 'experimental', 'tools'].map((name) => ({
+		...source,
+		path: 'C:/qLib/' + name
+	}));
+	const cards = localSourceCards(
+		[...sources, { ...source, path: 'C:/copy/base', checkoutRoot: 'C:/copy' }],
+		[]
+	);
+	expect(cards.map((c) => c.source.path)).toEqual(['C:/qLib', 'C:/copy']);
 });
