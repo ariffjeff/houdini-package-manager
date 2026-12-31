@@ -49,6 +49,8 @@ export function createPluginTargetGroups(
 					group.representativeInstall.version === install.version &&
 					group.target.packagePath === target.packagePath &&
 					group.target.status === target.status &&
+					group.target.loadState === target.loadState &&
+					JSON.stringify(group.target.sourcePaths) === JSON.stringify(target.sourcePaths) &&
 					group.target.artifactVersion === target.artifactVersion
 			);
 			if (existing) {
@@ -212,9 +214,7 @@ export function localSourceCards(sources: PluginSource[], groups: PluginTargetGr
 	return Array.from(cards.values(), ({ source, paths }) => ({
 		source,
 		configs: groups.filter(({ target }) =>
-			target.sourcePaths?.length
-				? target.sourcePaths.some((p) => paths.has(sourceKey(p)))
-				: cards.size === 1
+			target.sourcePaths?.length ? target.sourcePaths.some((p) => paths.has(sourceKey(p))) : false
 		)
 	}));
 }

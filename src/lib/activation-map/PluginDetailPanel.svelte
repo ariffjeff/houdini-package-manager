@@ -444,6 +444,8 @@
 											<button
 												type="button"
 												class="source-version-button"
+												data-load={sourceTarget.target.loadState}
+												title={sourceTarget.target.packagePath ?? ''}
 												aria-label={`Edit ${plugin.name} config for Houdini ${sourceTarget.representativeInstall.version}`}
 												disabled={isScanActive || pluginActionState === 'working'}
 												onclick={() =>
@@ -452,7 +454,8 @@
 														sourceTarget.target
 													)}
 											>
-												{sourceTarget.representativeInstall.version}
+												{sourceTarget.installs.map((i) => i.version + '.' + i.build).join(', ')} · {sourceTarget
+													.target.packageFile} · {sourceTarget.target.loadState ?? 'Unverified'}
 											</button>
 										{/each}
 									</div>
@@ -1834,7 +1837,18 @@
 		text-transform: uppercase;
 	}
 
+	.source-version-button:not([data-load='Loaded']) {
+		color: var(--text-muted);
+		border-color: var(--line);
+		background: transparent;
+	}
+	.source-version-button[data-load='Loaded'] {
+		color: var(--hpm-success-text, #51c7a1);
+	}
 	.source-version-button {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-align: left;
 		padding: 3px 7px;
 		border: 1px solid rgba(57, 155, 130, 0.45);
 		border-radius: 3px;

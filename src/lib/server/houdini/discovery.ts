@@ -1,3 +1,4 @@
+import { parseGithubRepositoryUrl } from '../../plugin-discovery/repository-url.js';
 import { evaluatePackage } from '../../houdini/package-evaluation.js';
 import { evaluateEnable } from '../../houdini/activation.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -17,6 +18,7 @@ import type {
 	HoudiniScanRequest,
 	HoudiniScanStage,
 	KnownIssueKind,
+	PackageLoadState,
 	InstallHealth,
 	PackageOrigin,
 	PackagePathAliasConflict,
@@ -45,6 +47,7 @@ export const hconfigKnownVariableNames = houdiniPredefinedVariableNames;
 
 type PackageConfig = {
 	signature?: string;
+	loadState?: PackageLoadState;
 	plugin: PluginRecord;
 	enabled: boolean;
 	conditional?: boolean;
@@ -307,7 +310,13 @@ export async function recordPackageToggle(
 		const before = row.packages.get(id);
 		if (row.install.id !== installId || !before) return row;
 		const packages = new Map(row.packages);
-		packages.set(id, { ...before, enabled, undetermined: false, signature: configSignature(text) });
+		packages.set(id, {
+			...before,
+			loadState: undefined,
+			enabled,
+			undetermined: false,
+			signature: configSignature(text)
+		});
 		return { ...row, packages };
 	});
 	return cacheAndBuild(
@@ -875,6 +884,7 @@ export function buildDiscoveryResponse(
 					packageFile: packageConfig?.plugin.packageFile ?? plugin.packageFile,
 					packagePath: packageConfig?.packagePath ?? null,
 					sourcePaths: packageConfig?.paths ?? [],
+					loadState: packageConfig?.loadState,
 					usesLegacyPath: packageConfig?.usesLegacyPath ?? false,
 					pathAliasConflict: packageConfig?.pathAliasConflict ?? undefined,
 					pathAliasLocationIssue: packageConfig?.pathAliasLocationIssue ?? undefined,
@@ -1063,6 +1073,30 @@ async function scanInstall(
 	return { install, packages };
 }
 
+function packageLoadStates(log: string) {
+	const states = new Map<string, PackageLoadState>();
+	let section: PackageLoadState | undefined;
+	for (const line of log.split(/\r?\n/)) {
+		const match = line.trim().match(/^(Loaded|Skipped|Disabled) Packages \(\d+\):$/);
+		if (match) {
+			section = match[1] as PackageLoadState;
+			continue;
+		}
+		const file = line.trim();
+		if (section && path.isAbsolute(file) && /\.json$/i.test(file))
+			states.set(sourcePathKey(file), section);
+		else if (file) section = undefined;
+	}
+	return states;
+}
+function legacyRepository(value: unknown) {
+	if (!isRecord(value) || !inspectHpmMetadataStructure(value).valid) return;
+	try {
+		return parseGithubRepositoryUrl(String(value.repository)).url;
+	} catch {
+		return;
+	}
+}
 export async function readPackageConfigs(
 	packageDirectories: Array<{ directory: string; origin: PackageOrigin }>,
 	version: string,
@@ -1070,6 +1104,7 @@ export async function readPackageConfigs(
 	gitCache: Map<string, Promise<GitMetadata | null>>,
 	options: PackageScanOptions = {}
 ): Promise<Map<string, PackageConfig>> {
+	const states = packageLoadStates(options.log ?? '');
 	const packages = new Map<string, PackageConfig>();
 
 	for (const { directory, origin } of packageDirectories) {
@@ -1121,7 +1156,7 @@ export async function readPackageConfigs(
 			const visibleSources = sourceRecords.filter((source) => !stalePaths.includes(source.path));
 			const gitSource = inspectedSources.find(({ metadata }) => metadata);
 			const git = gitSource?.metadata ?? null;
-			const repo = git?.repositoryUrl;
+			const repo = git?.repositoryUrl ?? (!git ? legacyRepository(parsed?.hpm) : undefined);
 			const pluginId = repo ? 'repo:' + repo.toLowerCase() : packageId(entry.name);
 			if (options.pluginIds && !options.pluginIds.has(pluginId)) continue;
 			const decision = evaluateEnable(parsed?.enable, variables);
@@ -1135,6 +1170,7 @@ export async function readPackageConfigs(
 				);
 				if (!(modified <= Date.parse(options.logCapturedAt))) log = undefined;
 			}
+			const loadState = log ? states.get(key) : undefined;
 			const native = log
 				?.split(/\r?\n/)
 				.filter(
@@ -1146,13 +1182,15 @@ export async function readPackageConfigs(
 			const reportedDisabled =
 				native?.length &&
 				log?.includes('Package ' + path.basename(entry.name, '.json') + ' will be disabled.');
-			const enabled = reportedDisabled
-				? false
-				: decision === false
+			const enabled = loadState
+				? loadState === 'Loaded'
+				: reportedDisabled
 					? false
-					: native?.length
-						? !!processed
-						: decision;
+					: decision === false
+						? false
+						: native?.length
+							? !!processed
+							: decision;
 			const paths = visibleSources.map((source) => source.path);
 			const existingPaths = visibleSources
 				.filter((source) => source.exists)
@@ -1198,11 +1236,26 @@ export async function readPackageConfigs(
 				{},
 				...sourceRecords.map((source) => source.availableVersionDates ?? {})
 			);
+			if (
+				!git &&
+				repo &&
+				payloadPath &&
+				existingPaths.some((p) => sourcePathKey(p) === sourcePathKey(payloadPath))
+			) {
+				for (const source of visibleSources) {
+					const relative = path.relative(payloadPath, source.path);
+					if (relative.startsWith('..') || path.isAbsolute(relative)) continue;
+					source.checkoutRoot = payloadPath;
+					source.version = managedVersion;
+					source.versionSource = 'package';
+				}
+			}
 			const packageConfig: PackageConfig = {
 				signature,
+				loadState,
 				plugin: {
 					id: pluginId,
-					name: repositoryNameFromUrl(git?.repositoryUrl) ?? formatPackageName(entry.name),
+					name: repositoryNameFromUrl(repo) ?? formatPackageName(entry.name),
 					author: git?.author ?? undefined,
 					description: missingPaths.length
 						? existingPaths.length
@@ -1225,7 +1278,7 @@ export async function readPackageConfigs(
 					versionSource: git ? 'git' : managedVersion ? 'package' : versionInfo.source,
 					gitRef: git?.ref ?? null,
 					gitCommit: git?.commit ?? null,
-					repositoryUrl: git?.repositoryUrl ?? null,
+					repositoryUrl: repo ?? null,
 					availableVersions,
 					availableVersionDates,
 					installedVersions,

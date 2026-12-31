@@ -673,3 +673,50 @@ CUSTOM_HOUDINI_VAR := 'custom'
 afterEach(() => {
 	delete process.env.HPM_DISCOVERY_SNAPSHOT_PATH;
 });
+
+it('discovers both qLib sources from disk and assigns native load status by full path', async () => {
+	const root = await mkdtemp(path.join(os.tmpdir(), 'hpm-qlib-'));
+	try {
+		const files = ['qLib_package.json', 'qLib-v2.json'].map((name) => path.join(root, name));
+		for (const [index, file] of files.entries()) {
+			const source = path.join(root, 'v' + index);
+			await mkdir(source);
+			await writeFile(
+				file,
+				JSON.stringify({
+					env: [{ QLIB: source }],
+					hpath: '$QLIB',
+					hpm: {
+						managed: true,
+						repository: 'https://github.com/qLab/qLib',
+						resolvedCommit: 'abcd123',
+						version: 'v' + index,
+						resolvedPath: source
+					}
+				})
+			);
+		}
+		const log = [
+			'Processing: ' + files[0],
+			'Loaded Packages (1):',
+			'   ' + files[1],
+			'Skipped Packages (1):',
+			'   ' + files[0]
+		].join('\n');
+		const configs = await readPackageConfigs(
+			[{ directory: root, origin: 'user' }],
+			'22.0',
+			{ QLIB: path.join(root, 'v1') },
+			new Map(),
+			{ log, syncRemoteGit: false }
+		);
+		expect(
+			[...configs.values()].map((c) => [c.plugin.id, c.paths[0], c.loadState, c.enabled]).sort()
+		).toEqual([
+			['repo:https://github.com/qlab/qlib', path.join(root, 'v0'), 'Skipped', false],
+			['repo:https://github.com/qlab/qlib', path.join(root, 'v1'), 'Loaded', true]
+		]);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});

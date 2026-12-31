@@ -32,6 +32,7 @@ export type HoudiniScanRequest = {
 	pluginIds?: string[];
 };
 
+export type PackageLoadState = 'Loaded' | 'Skipped' | 'Disabled';
 export type PluginSource = {
 	checkoutRoot?: string;
 	path: string;
@@ -153,6 +154,7 @@ export type HoudiniDiscoveryResponse = {
 		packageFile: string;
 		packagePath: string | null;
 		sourcePaths?: string[];
+		loadState?: PackageLoadState;
 		usesLegacyPath?: boolean;
 		pathAliasConflict?: PackagePathAliasConflict;
 		pathAliasLocationIssue?: PackagePathAliasLocationIssue;

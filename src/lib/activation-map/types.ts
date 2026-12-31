@@ -1,6 +1,7 @@
 import type { Edge, Node } from '@xyflow/svelte';
 import type {
 	KnownIssueKind,
+	PackageLoadState,
 	PackageOrigin,
 	PackagePathAliasConflict,
 	PackagePathAliasLocationIssue
@@ -37,6 +38,7 @@ export type ActivationTarget = {
 	packageFile: string;
 	packagePath: string | null;
 	sourcePaths?: string[];
+	loadState?: PackageLoadState;
 	usesLegacyPath?: boolean;
 	pathAliasConflict?: PackagePathAliasConflict;
 	pathAliasLocationIssue?: PackagePathAliasLocationIssue;
