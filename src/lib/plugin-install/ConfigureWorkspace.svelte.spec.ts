@@ -390,11 +390,20 @@ it('switches Enable from a boolean to a condition and back without changing indi
 	await input.fill('{"enable":true,"hpath":"$TOOLS"}');
 	await mode.selectOptions('condition');
 	await page.getByRole('button', { name: 'Only 21.0.559' }).click();
-	await page.getByRole('button', { name: 'Set enable condition' }).click();
+	await expect
+		.element(page.getByRole('button', { name: 'Set enable condition' }))
+		.not.toBeInTheDocument();
 	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
 		enable: "houdini_version == '21.0.559'",
 		hpath: '$TOOLS'
 	});
+	await page
+		.getByRole('group', { name: 'Operating system' })
+		.getByRole('radio', { name: 'Linux' })
+		.click();
+	await expect
+		.poll(() => JSON.parse((input.element() as HTMLTextAreaElement).value).enable)
+		.toBe("houdini_version == '21.0.559' and houdini_os == 'linux'");
 	await mode.selectOptions('off');
 	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
 		enable: false,

@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-	import { Search, ChevronDown, X, Check } from '@lucide/svelte';
+	import { Search, FolderOpen, ChevronDown, X, Check } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	let {
 		title,
@@ -19,6 +19,7 @@
 		disabled = false,
 		load,
 		manual = false,
+		compact = false,
 		onchoose
 	}: {
 		title: string;
@@ -28,6 +29,7 @@
 		disabled?: boolean;
 		load?: () => Promise<Choice[]>;
 		manual?: boolean;
+		compact?: boolean;
 		onchoose: (item: Choice) => void;
 	} = $props();
 	const id = $props.id();
@@ -84,8 +86,17 @@
 	}
 </script>
 
-<button class="trigger" type="button" aria-haspopup="dialog" {disabled} onclick={open}
-	><span>{trigger}</span><ChevronDown size={15} /></button
+<button
+	class={['trigger', { compact }]}
+	aria-label={compact ? trigger : undefined}
+	title={compact ? trigger : undefined}
+	type="button"
+	aria-haspopup="dialog"
+	{disabled}
+	onclick={open}
+	>{#if compact}<FolderOpen size={16} />{:else}<span>{trigger}</span><ChevronDown
+			size={15}
+		/>{/if}</button
 >
 <dialog
 	{@attach (node) => {
@@ -244,6 +255,15 @@
 		min-height: 2.25rem;
 		border-color: var(--line-strong);
 		font-weight: 600;
+	}
+	.trigger.compact {
+		display: grid;
+		place-items: center;
+		padding: 0;
+		inline-size: 34px;
+		block-size: 34px;
+		min-height: 0;
+		flex: none;
 	}
 	.trigger span {
 		overflow: hidden;

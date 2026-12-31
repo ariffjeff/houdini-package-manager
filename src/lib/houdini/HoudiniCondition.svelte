@@ -1,26 +1,38 @@
 <script lang="ts">
 	import PlatformPicker from './PlatformPicker.svelte';
-	import { targetExpression } from './package-evaluation';
+	import { tick } from 'svelte';
+	import { targetExpression, readTargetRule } from './package-evaluation';
 	let {
 		versions = [],
 		action = 'Use condition',
+		live = false,
+		expression,
 		ready = true,
 		disabled = false,
 		onapply
 	}: {
 		versions?: string[];
 		action?: string;
+		live?: boolean;
+		expression?: unknown;
 		ready?: boolean;
 		disabled?: boolean;
 		onapply: (expression: string) => void;
 	} = $props();
 	const uid = $props.id();
-	let minimum = $state(''),
-		maximum = $state(''),
-		excludeMin = $state(false),
-		excludeMax = $state(false),
-		os = $state(''),
-		compiler = $state('');
+	let initial = $derived(readTargetRule(expression));
+	let minimum = $derived(initial?.minimum ?? ''),
+		maximum = $derived(initial?.maximum ?? ''),
+		excludeMin = $derived(initial?.excludeMin ?? false),
+		excludeMax = $derived(initial?.excludeMax ?? false),
+		os = $derived(initial?.os ?? ''),
+		compiler = $derived(initial?.compiler ?? '');
+	async function publish() {
+		if (!live || disabled) return;
+		await tick();
+		if (result.expression !== undefined && result.expression !== expression)
+			onapply(result.expression);
+	}
 	let result = $derived.by(() => {
 		try {
 			return {
@@ -39,7 +51,14 @@
 	});
 </script>
 
-<fieldset class="builder" {disabled}>
+<fieldset
+	onchange={publish}
+	oninput={(event) => {
+		if (event.target instanceof HTMLInputElement && event.target.type === 'text') void publish();
+	}}
+	class="builder"
+	{disabled}
+>
 	<legend>Houdini condition</legend>
 	<datalist id={uid}
 		>{#each versions as version (version)}<option value={version}></option>{/each}</datalist
@@ -68,6 +87,7 @@
 					onclick={() => {
 						minimum = maximum = version;
 						excludeMin = excludeMax = false;
+						void publish();
 					}}>{version}</button
 				>
 			{/each}
@@ -75,23 +95,23 @@
 	{/if}
 	{#if result.error}<p class="warning">{result.error}</p>{:else}
 		<code>{result.expression || 'Enter a range, choose an exact version, or set an OS.'}</code>{/if}
-	<div class="choices">
-		<button
-			type="button"
-			disabled={!ready || !result.expression}
-			onclick={() => {
-				if (ready && result.expression) onapply(result.expression);
-			}}>{action}</button
-		>
-		<button
-			type="button"
-			disabled={!minimum && !maximum && !os && !compiler}
-			onclick={() => {
-				minimum = maximum = os = compiler = '';
-				excludeMin = excludeMax = false;
-			}}>Clear fields</button
-		>
-	</div>
+	{#if !live}<div class="choices">
+			<button
+				type="button"
+				disabled={!ready || !result.expression}
+				onclick={() => {
+					if (ready && result.expression) onapply(result.expression);
+				}}>{action}</button
+			>
+			<button
+				type="button"
+				disabled={!minimum && !maximum && !os && !compiler}
+				onclick={() => {
+					minimum = maximum = os = compiler = '';
+					excludeMin = excludeMax = false;
+				}}>Clear fields</button
+			>
+		</div>{/if}
 </fieldset>
 
 <style>

@@ -9,6 +9,35 @@ export type PackageRule = {
 	os?: string;
 	compiler?: string;
 };
+// Only hydrate expressions the builder can round-trip without losing clauses.
+export function readTargetRule(value: unknown): PackageRule | undefined {
+	if (typeof value !== 'string') return;
+	const rule: PackageRule = {};
+	for (const clause of value.split(' and ')) {
+		const match =
+			/^(houdini_version|houdini_os|houdini_platform_build) (==|>=?|<=?) '([^']+)'$/.exec(clause);
+		if (!match) return;
+		const [, key, op, v] = match;
+		if (key === 'houdini_os') {
+			if (!['linux', 'windows', 'macos'].includes(v)) return;
+			rule.os = v;
+		} else if (key === 'houdini_platform_build') rule.compiler = v;
+		else if (op === '==') rule.minimum = rule.maximum = v;
+		else if (op.startsWith('>')) {
+			rule.minimum = v;
+			rule.excludeMin = op === '>';
+		} else {
+			rule.maximum = v;
+			rule.excludeMax = op === '<';
+		}
+	}
+	try {
+		return targetExpression(rule) === value ? rule : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export function targetExpression(rule: PackageRule) {
 	const { minimum = '', maximum = '', os = '', compiler = '' } = rule;
 	const parts: string[] = [];

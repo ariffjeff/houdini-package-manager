@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readTargetRule } from '../houdini/package-evaluation';
 	import HoudiniCondition from '../houdini/HoudiniCondition.svelte';
 	let {
 		value,
@@ -11,7 +12,15 @@
 		disabled: boolean;
 		onchange: (value: boolean | string) => void;
 	} = $props();
-	let mode = $derived(typeof value === 'boolean' ? (value ? 'on' : 'off') : 'condition');
+	let mode = $derived(
+		typeof value === 'boolean'
+			? value
+				? 'on'
+				: 'off'
+			: readTargetRule(value)
+				? 'condition'
+				: 'custom'
+	);
 </script>
 
 <label
@@ -22,20 +31,30 @@
 		onchange={(event) => {
 			const choice = event.currentTarget.value;
 			mode = choice;
-			if (choice !== 'condition') onchange(choice === 'on');
+			if (choice === 'on' || choice === 'off') onchange(choice === 'on');
 		}}
 	>
 		<option value="on">Enabled</option><option value="off">Disabled</option>
 		<option value="condition">Conditional</option>
-	</select>
+		{#if typeof value !== 'boolean' && !readTargetRule(value)}<option value="custom"
+				>Custom JSON rule</option
+			>{/if}</select
+	>
 </label>
 {#if mode === 'condition'}
 	<p>Current rule <code>{JSON.stringify(value)}</code></p>
-	<p>
-		Set a new rule below or edit the expression in Package JSON. Selected draft targets still apply.
+	<p>Changes update the JSON immediately. Selected draft targets still apply.</p>
+	<HoudiniCondition
+		{versions}
+		{disabled}
+		live
+		expression={value}
+		onapply={(expr) => onchange(expr || true)}
+	/>
+{:else if mode === 'custom'}<p>
+		Use Package JSON to edit this rule. Selecting a new condition will replace it.
 	</p>
-	<HoudiniCondition {versions} {disabled} action="Set enable condition" onapply={onchange} />
-{/if}
+	<code>{JSON.stringify(value)}</code>{/if}
 
 <style>
 	label {

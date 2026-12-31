@@ -421,25 +421,6 @@
 >
 	<div class="config-preview-heading">
 		<div class="config-preview-toggles">
-			{#if editable}
-				<span class="mode" role="status">
-					{#if showRawOriginal || showEvaluatedVariables || editorDisabled}
-						<LockKeyhole size={13} />Read only{showRawOriginal
-							? ' · Original'
-							: showEvaluatedVariables
-								? ' · Evaluated'
-								: loading
-									? ' · Loading'
-									: ''}
-					{:else}
-						<Pencil size={13} />{showDiff
-							? 'Editable · Right pane'
-							: lockedRanges.length
-								? 'Editable · Some values locked'
-								: 'Editable'}
-					{/if}
-				</span>
-			{/if}
 			{#if editable || onReset}
 				<button
 					type="button"
@@ -491,6 +472,25 @@
 				/>
 				<span>Highlight errors</span>
 			</label>
+			{#if editable}
+				<span class="mode" role="status">
+					{#if showRawOriginal || showEvaluatedVariables || editorDisabled}
+						<LockKeyhole size={13} />Read only{showRawOriginal
+							? ' · Original'
+							: showEvaluatedVariables
+								? ' · Evaluated'
+								: loading
+									? ' · Loading'
+									: ''}
+					{:else}
+						<Pencil size={13} />{showDiff
+							? 'Editable · Right pane'
+							: lockedRanges.length
+								? 'Editable · Some values locked'
+								: 'Editable'}
+					{/if}
+				</span>
+			{/if}
 			{#if editorErrorTooltip}
 				<div
 					class="config-error-tooltip"
@@ -661,6 +661,7 @@
 
 <style>
 	.mode {
+		margin-left: auto;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;

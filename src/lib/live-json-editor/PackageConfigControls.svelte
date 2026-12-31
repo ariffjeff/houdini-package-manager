@@ -754,26 +754,31 @@
 			<section class="package-config-card">
 				<strong>Load path</strong>
 				{#if pathKey}
-					<SearchPicker
-						title="Load paths"
-						trigger="Choose load path"
-						items={loadPaths}
-						selected={String(config[pathKey])}
-						disabled={disabled || !loadPaths.length}
-						onchoose={(item) => onChange?.({ ...config, [pathKey]: item.value })}
-					/>
+					<div class="load-path">
+						<label for={dependencyId + '-path'}>{pathKey}</label>
+						<div>
+							<SearchPicker
+								compact
+								title="Load paths"
+								trigger="Choose load path"
+								items={loadPaths}
+								selected={String(config[pathKey])}
+								disabled={disabled || !loadPaths.length}
+								onchoose={(item) => onChange?.({ ...config, [pathKey]: item.value })}
+							/>
+							<input
+								id={dependencyId + '-path'}
+								value={String(config[pathKey])}
+								{disabled}
+								oninput={(e) => onChange?.({ ...config, [pathKey]: e.currentTarget.value })}
+							/>
+						</div>
+					</div>
 					<p class="package-config-hint">
 						{loadPaths.length
 							? 'Pick a plugin folder or enter a path or variable below.'
 							: 'Enter a path or variable. Scan Library or select a plugin to see available folders.'}
 					</p>
-					<label class="package-config-field"
-						><span>{pathKey}</span><input
-							value={String(config[pathKey])}
-							{disabled}
-							oninput={(e) => onChange?.({ ...config, [pathKey]: e.currentTarget.value })}
-						/></label
-					>
 				{:else}
 					<p>
 						Use Version and platform rules to pick folders for individual entries. Edit arrays in
@@ -1573,6 +1578,32 @@
 </div>
 
 <style>
+	.load-path {
+		display: grid;
+		gap: 5px;
+		font-size: 0.78rem;
+	}
+	.load-path > div {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.load-path input {
+		flex: 1;
+		min-width: 0;
+		height: 34px;
+		padding: 0 8px;
+		background: var(--surface-raised);
+		border: 1px solid var(--line-strong);
+		border-radius: 5px;
+		font-family: monospace;
+		color: var(--text);
+	}
+	.load-path input:focus-visible {
+		outline: 2px solid var(--accent-orange);
+		outline-offset: 2px;
+	}
+
 	.rule {
 		overflow-wrap: anywhere;
 	}
