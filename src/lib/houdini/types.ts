@@ -155,6 +155,7 @@ export type HoudiniDiscoveryResponse = {
 		packagePath: string | null;
 		sourcePaths?: string[];
 		loadState?: PackageLoadState;
+		effectivePaths?: string[];
 		usesLegacyPath?: boolean;
 		pathAliasConflict?: PackagePathAliasConflict;
 		pathAliasLocationIssue?: PackagePathAliasLocationIssue;

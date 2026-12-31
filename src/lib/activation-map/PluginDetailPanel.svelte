@@ -371,7 +371,7 @@
 				<div class="panel-section-heading">
 					<div>
 						<h4 id="local-sources-title">Local Sources</h4>
-						<p>Valid sources derived from package configs</p>
+						<p>Configs and search paths at the last hconfig scan</p>
 					</div>
 					<strong class="panel-section-count">{cards.length}</strong>
 				</div>
@@ -387,8 +387,8 @@
 										type="button"
 										class="node-action-button icon-action-button"
 										aria-label={`Open plugin folder for ${plugin.name} at ${source.path}`}
-										data-tooltip="Open plugin folder"
-										disabled={isScanActive || pluginActionState === 'working'}
+										data-tooltip={source.exists ? 'Open plugin folder' : 'Folder missing'}
+										disabled={!source.exists || isScanActive || pluginActionState === 'working'}
 										onclick={(event) => {
 											stopActionPropagation(event);
 											void onPluginAction({ action: 'open-source', sourcePath: source.path });
@@ -410,30 +410,33 @@
 									{/if}
 									<strong>{source.version ?? 'Unversioned source'}</strong>
 								</div>
-								<small>{source.path}</small>
-								<details class="source-options">
-									<summary>Remove source…</summary>
-									<div class="source-actions">
-										{#each sourceActions as { mode, label, icon: Icon } (mode)}
-											<button
-												type="button"
-												disabled={isScanActive || pluginActionState === 'working'}
-												onclick={(event) => {
-													stopActionPropagation(event);
-													void onPluginAction({
-														action: 'remove-source',
-														sourcePath: source.path,
-														mode
-													});
-												}}><Icon size={13} />{label}</button
-											>
-										{/each}
-									</div>
-									<small
-										>Disable keeps the JSON files. Unlink removes them and keeps the folder. Archive
-										and Delete also remove the linked configs and require a clean managed checkout.</small
-									>
-								</details>
+								<small>{source.path}</small>{#if !source.exists}<strong class="missing-source"
+										>Folder missing</strong
+									>{/if}
+								{#if source.exists}<details class="source-options">
+										<summary>Remove source…</summary>
+										<div class="source-actions">
+											{#each sourceActions as { mode, label, icon: Icon } (mode)}
+												<button
+													type="button"
+													disabled={isScanActive || pluginActionState === 'working'}
+													onclick={(event) => {
+														stopActionPropagation(event);
+														void onPluginAction({
+															action: 'remove-source',
+															sourcePath: source.path,
+															mode
+														});
+													}}><Icon size={13} />{label}</button
+												>
+											{/each}
+										</div>
+										<small
+											>Disable keeps the JSON files. Unlink removes them and keeps the folder.
+											Archive and Delete also remove the linked configs and require a clean managed
+											checkout.</small
+										>
+									</details>{/if}
 								{#if configs.length}
 									<div
 										class="source-target-versions"
@@ -444,7 +447,9 @@
 											<button
 												type="button"
 												class="source-version-button"
-												data-load={sourceTarget.target.loadState}
+												data-load={sourceTarget.inSearchPath === false
+													? undefined
+													: sourceTarget.target.loadState}
 												title={sourceTarget.target.packagePath ?? ''}
 												aria-label={`Edit ${plugin.name} config for Houdini ${sourceTarget.representativeInstall.version}`}
 												disabled={isScanActive || pluginActionState === 'working'}
@@ -455,7 +460,12 @@
 													)}
 											>
 												{sourceTarget.installs.map((i) => i.version + '.' + i.build).join(', ')} · {sourceTarget
-													.target.packageFile} · {sourceTarget.target.loadState ?? 'Unverified'}
+													.target.packageFile} · {sourceTarget.target.loadState ??
+													'Unverified'}{sourceTarget.inSearchPath === undefined
+													? ''
+													: sourceTarget.inSearchPath
+														? ' · In search path'
+														: ' · Outside search path'}
 											</button>
 										{/each}
 									</div>
@@ -665,7 +675,9 @@
 										disabled={isScanActive ||
 											pluginActionState === 'working' ||
 											!target.packagePath ||
-											target.status === 'missing'}
+											(target.status === 'missing' &&
+												!target.stalePaths?.length &&
+												!target.missingPaths?.length)}
 										onclick={(event) => {
 											stopActionPropagation(event);
 											void onPluginAction({
@@ -1014,7 +1026,9 @@
 							disabled={isScanActive ||
 								pluginActionState === 'working' ||
 								!target.packagePath ||
-								target.status === 'missing'}
+								(target.status === 'missing' &&
+									!target.stalePaths?.length &&
+									!target.missingPaths?.length)}
 							onclick={(event) => {
 								stopActionPropagation(event);
 								void onPluginAction({
@@ -1755,6 +1769,10 @@
 		gap: 10px;
 	}
 
+	.missing-source {
+		font-size: 0.8rem;
+		color: var(--hpm-warning-text);
+	}
 	.source-options {
 		font-size: 0.8rem;
 		margin-top: 0.45rem;

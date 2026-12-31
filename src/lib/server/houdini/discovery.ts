@@ -48,6 +48,7 @@ export const hconfigKnownVariableNames = houdiniPredefinedVariableNames;
 type PackageConfig = {
 	signature?: string;
 	loadState?: PackageLoadState;
+	effectivePaths?: string[];
 	plugin: PluginRecord;
 	enabled: boolean;
 	conditional?: boolean;
@@ -313,6 +314,7 @@ export async function recordPackageToggle(
 		packages.set(id, {
 			...before,
 			loadState: undefined,
+			effectivePaths: undefined,
 			enabled,
 			undetermined: false,
 			signature: configSignature(text)
@@ -885,6 +887,7 @@ export function buildDiscoveryResponse(
 					packagePath: packageConfig?.packagePath ?? null,
 					sourcePaths: packageConfig?.paths ?? [],
 					loadState: packageConfig?.loadState,
+					effectivePaths: packageConfig?.effectivePaths,
 					usesLegacyPath: packageConfig?.usesLegacyPath ?? false,
 					pathAliasConflict: packageConfig?.pathAliasConflict ?? undefined,
 					pathAliasLocationIssue: packageConfig?.pathAliasLocationIssue ?? undefined,
@@ -1090,7 +1093,7 @@ function packageLoadStates(log: string) {
 	return states;
 }
 function legacyRepository(value: unknown) {
-	if (!isRecord(value) || !inspectHpmMetadataStructure(value).valid) return;
+	if (!isRecord(value) || value.managed !== true || typeof value.repository !== 'string') return;
 	try {
 		return parseGithubRepositoryUrl(String(value.repository)).url;
 	} catch {
@@ -1105,6 +1108,11 @@ export async function readPackageConfigs(
 	options: PackageScanOptions = {}
 ): Promise<Map<string, PackageConfig>> {
 	const states = packageLoadStates(options.log ?? '');
+	const nativePaths = new Set(
+		['HOUDINI_PATH', 'HOUDINI_OTLSCAN_PATH', 'HOUDINI_TOOLBAR_PATH']
+			.flatMap((name) => splitHoudiniPath(variables[name], variables))
+			.map(sourcePathKey)
+	);
 	const packages = new Map<string, PackageConfig>();
 
 	for (const { directory, origin } of packageDirectories) {
@@ -1236,16 +1244,13 @@ export async function readPackageConfigs(
 				{},
 				...sourceRecords.map((source) => source.availableVersionDates ?? {})
 			);
-			if (
-				!git &&
-				repo &&
-				payloadPath &&
-				existingPaths.some((p) => sourcePathKey(p) === sourcePathKey(payloadPath))
-			) {
+			if (!git && repo) {
+				const roots = existingPaths.slice().sort((a, b) => a.length - b.length);
 				for (const source of visibleSources) {
-					const relative = path.relative(payloadPath, source.path);
-					if (relative.startsWith('..') || path.isAbsolute(relative)) continue;
-					source.checkoutRoot = payloadPath;
+					source.checkoutRoot = roots.find((root) => {
+						const relative = path.relative(root, source.path);
+						return !relative.startsWith('..') && !path.isAbsolute(relative);
+					});
 					source.version = managedVersion;
 					source.versionSource = 'package';
 				}
@@ -1253,6 +1258,10 @@ export async function readPackageConfigs(
 			const packageConfig: PackageConfig = {
 				signature,
 				loadState,
+				effectivePaths:
+					loadState === 'Loaded' && nativePaths.size
+						? sourceRecords.map((s) => s.path).filter((p) => nativePaths.has(sourcePathKey(p)))
+						: undefined,
 				plugin: {
 					id: pluginId,
 					name: repositoryNameFromUrl(repo) ?? formatPackageName(entry.name),

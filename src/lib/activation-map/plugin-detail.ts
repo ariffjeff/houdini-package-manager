@@ -50,6 +50,7 @@ export function createPluginTargetGroups(
 					group.target.packagePath === target.packagePath &&
 					group.target.status === target.status &&
 					group.target.loadState === target.loadState &&
+					JSON.stringify(group.target.effectivePaths) === JSON.stringify(target.effectivePaths) &&
 					JSON.stringify(group.target.sourcePaths) === JSON.stringify(target.sourcePaths) &&
 					group.target.artifactVersion === target.artifactVersion
 			);
@@ -211,10 +212,36 @@ export function localSourceCards(sources: PluginSource[], groups: PluginTargetGr
 		card.paths.add(sourceKey(source.path));
 		cards.set(key, card);
 	}
+
+	for (const { target } of groups) {
+		const stale = target.stalePaths ?? [];
+		for (const p of stale) {
+			const root = stale.find((r) => sourceKey(p).startsWith(sourceKey(r) + '/')) ?? p;
+			const key = sourceKey(root);
+			const card = cards.get(key) ?? {
+				source: {
+					path: root,
+					version: target.resolvedVersion ?? null,
+					versionSource: 'package' as const,
+					exists: false
+				},
+				paths: new Set<string>()
+			};
+			card.paths.add(sourceKey(p));
+			cards.set(key, card);
+		}
+	}
 	return Array.from(cards.values(), ({ source, paths }) => ({
 		source,
-		configs: groups.filter(({ target }) =>
-			target.sourcePaths?.length ? target.sourcePaths.some((p) => paths.has(sourceKey(p))) : false
-		)
+		configs: groups
+			.filter(({ target }) =>
+				[...(target.sourcePaths ?? []), ...(target.stalePaths ?? [])].some((p) =>
+					paths.has(sourceKey(p))
+				)
+			)
+			.map((group) => ({
+				...group,
+				inSearchPath: group.target.effectivePaths?.some((p) => paths.has(sourceKey(p)))
+			}))
 	}));
 }

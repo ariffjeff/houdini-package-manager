@@ -689,9 +689,7 @@ it('discovers both qLib sources from disk and assigns native load status by full
 					hpm: {
 						managed: true,
 						repository: 'https://github.com/qLab/qLib',
-						resolvedCommit: 'abcd123',
-						version: 'v' + index,
-						resolvedPath: source
+						version: 'v' + index
 					}
 				})
 			);
@@ -706,10 +704,11 @@ it('discovers both qLib sources from disk and assigns native load status by full
 		const configs = await readPackageConfigs(
 			[{ directory: root, origin: 'user' }],
 			'22.0',
-			{ QLIB: path.join(root, 'v1') },
+			{ QLIB: path.join(root, 'v1'), HOUDINI_PATH: path.join(root, 'v0') },
 			new Map(),
 			{ log, syncRemoteGit: false }
 		);
+		expect([...configs.values()].find((c) => c.loadState === 'Loaded')?.effectivePaths).toEqual([]);
 		expect(
 			[...configs.values()].map((c) => [c.plugin.id, c.paths[0], c.loadState, c.enabled]).sort()
 		).toEqual([
