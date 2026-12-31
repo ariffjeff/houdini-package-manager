@@ -75,7 +75,7 @@
 </script>
 
 <details>
-	<summary>Version and platform rules</summary>
+	<summary>Path and environment rules</summary>
 	<p>Limit an individual path or environment value. Use Enable for the whole package.</p>
 	<label
 		>Rule applies to

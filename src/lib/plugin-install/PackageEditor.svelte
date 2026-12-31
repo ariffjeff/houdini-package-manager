@@ -245,33 +245,9 @@
 	</div>
 {/snippet}
 <section aria-label="Config preview" class="report">
-	<div class="preview-options">
-		<strong>Preview only</strong>
-		<label
-			>Houdini version<input
-				list={id}
-				placeholder={build || '21.0.559'}
-				bind:value={previewVersion}
-			/></label
-		>
-		<datalist {id}
-			>{#each versions as v (v)}<option value={v}></option>{/each}</datalist
-		>
-		<div class="os">
-			<PlatformPicker current={base?.platform ?? 'Windows'} bind:value={platform} />
-		</div>
-		<label>Preview compiler<input placeholder="e.g. gcc.11.2" bind:value={compiler} /></label>
-		<button
-			type="button"
-			disabled={!previewVersion && !platform && !compiler}
-			onclick={() => {
-				previewVersion = platform = compiler = '';
-			}}>Reset preview</button
-		>
-	</div>
 	<details>
 		<summary
-			>{build} · {os} · {!inspection.config
+			><strong>Test conditions</strong> · {build} · {os} · {!inspection.config
 				? 'Unavailable'
 				: enabled === undefined
 					? 'Conditional'
@@ -280,6 +256,30 @@
 						: 'Disabled'} ·
 			{result.paths.length} resolved {result.paths.length === 1 ? 'path' : 'paths'}</summary
 		>
+		<p>Simulate another build or platform without editing the package.</p>
+		<div class="preview-options">
+			<label
+				>Houdini version<input
+					list={id}
+					placeholder={build || '21.0.559'}
+					bind:value={previewVersion}
+				/></label
+			>
+			<datalist {id}
+				>{#each versions as v (v)}<option value={v}></option>{/each}</datalist
+			>
+			<div class="os">
+				<PlatformPicker current={base?.platform ?? 'Windows'} bind:value={platform} />
+			</div>
+			<label>Preview compiler<input placeholder="e.g. gcc.11.2" bind:value={compiler} /></label>
+			<button
+				type="button"
+				disabled={!previewVersion && !platform && !compiler}
+				onclick={() => {
+					previewVersion = platform = compiler = '';
+				}}>Reset preview</button
+			>
+		</div>
 		{#each result.paths as path, i (i)}<code>{path}</code>{:else}<small
 				>No load paths resolved.</small
 			>{/each}

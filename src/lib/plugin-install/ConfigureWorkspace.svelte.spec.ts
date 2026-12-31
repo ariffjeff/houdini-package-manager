@@ -212,13 +212,13 @@ it('previews platform-specific paths without changing JSON and limits only the s
 		hpath: [{ "houdini_os == 'linux'": '/tools/linux' }]
 	};
 	await edit.fill(JSON.stringify(config));
+	await page.getByText('Test conditions', { exact: true }).click();
 	await page
 		.getByRole('group', { name: /Preview OS/ })
 		.getByRole('radio', { name: 'Linux' })
 		.click();
 	const summary = document.querySelector<HTMLElement>('.report summary')!;
 	expect(summary.textContent).toMatch(/linux.*Enabled.*1 resolved/s);
-	summary.click();
 	await expect.element(page.getByText('/tools/linux', { exact: true })).toBeVisible();
 	await expect.element(edit).toHaveValue(JSON.stringify(config));
 	await expect
@@ -297,7 +297,7 @@ it('conditions only the selected path operation, keeping order, variables and pa
 			env: [{ HOUDINI_PATH: ['$BASE', { ...operation, value: '$BASE/tools' }] }]
 		})
 	);
-	await page.getByText('Version and platform rules', { exact: true }).click();
+	await page.getByText('Path and environment rules', { exact: true }).click();
 	await page
 		.getByRole('combobox', { name: /Rule applies to/ })
 		.selectOptions('["env",0,"HOUDINI_PATH",1]');
@@ -521,7 +521,7 @@ it('offers the saved global HPM folder and preserves conditional entry metadata 
 			hpath: [{ "houdini_os == 'linux'": '$OLD', method: 'append', process_order: 3 }]
 		})
 	);
-	await page.getByText('Version and platform rules', { exact: true }).click();
+	await page.getByText('Path and environment rules', { exact: true }).click();
 	await page.getByRole('combobox', { name: /Rule applies to/ }).selectOptions('["hpath",0]');
 	await page.getByRole('button', { name: 'Choose entry folder' }).click();
 	await page.getByText('C:/plugins/example/MOPS/versions/v1', { exact: true }).click();

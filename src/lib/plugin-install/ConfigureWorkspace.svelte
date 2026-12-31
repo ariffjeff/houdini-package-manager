@@ -15,6 +15,7 @@
 		Trash2,
 		ArrowRight,
 		GitBranch,
+		ExternalLink,
 		CircleAlert,
 		CircleCheck,
 		LoaderCircle,
@@ -929,7 +930,9 @@
 									</h2>
 									<div class="actions">
 										{#if !d.remove}
-											<button onclick={() => duplicate(d)}><Copy /> Duplicate</button>
+											<button aria-label="Duplicate" title="Duplicate" onclick={() => duplicate(d)}
+												><Copy /></button
+											>
 											{#if source}
 												{@const plugin = current?.plugins.find((p) => p.id === source?.pluginId)}
 												{#if plugin?.repositoryUrl && githubUrl(plugin.repositoryUrl)}
@@ -947,12 +950,14 @@
 											{/if}
 										{/if}
 										<button
+											aria-label="Discard"
+											title="Discard"
 											onclick={() => {
 												if (
 													window.confirm('Discard this draft? Files on disk will stay unchanged.')
 												)
 													removeDrafts([d.id]);
-											}}><Trash2 /> Discard</button
+											}}><Trash2 /></button
 										>
 									</div>
 								</div>
@@ -1017,106 +1022,127 @@
 								{:else}
 									{#if d.revision}
 										{@const r = d.revision}
-										<p>{r.repository} · {r.commit.slice(0, 12)}</p>
-										<div class="actions">
-											<a href={githubUrl(r.repository)} target="_blank" rel="noopener noreferrer"
-												>Open GitHub ↗</a
-											>
-											<SearchPicker
-												title="GitHub versions"
-												trigger={'Change version · ' + r.ref}
-												selected={r.ref}
-												items={options([
-													r.ref,
-													...(current?.plugins.find((p) => p.repositoryUrl === r.repository)
-														?.availableVersions ?? [])
-												])}
-												manual
-												load={() => refs(r.repository)}
-												onchoose={(item) =>
-													job('Loading ' + item.value, () => start(undefined, d, undefined, item))}
-											/>
-										</div>
-										{#if !r.local}
-											<details>
-												<summary>Change plugin folder</summary>
-												<FolderField label="Plugin folder" bind:value={location} {locations} />
-												<button
-													disabled={!location.trim() || location === r.root}
-													onclick={() =>
-														job('Updating checkout location', () =>
-															start(r.manifest, d, undefined, undefined, location.trim())
-														)}>Use this folder</button
-												>
-											</details>
-										{/if}
-										<code>{r.directory}</code>
-										{#if !r.local}
-											<label class="line"
-												><input type="checkbox" bind:checked={d.downloadOnly} /> Download only, without
-												a package config</label
-											>
-										{/if}
-										{#if !d.downloadOnly}
-											{#if r.files.length}
-												<label
-													>Source manifest<select
-														value={r.manifest}
-														onchange={(e) => {
-															const value = e.currentTarget.value;
-															void job('Loading manifest', () => start(value, d));
-														}}
-													>
-														<option value="">Generate a config</option>
-														{#each r.files as file (file)}<option value={file}>{file}</option
-															>{/each}</select
-													></label
-												>
-											{/if}
-											{#if r.generated}<p class="warn">
-													Generated config. Check that the load path points to the directory
-													containing Houdini resources.
-												</p>{/if}
-											{#if d.needsChoice}
-												<h3>Choose your starting config</h3>
-												<label
-													>Existing file<select
-														value={d.starterPath}
-														onchange={(e) => {
-															d.starterPath = e.currentTarget.value;
-															d.starter = undefined;
-														}}
-													>
-														{#each related as t (t.packagePath)}<option value={t.packagePath}
-																>{t.packagePath}</option
-															>{/each}
-													</select></label
-												>
+										<div class="setup">
+											<div class="setup-fields">
 												<div class="actions">
-													<button
-														aria-pressed={d.starter === 'upstream'}
-														onclick={() =>
-															job('Loading source', () => chooseStarter(d, 'upstream'))}
-														>{r.generated ? 'Generated config' : 'Version manifest'}</button
-													>
-													<button
-														aria-pressed={d.starter === 'local'}
-														onclick={() => {
-															d.starterPath ||= related[0]?.packagePath ?? '';
-															void job('Reading local config', () => chooseStarter(d, 'local'));
-														}}>Copy local settings</button
-													>
+													<a
+														class="repo"
+														href={githubUrl(r.repository)}
+														target="_blank"
+														rel="noopener noreferrer"
+														aria-label="Open GitHub"
+														title={r.repository}
+														><ExternalLink />{r.repository.replace('https://github.com/', '')}</a
+													><code title={r.commit}>{r.commit.slice(0, 8)}</code>
 												</div>
-											{/if}
-										{/if}
-									{/if}
-									{#if !d.downloadOnly}
+												<div class="actions">
+													<SearchPicker
+														title="GitHub versions"
+														trigger={'Change version · ' + r.ref}
+														selected={r.ref}
+														items={options([
+															r.ref,
+															...(current?.plugins.find((p) => p.repositoryUrl === r.repository)
+																?.availableVersions ?? [])
+														])}
+														manual
+														load={() => refs(r.repository)}
+														onchoose={(item) =>
+															job('Loading ' + item.value, () =>
+																start(undefined, d, undefined, item)
+															)}
+													/>
+												</div>
+												{#if !r.local}
+													<details>
+														<summary>Plugin folder</summary>
+														<FolderField label="Plugin folder" bind:value={location} {locations} />
+														<button
+															disabled={!location.trim() || location === r.root}
+															onclick={() =>
+																job('Updating checkout location', () =>
+																	start(r.manifest, d, undefined, undefined, location.trim())
+																)}>Use this folder</button
+														>
+													</details>
+												{/if}
+												<code>{r.directory}</code>
+												{#if !r.local}
+													<label class="line"
+														><input type="checkbox" bind:checked={d.downloadOnly} /> Download only</label
+													>
+												{/if}
+												{#if !d.downloadOnly}
+													{#if r.files.length}
+														<label
+															>Source manifest<select
+																value={r.manifest}
+																onchange={(e) => {
+																	const value = e.currentTarget.value;
+																	void job('Loading manifest', () => start(value, d));
+																}}
+															>
+																<option value="">Generate a config</option>
+																{#each r.files as file (file)}<option value={file}>{file}</option
+																	>{/each}</select
+															></label
+														>
+													{/if}
+													{#if r.generated}<p class="warn">Check the generated load path.</p>{/if}
+												{/if}
+											</div>
+											<div class="setup-fields">
+												{#if !d.downloadOnly}
+													{#if d.needsChoice}
+														<h3>Choose your starting config</h3>
+														<label
+															>Existing file<select
+																value={d.starterPath}
+																onchange={(e) => {
+																	d.starterPath = e.currentTarget.value;
+																	d.starter = undefined;
+																}}
+															>
+																{#each related as t (t.packagePath)}<option value={t.packagePath}
+																		>{t.packagePath}</option
+																	>{/each}
+															</select></label
+														>
+														<div class="actions">
+															<button
+																aria-pressed={d.starter === 'upstream'}
+																onclick={() =>
+																	job('Loading source', () => chooseStarter(d, 'upstream'))}
+																>{r.generated ? 'Generated config' : 'Version manifest'}</button
+															>
+															<button
+																aria-pressed={d.starter === 'local'}
+																onclick={() => {
+																	d.starterPath ||= related[0]?.packagePath ?? '';
+																	void job('Reading local config', () => chooseStarter(d, 'local'));
+																}}>Copy local settings</button
+															>
+														</div>
+													{/if}
+
+													<label
+														>Package filename<input
+															bind:value={d.file}
+															placeholder="Plugin.json"
+														/></label
+													>
+												{/if}
+											</div>
+										</div>
+									{:else}
 										<label
 											>Package filename<input
 												bind:value={d.file}
 												placeholder="Plugin.json"
 											/></label
 										>
+									{/if}
+									{#if !d.downloadOnly}
 										<BuildPicker
 											{installs}
 											selection={d.scopes}
@@ -1362,6 +1388,38 @@
 		border-radius: 12px;
 		background: var(--surface);
 	}
+	.setup {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+		gap: 0.85rem 1.5rem;
+		align-items: start;
+	}
+	.setup-fields {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.55rem;
+		min-width: 0;
+	}
+	.setup-fields .repo {
+		min-height: auto;
+		justify-content: start;
+		padding: 0;
+		color: var(--text);
+		overflow-wrap: anywhere;
+	}
+	.setup-fields h3 {
+		font-size: 0.88rem;
+	}
+	.setup-fields .actions {
+		gap: 0.4rem;
+	}
+	.setup-fields .actions button {
+		padding-inline: 0.6rem;
+	}
+	.setup-fields .line {
+		font-size: 0.82rem;
+	}
+	.setup-fields label:not(.line),
 	.panel > label:not(.line) {
 		display: grid;
 		gap: 0.28rem;

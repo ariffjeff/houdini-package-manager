@@ -17,8 +17,8 @@ Library groups known Git sources by repository and shows the version for each de
 3. Choose the version's manifest or copy settings from an existing file when prompted.
    If the repository has no recognized manifest, check the generated load path against the plugin's instructions.
    **Blank config** opens the same editor for a package you write yourself.
-4. Use **Preview only** to check a version, OS or compiler without editing the file. Use **Version and
-   platform rules** for individual values and **Enable** for whole-package conditions. Preview results
+4. Expand **Test conditions** to check a version, OS or compiler without editing the file. Use **Path and
+   environment rules** for individual values and **Enable** for whole-package conditions. Preview results
    are estimates. The sidebar keeps resolved original issues marked with a green check.
 5. Select target builds. **Quick setup** preselects a whole series. **Apply changes** validates and writes
    the current draft. **Apply all** submits the drafts together. Confirm warnings, removals and changes to
@@ -43,7 +43,13 @@ Inspect any existing platform or environment restrictions before applying.
 ### Removing a local source
 
 Rescan Library to group load paths from the same Git checkout under one **Local Sources** card.
-Separate clones keep separate cards even when they share a tag. Open **Remove source…** on the card
+Separate clones keep separate cards even when they share a tag.
+**Loaded** means hconfig listed that config in its loaded packages. **In search path** means a path
+from that source also appears in the final Houdini, OTL or toolbar search paths. Another config may
+override a variable after a file loads. **Unverified** means HPM lacks a current native result.
+Rescan the Houdini target after editing a file to refresh these labels.
+
+Open **Remove source…** on the card
 and review the affected files before confirming. The change applies to every build that reads those files.
 
 - **Disable configs** sets `enable` to false and keeps the files.

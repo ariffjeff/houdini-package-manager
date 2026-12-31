@@ -781,7 +781,7 @@
 					</p>
 				{:else}
 					<p>
-						Use Version and platform rules to pick folders for individual entries. Edit arrays in
+						Use Path and environment rules to pick folders for individual entries. Edit arrays in
 						Package JSON.
 					</p>
 				{/if}
