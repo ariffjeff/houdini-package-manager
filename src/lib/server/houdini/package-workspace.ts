@@ -1,12 +1,21 @@
+import { recycleCheckout } from './recycle.js';
+import { changeKey } from '../../houdini/config-text.js';
 import { githubChoices } from '../plugin-discovery/github.js';
 import { chooseFolder } from './choose-folder.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { mkdir, lstat, rename, writeFile, unlink } from 'node:fs/promises';
-import type { FileChange, WorkspaceRequest, WorkspaceResponse } from '../../houdini/workspace.js';
+import type {
+	FileChange,
+	PackageDraft,
+	SourceRemoval,
+	WorkspaceRequest,
+	WorkspaceResponse
+} from '../../houdini/workspace.js';
 import { scanHoudiniWorkspace, loadHoudiniDiscoverySnapshot } from './discovery.js';
 import {
 	absolute,
+	key,
 	inventory,
 	download,
 	optionalText,
@@ -75,6 +84,59 @@ export async function applyChanges(set: ChangeSet, save: () => Promise<void>) {
 		throw e;
 	}
 }
+
+async function sourceDrafts(
+	live: Awaited<ReturnType<typeof scanHoudiniWorkspace>>,
+	request: SourceRemoval
+) {
+	const { sourcePath, pluginId, mode } = request;
+	if (!['disable', 'unlink', 'archive', 'recycle'].includes(mode))
+		throw Error('Choose a source action.');
+	const plugin = live.plugins.find((p) => p.id === pluginId);
+	const paths = new Set(
+		plugin?.sources
+			?.filter((s) => s.exists && key(s.checkoutRoot ?? s.path) === key(sourcePath))
+			.map((s) => key(s.path))
+	);
+	const drafts = new Map<string, PackageDraft>();
+	for (const t of live.targets) {
+		if (t.pluginId !== pluginId || !t.packagePath || !t.sourcePaths?.some((p) => paths.has(key(p))))
+			continue;
+		const id = key(t.packagePath);
+		if (drafts.has(id)) continue;
+		if (
+			live.targets.some(
+				(other) =>
+					other.packagePath &&
+					key(other.packagePath) === id &&
+					(other.origin !== 'user' ||
+						other.pluginId !== pluginId ||
+						other.sourcePaths?.some((p) => !paths.has(key(p))))
+			)
+		)
+			throw Error(
+				'This config is shared or includes another source. Edit it in Configure first: ' +
+					t.packagePath
+			);
+		const text = await optionalText(t.packagePath);
+		if (text === null) throw Error('Config missing. Rescan the Library.');
+		drafts.set(id, {
+			id: JSON.stringify([mode, sourcePath, id]),
+			name: pluginId,
+			file: t.packageFile,
+			text: mode === 'disable' ? changeKey(text, ['enable'], false) : text,
+			original: text,
+			sourceText: text,
+			source: t.packagePath,
+			scopes: [],
+			remove: mode !== 'disable'
+		});
+	}
+	const result = [...drafts.values()].sort((a, b) => a.id.localeCompare(b.id));
+	if (!result.length) throw Error('No linked configs remain for this source. Rescan the Library.');
+	if (mode === 'archive' || mode === 'recycle') result[0].removeVersion = sourcePath;
+	return result;
+}
 let busy = false;
 export async function packageWorkspace(
 	request: WorkspaceRequest,
@@ -113,18 +175,34 @@ export async function packageWorkspace(
 		if (request.action === 'undo') {
 			if (!undo) throw Error('No saved change to undo.');
 			await applyChanges(inverse(JSON.parse(undo)), () => unlink(storagePath(undoFile)));
-		} else if (request.action === 'review' || request.action === 'apply') {
+		} else if (
+			request.action === 'review' ||
+			request.action === 'apply' ||
+			request.action === 'review-source' ||
+			request.action === 'apply-source'
+		) {
 			const live = await scanHoudiniWorkspace({ stage: 'plugins' });
+			const fromLibrary = request.action === 'review-source' || request.action === 'apply-source';
+			const drafts = fromLibrary ? await sourceDrafts(live, request) : request.drafts;
+			const versions = await inventory(live, prefs);
+			if (fromLibrary && drafts[0].removeVersion) {
+				const checkout = versions.find((v) => key(v.directory) === key(request.sourcePath));
+				if (!checkout)
+					throw Error(
+						'Only managed HPM checkouts can be archived or recycled. Choose Unlink configs to keep the source folder.'
+					);
+				drafts[0].id += checkout.commit;
+			}
 			const review = await reviewPackages(
 				live,
-				request.drafts,
-				await inventory(live, prefs),
-				prefs.automaticCleanup
+				drafts,
+				versions,
+				!fromLibrary && prefs.automaticCleanup
 			);
-			if (request.action === 'review') return { review };
+			if (request.action === 'review' || request.action === 'review-source') return { review };
 			if (review.digest !== request.digest)
 				throw Error('The plan has changed. Review the current files again.');
-			for (const { revision } of request.drafts) {
+			for (const { revision } of drafts) {
 				if (!revision) continue;
 				await download(revision, signal);
 				if (!prefs.locations.includes(revision.root)) {
@@ -133,20 +211,37 @@ export async function packageWorkspace(
 				}
 			}
 			signal?.throwIfAborted();
+			const recycle = fromLibrary && request.mode === 'recycle';
 			const change: ChangeSet = {
 				files: review.files,
-				moves: review.removals.map((from) => ({
-					from,
-					to: path.join(
-						path.dirname(path.dirname(from)),
-						'archives',
-						randomUUID(),
-						path.basename(from)
-					)
-				}))
+				moves: recycle
+					? []
+					: review.removals.map((from) => ({
+							from,
+							to: path.join(
+								path.dirname(path.dirname(from)),
+								'archives',
+								randomUUID(),
+								path.basename(from)
+							)
+						}))
 			};
 			if (change.files.length || change.moves.length) {
-				await applyChanges(change, () => writeState(undoFile, change));
+				await applyChanges(change, async () => {
+					await writeState(undoFile, change);
+					if (recycle) {
+						try {
+							if (review.removals.length !== 1) throw Error('Expected exactly one checkout.');
+							await recycleCheckout(review.removals[0]);
+						} catch (error) {
+							if (undo) await writeState(undoFile, JSON.parse(undo));
+							else await unlink(storagePath(undoFile));
+							throw Error('Could not recycle this source. ' + (error as Error).message, {
+								cause: error
+							});
+						}
+					}
+				});
 			}
 		} else throw Error('Unknown package operation.');
 		return {

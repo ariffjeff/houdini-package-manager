@@ -2,6 +2,10 @@
 	import {
 		Check,
 		CloudDownload,
+		Archive,
+		Trash2,
+		Power,
+		Unlink,
 		Cog,
 		FileCog,
 		FolderCode,
@@ -118,6 +122,12 @@
 		return plugin ? isOfficialPlugin(plugin) : false;
 	}
 
+	const sourceActions = [
+		{ mode: 'disable', label: 'Disable configs', icon: Power },
+		{ mode: 'unlink', label: 'Unlink configs', icon: Unlink },
+		{ mode: 'archive', label: 'Archive source', icon: Archive },
+		{ mode: 'recycle', label: 'Delete to Recycle Bin', icon: Trash2 }
+	] as const;
 	let installTargets = $derived(
 		selectedTargets.filter(
 			(target: ActivationTarget) =>
@@ -400,6 +410,29 @@
 									<strong>{source.version ?? 'Unversioned source'}</strong>
 								</div>
 								<small>{source.path}</small>
+								<details class="source-options">
+									<summary>Remove source…</summary>
+									<div class="source-actions">
+										{#each sourceActions as { mode, label, icon: Icon } (mode)}
+											<button
+												type="button"
+												disabled={isScanActive || pluginActionState === 'working'}
+												onclick={(event) => {
+													stopActionPropagation(event);
+													void onPluginAction({
+														action: 'remove-source',
+														sourcePath: source.path,
+														mode
+													});
+												}}><Icon size={13} />{label}</button
+											>
+										{/each}
+									</div>
+									<small
+										>Disable keeps the JSON files. Unlink removes them and keeps the folder. Archive
+										and Delete also remove the linked configs and require a clean managed checkout.</small
+									>
+								</details>
 								{#if configs.length}
 									<div
 										class="source-target-versions"
@@ -1711,6 +1744,59 @@
 		gap: 10px;
 	}
 
+	.source-options {
+		font-size: 0.8rem;
+		margin-top: 0.45rem;
+	}
+	.source-options summary {
+		cursor: pointer;
+		color: var(--text-muted);
+		width: fit-content;
+	}
+	.source-options summary:hover {
+		color: var(--accent-orange);
+	}
+	.source-options summary:focus-visible {
+		outline: 2px solid var(--accent-orange);
+	}
+	.source-actions {
+		display: flex;
+		gap: 0.35rem;
+		flex-wrap: wrap;
+		margin-top: 0.5rem;
+	}
+	.source-actions button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		border-radius: 5px;
+		padding: 0.35rem 0.5rem;
+		font-size: 0.78rem;
+		color: var(--text-muted);
+		background: transparent;
+		border: 1px solid var(--line);
+		cursor: pointer;
+		transition:
+			background 140ms,
+			border-color 140ms,
+			color 140ms;
+	}
+	.source-actions button:hover:not(:disabled) {
+		color: var(--text);
+		border-color: var(--accent-orange);
+		background: color-mix(in srgb, var(--accent-orange) 14%, transparent);
+	}
+	.source-actions button:active:not(:disabled) {
+		background: color-mix(in srgb, var(--accent-orange) 28%, transparent);
+	}
+	.source-actions button:focus-visible {
+		outline: 2px solid var(--accent-orange);
+		outline-offset: 2px;
+	}
+	.source-actions button:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
 	.source-item > div:last-child {
 		min-width: 0;
 	}

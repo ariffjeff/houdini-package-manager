@@ -262,6 +262,13 @@ function stubDiscovery(
 		vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const requestUrl = typeof input === 'string' ? input : input.toString();
 			const requestPath = new URL(requestUrl, 'http://localhost').pathname;
+			if (
+				requestPath === '/__hpm/houdini/workspace' &&
+				JSON.parse(String(init?.body)).action === 'review-source'
+			)
+				return Response.json({
+					review: { digest: 'reviewed', files: [{ path: 'C:/packages/MOPS.json' }], warnings: [] }
+				});
 			if (requestPath === '/__hpm/plugin-discovery/catalog') {
 				return new Response(
 					JSON.stringify({
@@ -1892,6 +1899,25 @@ describe('activation workspace', () => {
 			);
 	});
 
+	it('shows linked config paths before unlinking and cancels without writing', async () => {
+		stubDiscovery();
+		const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+		try {
+			await render(Page);
+			await page.getByText('Remove source…').first().click();
+			await page.getByRole('button', { name: 'Unlink configs' }).first().click();
+			await expect.poll(() => confirm.mock.calls[0]?.[0]).toContain('C:/packages/MOPS.json');
+			expect(confirm.mock.calls[0]?.[0]).toContain('keep the source folder');
+			await expect
+				.element(page.getByRole('button', { name: 'Delete to Recycle Bin' }).first())
+				.toBeEnabled();
+			expect(
+				vi.mocked(fetch).mock.calls.some(([, init]) => String(init?.body).includes('apply-source'))
+			).toBe(false);
+		} finally {
+			confirm.mockRestore();
+		}
+	});
 	it('refreshes and toggles the selected plugin config', async () => {
 		stubDiscovery();
 		await render(Page);

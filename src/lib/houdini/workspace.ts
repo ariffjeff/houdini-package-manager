@@ -59,7 +59,14 @@ export type RevisionChoice = {
 	sha: string;
 	summary?: string;
 };
+export type SourceRemoval = {
+	pluginId: string;
+	sourcePath: string;
+	mode: 'unlink' | 'archive' | 'disable' | 'recycle';
+};
 export type WorkspaceRequest =
+	| ({ action: 'review-source'; digest?: never } & SourceRemoval)
+	| ({ action: 'apply-source'; digest: string } & SourceRemoval)
 	| { action: 'refs'; repository: string }
 	| { action: 'choose-folder'; initial?: string }
 	| { action: 'inventory' }

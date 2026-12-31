@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { workspace } from '#lib/houdini/workspace.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -738,6 +739,60 @@
 				}
 			}
 			pluginActionState = 'working';
+			if (request.action === 'remove-source') {
+				const selection = {
+					pluginId: plugin.id,
+					sourcePath: request.sourcePath,
+					mode: request.mode
+				};
+				const { review } = await workspace({ ...selection, action: 'review-source' });
+				if (!review?.digest) throw Error('Could not verify the linked configs.');
+				const heading = {
+					archive: 'Archive this checkout and remove linked configs?',
+					unlink: 'Remove linked configs and keep the source folder?',
+					disable: 'Disable the linked configs and keep all files?',
+					recycle: 'Move this checkout to the Recycle Bin and remove linked configs?'
+				}[request.mode];
+				const prompt = [
+					heading,
+					request.sourcePath,
+					'',
+					request.mode === 'disable'
+						? 'Disable for every build using these files'
+						: 'Remove these files for all Houdini builds that use them',
+					...review.files.map((file) => file.path),
+					...review.warnings,
+					'',
+					request.mode === 'recycle'
+						? 'To recover, restore the folder from the Recycle Bin first. Configure → Undo last change restores only the configs.'
+						: 'Use Undo last change in Configure before making another change to restore these files.',
+					'Restart Houdini after applying.'
+				];
+				if (!window.confirm(prompt.join('\n'))) {
+					pluginActionState = 'idle';
+					return;
+				}
+				const result = await workspace({
+					...selection,
+					action: 'apply-source',
+					digest: review.digest
+				});
+				if (result.discovery) applyDiscovery(result.discovery, 'all');
+				pluginActionState = 'success';
+				const verb = {
+					disable: 'Disabled configs for',
+					unlink: 'Unlinked',
+					archive: 'Archived',
+					recycle: 'Recycled'
+				}[request.mode];
+				recordActivity({
+					kind: 'plugin',
+					status: 'success',
+					title: verb + ' ' + plugin.name,
+					detail: request.sourcePath
+				});
+				return;
+			}
 			const result = await runHoudiniPluginAction({ pluginId: plugin.id, ...request });
 			if (result.discovery) applyDiscovery(result.discovery, 'plugins');
 			pluginActionState = 'success';
@@ -751,6 +806,7 @@
 			}
 		} catch (error) {
 			pluginActionState = 'error';
+			if (request.action === 'remove-source') window.alert(getErrorMessage(error));
 			if (request.action === 'set-enabled') {
 				recordActivity({
 					kind: 'plugin',

@@ -12,6 +12,12 @@ export type PluginTargetGroup = {
 
 export type PluginDetailAction =
 	| {
+			action: 'remove-source';
+			mode: 'unlink' | 'archive' | 'disable' | 'recycle';
+			sourcePath: string;
+			pluginId?: string;
+	  }
+	| {
 			action: 'open-config' | 'open-package-folder';
 			installId: string;
 			packagePath?: string;

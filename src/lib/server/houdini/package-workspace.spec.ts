@@ -9,6 +9,8 @@ import {
 	scanHoudiniWorkspace,
 	parseHconfigOutput
 } from './discovery';
+import { recycleCheckout } from './recycle';
+vi.mock('./recycle', () => ({ recycleCheckout: vi.fn() }));
 import { packageWorkspace } from './package-workspace';
 import type { HoudiniDiscoveryResponse } from '../../houdini/types';
 import type { PackageDraft } from '../../houdini/workspace';
@@ -69,7 +71,7 @@ async function fixture(invertedRule = false) {
 	}));
 	const current = {
 		installs,
-		plugins: [{ id: 'tool', repositoryUrl: repository }],
+		plugins: [{ id: 'tool', repositoryUrl: repository, sources: [{ path: first, exists: true }] }],
 		targets: installs.map((i) => ({
 			installId: i.id,
 			pluginId: 'tool',
@@ -117,7 +119,7 @@ async function fixture(invertedRule = false) {
 	const drafts = [draft];
 	const { review } = await packageWorkspace({ action: 'review', drafts });
 	const apply = () => packageWorkspace({ action: 'apply', drafts, digest: review!.digest });
-	return { root, original, apply, packages, first, second, old, review };
+	return { root, original, apply, packages, first, second, old, review, current };
 }
 
 it('revalidates a review, reuses a local checkout and undoes the exact bytes of a switch', async () => {
@@ -257,3 +259,72 @@ it('lists named refs and recent commit subjects without loading a manifest', asy
 		{ ref: sha, kind: 'Commit', sha, summary: 'Fix the shelf' }
 	]);
 });
+
+it('unlinks one shared-build file once, keeps the folder despite auto cleanup and supports undo', async () => {
+	const { old, second, current, original, root } = await fixture();
+	await packageWorkspace({
+		action: 'settings',
+		root: path.join(root, 'plugins'),
+		automaticCleanup: true
+	});
+	current.plugins[0].sources![0].path = second;
+	for (const t of current.targets) t.sourcePaths = [second];
+	const selection = { pluginId: 'tool', sourcePath: second, mode: 'unlink' as const };
+	const { review } = await packageWorkspace({ action: 'review-source', ...selection });
+	expect(review!.files.map((f) => f.path)).toEqual([old]);
+	expect(review!.removals).toEqual([]);
+	const archive = await packageWorkspace({
+		...selection,
+		action: 'review-source',
+		mode: 'archive'
+	});
+	expect(archive.review!.removals).toEqual([second]);
+	await packageWorkspace({ action: 'apply-source', ...selection, digest: review!.digest });
+	await expect(readFile(old)).rejects.toMatchObject({ code: 'ENOENT' });
+	expect(await readFile(path.join(second, 'Tool.json'), 'utf8')).toBe('{"hpath":"$TOOL"}');
+	await packageWorkspace({ action: 'undo' });
+	expect(await readFile(old, 'utf8')).toBe(original);
+	await packageWorkspace({
+		action: 'apply-source',
+		...selection,
+		mode: 'archive',
+		digest: archive.review!.digest
+	});
+	await expect(readFile(path.join(second, 'Tool.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+	await packageWorkspace({ action: 'undo' });
+	expect(await readFile(old, 'utf8')).toBe(original);
+	expect(await readFile(path.join(second, 'Tool.json'), 'utf8')).toBe('{"hpath":"$TOOL"}');
+}, 30000);
+it('blocks removal of a config shared with another source', async () => {
+	const { first, current } = await fixture();
+	current.targets[1].sourcePaths!.push('D:/other');
+	await expect(
+		packageWorkspace({
+			action: 'review-source',
+			pluginId: 'tool',
+			sourcePath: first,
+			mode: 'unlink'
+		})
+	).rejects.toThrow('another source');
+}, 30000);
+
+it('keeps configs when disabling and rolls back if the Recycle Bin declines the source', async () => {
+	const { old, original, current, second } = await fixture();
+	current.plugins[0].sources![0].path = second;
+	for (const t of current.targets) t.sourcePaths = [second];
+	const selection = { pluginId: 'tool', sourcePath: second, mode: 'disable' as const };
+	const disabled = await packageWorkspace({ action: 'review-source', ...selection });
+	expect(JSON.parse(disabled.review!.files[0].after!).enable).toBe(false);
+	const recycle = { ...selection, mode: 'recycle' as const };
+	const { review } = await packageWorkspace({ ...recycle, action: 'review-source' });
+	await expect(
+		packageWorkspace({ ...recycle, action: 'apply-source', digest: disabled.review!.digest })
+	).rejects.toThrow('plan has changed');
+	expect(recycleCheckout).not.toHaveBeenCalled();
+	vi.mocked(recycleCheckout).mockRejectedValueOnce(Error('Cancelled'));
+	await expect(
+		packageWorkspace({ ...recycle, action: 'apply-source', digest: review!.digest })
+	).rejects.toThrow('Cancelled');
+	expect(recycleCheckout).toHaveBeenCalledWith(second);
+	expect(await readFile(old, 'utf8')).toBe(original);
+}, 30000);
