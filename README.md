@@ -17,9 +17,8 @@ Library groups known Git sources by repository and shows the version for each de
 3. Choose the version's manifest or copy settings from an existing file when prompted.
    If the repository has no recognized manifest, check the generated load path against the plugin's instructions.
    **Blank config** opens the same editor for a package you write yourself.
-4. Expand **Test conditions** to check a version, OS or compiler without editing the file. Use **Path and
-   environment rules** for individual values and **Enable** for whole-package conditions. Preview results
-   are estimates. The sidebar keeps resolved original issues marked with a green check.
+4. Use **Enable** for whole-package conditions. Edit rules for individual paths and environment
+   values in Package JSON. The sidebar marks repaired issues with a check and strikethrough.
 5. Select target builds. **Quick setup** preselects a whole series. **Apply changes** validates and writes
    the current draft. **Apply all** submits the drafts together. Confirm warnings, removals and changes to
    other configs before HPM writes them. Invalid JSON blocks the entire batch. For valid JSON with

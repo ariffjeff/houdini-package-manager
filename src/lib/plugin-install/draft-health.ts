@@ -15,6 +15,11 @@ export function diagnose(
 ) {
 	const list = inspection.issues.map((i) => i.message);
 	if (!inspection.config) return list;
+	for (const key of ['path', 'hpath', 'HOUDINI_PATH']) {
+		const value = inspection.config[key];
+		if ((typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length))
+			list.push(key + ' is empty. Choose a folder, enter a variable or remove the path.');
+	}
 	if ('hpm' in inspection.config) list.push(legacyMetadataIssue);
 	const refs = findConfigErrorRanges(text, result.variables).filter((r) => r.kind === 'variable');
 	for (const ref of refs) list.push(ref.description);
@@ -22,7 +27,13 @@ export function diagnose(
 		const known = new Set(packageNames.map((file) => file.replace(/\.json$/i, '').toLowerCase()));
 		for (const key of ['requires', 'recommends'] as const)
 			for (const dependency of packageDependencies(inspection.config[key], variables)) {
-				if (dependency.conditional)
+				if (key === 'recommends' && /^houdini_version\s*(?:[<>!=]=?|==)/i.test(dependency.name))
+					list.push(
+						'Houdini reads “' +
+							dependency.name +
+							'” as a recommended package name and warns. Use Enable for a version condition. No extra Houdini install is needed.'
+					);
+				else if (dependency.conditional)
 					list.push('Unresolved ' + key + ' condition for ' + dependency.name + '.');
 				else if (!known.has(dependency.name.toLowerCase()))
 					list.push(

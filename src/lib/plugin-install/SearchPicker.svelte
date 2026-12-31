@@ -100,6 +100,7 @@
 >
 <dialog
 	closedby="any"
+	class={{ versions: manual }}
 	{@attach (node) => {
 		dialog = node;
 	}}
@@ -183,6 +184,9 @@
 		background: var(--page);
 		color: var(--text);
 		box-shadow: 0 24px 90px #0008;
+	}
+	dialog.versions {
+		height: 82dvh;
 	}
 	dialog[open] {
 		display: flex;

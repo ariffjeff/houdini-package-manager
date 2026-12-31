@@ -53,23 +53,18 @@
 	let info = $state<WorkspaceInfo>(),
 		current = $state<HoudiniDiscoveryResponse>();
 	type Status = () => { messages: string[]; checking: boolean; installId?: string };
-	let readStatus = $state<Status>();
-	let issuePanel = $state<Snippet>();
-	let healthPanel = $state<Snippet>();
-	function registerIssues(panel: Snippet, health: Snippet, read: Status) {
-		healthPanel = health;
-		readStatus = read;
-		issuePanel = panel;
+	let active = $state('');
+	const diagnostics = new SvelteMap<string, { panel: Snippet; health: Snippet; read: Status }>();
+	let readStatus = $derived(diagnostics.get(active)?.read);
+	let issuePanel = $derived(diagnostics.get(active)?.panel);
+	let healthPanel = $derived(diagnostics.get(active)?.health);
+	function registerIssues(id: string, panel: Snippet, health: Snippet, read: Status) {
+		diagnostics.set(id, { panel, health, read });
 		return () => {
-			if (issuePanel === panel) {
-				healthPanel = undefined;
-				issuePanel = undefined;
-				readStatus = undefined;
-			}
+			diagnostics.delete(id);
 		};
 	}
 	let drafts = $state<PackageDraft[]>([]),
-		active = $state(''),
 		ready = $state(false);
 	let storage = $state(false),
 		busy = $state(''),
@@ -95,7 +90,7 @@
 			entry.activation ||
 			entry.remove ||
 			entry.removeVersion;
-		const status = entry.id === active && !storage ? readStatus?.() : undefined;
+		const status = diagnostics.get(entry.id)?.read();
 		const count =
 			entry.remove || entry.downloadOnly
 				? 0
@@ -105,7 +100,7 @@
 			count,
 			label: [
 				changed ? 'Unsaved' : '',
-				status?.checking ? 'Checking folders…' : '',
+
 				count ? count + ' ' + (count === 1 ? 'issue' : 'issues') : ''
 			]
 				.filter(Boolean)
@@ -486,7 +481,7 @@
 				const issues = (
 					await Promise.all(
 						configs.map(async (d) => {
-							const live = d.id === active && !storage ? readStatus?.() : undefined;
+							const live = diagnostics.get(d.id)?.read();
 							const messages = await draftIssues(
 								d,
 								installs.find((i) => i.id === live?.installId) ?? affected(d)[0] ?? installs[0],
@@ -1151,28 +1146,6 @@
 									{/if}
 								{/if}
 							</section>
-							{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
-								<PackageEditor
-									activation={d.activation}
-									scopes={d.scopes}
-									{locked}
-									{registerIssues}
-									{loadPaths}
-									text={d.text}
-									original={d.original}
-									source={d.source}
-									checkout={d.revision?.directory}
-									packageNames={[
-										...new Set(
-											targets
-												.filter((t) => t.packagePath && t.packagePath !== d.source)
-												.map((t) => t.packageFile.replace(/\.json$/i, ''))
-										)
-									].sort()}
-									installs={scopeInstalls.length ? scopeInstalls : installs}
-									onchange={(value) => (d.text = value)}
-								/>
-							{/if}
 						{:else}<section class="panel empty">
 								<FileJson />
 								<h2>Choose a configuration</h2>
@@ -1185,6 +1158,31 @@
 									><button onclick={() => add()}>Create config</button>
 								</div>
 							</section>{/each}{/if}
+					{#each drafts as d (d.id)}{#if !d.remove && !d.downloadOnly && (!d.needsChoice || d.starter)}
+							{@const builds = affected(d)}<PackageEditor
+								visible={d.id === active && !storage && !showRepo}
+								draftId={d.id}
+								activation={d.activation}
+								scopes={d.scopes}
+								{locked}
+								{registerIssues}
+								{loadPaths}
+								text={d.text}
+								original={d.original}
+								source={d.source}
+								checkout={d.revision?.directory}
+								packageNames={[
+									...new Set(
+										targets
+											.filter((t) => t.packagePath && t.packagePath !== d.source)
+											.map((t) => t.packageFile.replace(/\.json$/i, ''))
+									)
+								].sort()}
+								installs={builds.length ? builds : installs}
+								onchange={(value) => (d.text = value)}
+							/>
+						{/if}
+					{/each}
 				</fieldset>
 			</div>
 		</fieldset>
@@ -1309,7 +1307,7 @@
 	}
 	.columns {
 		display: grid;
-		grid-template-columns: clamp(180px, 18vw, 260px) minmax(0, 1fr);
+		grid-template-columns: clamp(230px, 21vw, 320px) minmax(0, 1fr);
 		gap: 1.2rem;
 	}
 	aside,
@@ -1324,7 +1322,7 @@
 		gap: 0.45rem;
 		border-right: 1px solid var(--line);
 		padding-right: 1rem;
-		max-height: 75vh;
+		max-height: calc(100dvh - 5rem);
 		overflow: auto;
 		position: sticky;
 		top: 1rem;
@@ -1338,6 +1336,7 @@
 		letter-spacing: 0.06em;
 	}
 	.draft-list {
+		flex: none;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.45rem;

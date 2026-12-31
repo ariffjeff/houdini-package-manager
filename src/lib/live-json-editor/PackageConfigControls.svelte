@@ -780,10 +780,7 @@
 							: 'Enter a path or variable. Scan Library or select a plugin to see available folders.'}
 					</p>
 				{:else}
-					<p>
-						Use Path and environment rules to pick folders for individual entries. Edit arrays in
-						Package JSON.
-					</p>
+					<p>Edit conditional paths and arrays in Package JSON.</p>
 				{/if}
 			</section>
 		{:else if pathGroupVisible}

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { diagnose, legacyMetadataIssue } from './draft-health';
 	import { onMount, type Snippet } from 'svelte';
-	import { Activity, LoaderCircle, CircleCheck, CircleAlert } from '@lucide/svelte';
+	import { Activity, LoaderCircle, CircleCheck, CircleAlert, WandSparkles } from '@lucide/svelte';
 	import type { Choice } from './SearchPicker.svelte';
-	import PlatformPicker from '../houdini/PlatformPicker.svelte';
+
 	import ConfigPreviewPanel from '../live-json-editor/ConfigPreviewPanel.svelte';
 	import PackageConfigControls from '../live-json-editor/PackageConfigControls.svelte';
-	import PackageRules from './PackageRules.svelte';
+
 	import { runHoudiniPluginAction } from '../houdini/client';
 	import { evaluatePackage } from '../houdini/package-evaluation';
 	import { updatePackageConfigText } from '../live-json-editor/config-editor';
@@ -15,6 +15,8 @@
 	import { fullVersion, activationRule, evaluateEnable } from '../houdini/activation';
 	import type { HoudiniInstall } from '../houdini/types';
 	let {
+		visible,
+		draftId,
 		text,
 		original,
 		installs,
@@ -28,6 +30,8 @@
 		locked = false,
 		onchange
 	}: {
+		visible: boolean;
+		draftId: string;
 		text: string;
 		original: string;
 		installs: HoudiniInstall[];
@@ -39,6 +43,7 @@
 		activation?: 'enable' | 'disable';
 		scopes: string[];
 		registerIssues: (
+			id: string,
 			panel: Snippet,
 			health: Snippet,
 			read: () => { messages: string[]; checking: boolean; installId?: string }
@@ -47,30 +52,25 @@
 	} = $props();
 	const id = $props.id();
 	onMount(() =>
-		registerIssues(issues, health, () => ({
+		registerIssues(draftId, issues, health, () => ({
 			messages,
 			installId: installation?.id,
 			checking: !!pathKey && !checked
 		}))
 	);
-	let previewVersion = $state(''),
-		platform = $state(''),
-		compiler = $state('');
 	let versions = $derived([...new Set(installs.flatMap((i) => [i.version, fullVersion(i)]))]);
-	let build = $derived(previewVersion || (installs[0] ? fullVersion(installs[0]) : ''));
-	let installation = $derived(installs.find((i) => fullVersion(i) === build));
-	let base = $derived(installation ?? installs[0]);
-	let os = $derived(platform || base?.platform?.toLowerCase() || 'windows');
+	let installation = $derived(installs[0]);
+	let build = $derived(installation ? fullVersion(installation) : '');
+	let os = $derived(installation?.platform?.toLowerCase() || 'windows');
 	let inspection = $derived(inspectPackageConfig(text));
 	let variables = $derived({
-		...base?.variables,
+		...installation?.variables,
 		HOUDINI_PACKAGE_PATH:
 			source?.replaceAll('\\', '/').split('/').slice(0, -1).join('/') ||
-			base?.packageDirectory?.replaceAll('\\', '/') ||
+			installation?.packageDirectory?.replaceAll('\\', '/') ||
 			'$HOUDINI_PACKAGE_PATH',
 		houdini_version: build,
-		houdini_os: os,
-		...(compiler ? { houdini_platform_build: compiler } : {})
+		houdini_os: os
 	});
 	let result = $derived(evaluatePackage(inspection.config ?? {}, variables));
 	let projected = $derived.by(() => {
@@ -105,11 +105,7 @@
 	let originalInspection = $derived(inspectPackageConfig(original));
 	let originalResult = $derived(evaluatePackage(originalInspection.config ?? {}, variables));
 	function checkKey(configText: string, paths: string[]) {
-		return installation &&
-			paths.length &&
-			os === installation.platform?.toLowerCase() &&
-			!compiler &&
-			!checkout
+		return installation && paths.length && os === installation.platform?.toLowerCase() && !checkout
 			? JSON.stringify([installation.id, configText])
 			: '';
 	}
@@ -244,47 +240,6 @@
 		>
 	</div>
 {/snippet}
-<section aria-label="Config preview" class="report">
-	<details>
-		<summary
-			><strong>Test conditions</strong> · {build} · {os} · {!inspection.config
-				? 'Unavailable'
-				: enabled === undefined
-					? 'Conditional'
-					: enabled
-						? 'Enabled'
-						: 'Disabled'} ·
-			{result.paths.length} resolved {result.paths.length === 1 ? 'path' : 'paths'}</summary
-		>
-		<p>Simulate another build or platform without editing the package.</p>
-		<div class="preview-options">
-			<label
-				>Houdini version<input
-					list={id}
-					placeholder={build || '21.0.559'}
-					bind:value={previewVersion}
-				/></label
-			>
-			<datalist {id}
-				>{#each versions as v (v)}<option value={v}></option>{/each}</datalist
-			>
-			<div class="os">
-				<PlatformPicker current={base?.platform ?? 'Windows'} bind:value={platform} />
-			</div>
-			<label>Preview compiler<input placeholder="e.g. gcc.11.2" bind:value={compiler} /></label>
-			<button
-				type="button"
-				disabled={!previewVersion && !platform && !compiler}
-				onclick={() => {
-					previewVersion = platform = compiler = '';
-				}}>Reset preview</button
-			>
-		</div>
-		{#each result.paths as path, i (i)}<code>{path}</code>{:else}<small
-				>No load paths resolved.</small
-			>{/each}
-	</details>
-</section>
 {#snippet issues()}
 	<section id={id + '-report'} tabindex="-1" aria-label="Config issues" class="issues">
 		<strong aria-live="polite">Config issues · {messages.length}</strong>
@@ -304,66 +259,74 @@
 				</p>
 				{#if !pending && !fixed}{@const issue = inspection.issues.find((i) => i.message === msg)}
 					{#if issue?.code === 'deprecated-path' && inspection.config && 'path' in inspection.config && !('hpath' in inspection.config)}
-						<button type="button" disabled={locked} onclick={migratePath}
-							>Replace path with hpath</button
+						<button
+							aria-label="Replace path with hpath"
+							title="Replace path with hpath"
+							type="button"
+							disabled={locked}
+							onclick={migratePath}><WandSparkles size={16} /></button
 						>
 					{/if}
 					{#if msg === legacyMetadataIssue && inspection.config && 'hpm' in inspection.config}
 						<button
+							aria-label="Remove HPM metadata"
+							title="Remove HPM metadata"
 							type="button"
 							disabled={locked}
 							onclick={() => onchange(changeKey(text, ['hpm'], undefined))}
-							>Remove HPM metadata</button
+							><WandSparkles size={16} /></button
 						>
 					{/if}
 					{#if issue?.code === 'invalid-json' && syntax?.fixed}<button
+							aria-label="Repair JSON syntax"
+							title="Repair JSON syntax"
 							type="button"
 							disabled={locked}
-							onclick={() => syntax && onchange(syntax.text)}>Repair JSON syntax</button
+							onclick={() => syntax && onchange(syntax.text)}><WandSparkles size={16} /></button
 						>{/if}
 				{/if}
 			</div>{/each}
 	</section>
 {/snippet}
-<div class="editor">
-	<div class="controls">
-		{#if inspection.config}
-			<PackageRules {loadPaths} config={inspection.config} {text} {versions} {onchange} />
-			<PackageConfigControls
-				standalone
-				{loadPaths}
-				{versions}
-				{packageNames}
-				config={inspection.config}
-				onChange={update}
-			/>
-		{/if}
-	</div>
-	<div class="code">
-		<div class="title">
-			<strong>{showingActivation ? 'Package JSON · Activation preview' : 'Package JSON'}</strong>
-			{#if projected?.text}<button
-					type="button"
-					class="issues-link"
-					onclick={() => (showBase = !showBase)}
-					>{showingActivation ? 'Edit base JSON' : 'View applied JSON'}</button
-				>{/if}
+{#if visible}<div class="editor">
+		<div class="controls">
+			{#if inspection.config}
+				<PackageConfigControls
+					standalone
+					{loadPaths}
+					{versions}
+					{packageNames}
+					config={inspection.config}
+					onChange={update}
+				/>
+			{/if}
 		</div>
-		<ConfigPreviewPanel
-			locked={locked || showingActivation}
-			originalText={original}
-			previewText={showingActivation ? projected!.text! : text}
-			editable
-			onEdit={onchange}
-			evaluatedVariables={variables}
-			{issueKinds}
-			missingPaths={checked?.missing}
-			missingPathValues={checked?.raw}
-			onReset={() => onchange(original)}
-			fillHeight
-		/>
+		<div class="code">
+			<div class="title">
+				<strong>{showingActivation ? 'Package JSON · Activation preview' : 'Package JSON'}</strong>
+				{#if projected?.text}<button
+						type="button"
+						class="issues-link"
+						onclick={() => (showBase = !showBase)}
+						>{showingActivation ? 'Edit base JSON' : 'View applied JSON'}</button
+					>{/if}
+			</div>
+			<ConfigPreviewPanel
+				locked={locked || showingActivation}
+				originalText={original}
+				previewText={showingActivation ? projected!.text! : text}
+				editable
+				onEdit={onchange}
+				evaluatedVariables={variables}
+				{issueKinds}
+				missingPaths={checked?.missing}
+				missingPathValues={checked?.raw}
+				onReset={() => onchange(original)}
+				fillHeight
+			/>
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
 	.health {
@@ -390,60 +353,16 @@
 			transform: rotate(360deg);
 		}
 	}
-	.report {
-		display: grid;
-		min-width: 0;
-		gap: 0.65rem;
-		padding: 0.9rem 1rem;
-		background: var(--surface);
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		font-size: 0.84rem;
-	}
-	.preview-options {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 0.6rem;
-	}
-	.os {
-		flex: 1 1 250px;
-		min-width: 235px;
-	}
-	.preview-options label {
-		display: grid;
-		gap: 0.2rem;
-		color: var(--text-muted);
-		font-size: 0.75rem;
-		flex: 1 1 8rem;
-		min-width: 0;
-	}
-	.preview-options input {
-		min-width: 0;
-		padding: 0.35rem 0.5rem;
-		border: 1px solid var(--line-strong);
-		border-radius: 6px;
-		background: var(--page);
-		color: var(--text);
-	}
-	.preview-options button {
-		margin: 1rem 0 0;
-	}
-	summary {
-		cursor: pointer;
-	}
-	.report code {
-		display: block;
-		overflow-wrap: anywhere;
-		padding: 0.25rem 0;
-		color: var(--text-muted);
-	}
 	.issues {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		min-width: 0;
-		flex: none;
-		gap: 0.55rem;
+		flex: 1 1 auto;
+		min-height: min(10rem, 25dvh);
+		max-height: 48dvh;
+		overflow: auto;
+		align-content: start;
+		gap: 0;
 		font-size: 0.82rem;
 		border-top: 1px solid var(--line);
 		padding: 0.85rem 0.25rem;
@@ -452,13 +371,37 @@
 	}
 	.issue-row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.35rem;
+		grid-template-columns: minmax(0, 1fr) 2rem;
+		align-items: center;
+		min-height: 2.75rem;
+		column-gap: 0.45rem;
+		border-bottom: 1px solid var(--line);
+		padding: 0.45rem 0;
 	}
 	.issue-row button {
-		justify-self: start;
-		max-width: 100%;
-		margin-left: 0;
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		border-radius: 6px;
+		border: 1px solid var(--line-strong);
+		background: var(--surface-raised);
+		cursor: pointer;
+		color: var(--text);
+	}
+	.issue-row button:hover:not(:disabled) {
+		color: var(--accent-orange);
+		border-color: currentColor;
+	}
+	.issue-row button:active:not(:disabled) {
+		filter: brightness(0.8);
+	}
+	.issue-row button :global(svg) {
+		margin: 0;
+	}
+	.issues p.repaired span {
+		text-decoration: line-through;
 	}
 	.issues p {
 		display: flex;
@@ -474,19 +417,12 @@
 		color: var(--hpm-success-text, #51c7a1);
 	}
 	.issues p.clean,
-	.issues p.pending,
-	.issues button {
+	.issues p.pending {
 		color: var(--text-muted);
-	}
-	.issues button {
-		white-space: normal;
-		min-width: 0;
-		height: auto;
-		font-size: 0.78rem;
 	}
 	@media (max-width: 740px) {
 		.issues {
-			max-height: 9rem;
+			max-height: 40dvh;
 			overflow: auto;
 		}
 	}

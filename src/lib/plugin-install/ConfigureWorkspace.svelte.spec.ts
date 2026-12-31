@@ -202,7 +202,7 @@ it('selects a specific build to reactivate a stored config with no download', as
 	]);
 });
 
-it('previews platform-specific paths without changing JSON and limits only the selected dependency', async () => {
+it('keeps platform-specific JSON intact when limiting a dependency', async () => {
 	render(ConfigureWorkspace);
 	await page.getByRole('button', { name: 'Blank config' }).click();
 	const edit = page.getByLabelText('Corrected package manifest JSON');
@@ -212,14 +212,7 @@ it('previews platform-specific paths without changing JSON and limits only the s
 		hpath: [{ "houdini_os == 'linux'": '/tools/linux' }]
 	};
 	await edit.fill(JSON.stringify(config));
-	await page.getByText('Test conditions', { exact: true }).click();
-	await page
-		.getByRole('group', { name: /Preview OS/ })
-		.getByRole('radio', { name: 'Linux' })
-		.click();
-	const summary = document.querySelector<HTMLElement>('.report summary')!;
-	expect(summary.textContent).toMatch(/linux.*Enabled.*1 resolved/s);
-	await expect.element(page.getByText('/tools/linux', { exact: true })).toBeVisible();
+	await expect.element(page.getByText('Test conditions')).not.toBeInTheDocument();
 	await expect.element(edit).toHaveValue(JSON.stringify(config));
 	await expect
 		.element(page.getByText('Required package Core was not found in the scan.'))
@@ -234,10 +227,6 @@ it('previews platform-specific paths without changing JSON and limits only the s
 			...config,
 			requires: { "houdini_version >= '20.5' and houdini_version <= '21.0.559'": 'Core' }
 		});
-	await page.getByLabelText('Houdini version', { exact: true }).fill('22.0.508');
-	await expect
-		.element(page.getByText('Required package Core was not found in the scan.'))
-		.not.toBeInTheDocument();
 });
 it('reports deprecated paths live and preserves variables when fixing one', async () => {
 	render(ConfigureWorkspace);
@@ -286,41 +275,29 @@ it('opens the recommended pinned draft from Discover, links its repository and s
 	await expect.element(page.getByText('Choose your starting config')).toBeVisible();
 	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
 });
-it('conditions only the selected path operation, keeping order, variables and package activation', async () => {
+it('retains issue counts on inactive drafts and explains a version string in recommends', async () => {
 	render(ConfigureWorkspace);
-	await page.getByRole('button', { name: 'Blank config' }).click();
-	const edit = page.getByLabelText('Corrected package manifest JSON');
-	const operation = { method: 'replace', process_order: 2 };
-	await edit.fill(
-		JSON.stringify({
-			enable: true,
-			env: [{ HOUDINI_PATH: ['$BASE', { ...operation, value: '$BASE/tools' }] }]
-		})
-	);
-	await page.getByText('Path and environment rules', { exact: true }).click();
+	const add = page.getByRole('button', { name: 'Blank config' });
+	await add.click();
+	await page.getByLabelText('Package filename').fill('qLib.json');
 	await page
-		.getByRole('combobox', { name: /Rule applies to/ })
-		.selectOptions('["env",0,"HOUDINI_PATH",1]');
-	await page
-		.getByRole('group', { name: /Operating system/ })
-		.getByRole('radio', { name: 'Linux' })
-		.click();
-	await page.getByRole('button', { name: 'Set entry condition' }).click();
-	await expect
-		.poll(() => JSON.parse((edit.element() as HTMLTextAreaElement).value))
-		.toEqual({
-			enable: true,
-			env: [
-				{
-					HOUDINI_PATH: [
-						'$BASE',
-						{ method: 'replace', process_order: 2, "houdini_os == 'linux'": '$BASE/tools' }
-					]
-				}
-			]
-		});
+		.getByLabelText('Corrected package manifest JSON')
+		.fill(
+			JSON.stringify({
+				hpath: ' ',
+				recommends: "houdini_version >= '17.5.321'",
+				hpm: { managed: true }
+			})
+		);
+	const card = page.getByRole('button', { name: /qLib\.json/ });
+	await expect.element(page.getByText(/hpath is empty/)).toBeVisible();
+	await expect.element(page.getByText(/as a recommended package name/)).toBeVisible();
+	await expect.element(card).toHaveTextContent('3 issues');
+	await add.click();
+	await expect.element(card).toHaveTextContent('3 issues');
+	await card.click();
+	await expect.element(card).toHaveTextContent('3 issues');
 });
-
 it('checks a simple quick setup for a whole series and waits for explicit approval', async () => {
 	render(ConfigureWorkspace);
 	await page.getByRole('button', { name: 'From GitHub', exact: true }).click();
@@ -521,19 +498,14 @@ it('offers the saved global HPM folder and preserves conditional entry metadata 
 			hpath: [{ "houdini_os == 'linux'": '$OLD', method: 'append', process_order: 3 }]
 		})
 	);
-	await page.getByText('Path and environment rules', { exact: true }).click();
-	await page.getByRole('combobox', { name: /Rule applies to/ }).selectOptions('["hpath",0]');
-	await page.getByRole('button', { name: 'Choose entry folder' }).click();
-	await page.getByText('C:/plugins/example/MOPS/versions/v1', { exact: true }).click();
-	expect(JSON.parse((input.element() as HTMLTextAreaElement).value)).toEqual({
-		hpath: [
-			{
-				"houdini_os == 'linux'": 'C:/plugins/example/MOPS/versions/v1',
-				method: 'append',
-				process_order: 3
-			}
-		]
-	});
+	await expect.element(page.getByText('Path and environment rules')).not.toBeInTheDocument();
+	await expect
+		.element(input)
+		.toHaveValue(
+			JSON.stringify({
+				hpath: [{ "houdini_os == 'linux'": '$OLD', method: 'append', process_order: 3 }]
+			})
+		);
 });
 
 it('opens Configure settings in the global dialog and keeps local versions separate', async () => {
