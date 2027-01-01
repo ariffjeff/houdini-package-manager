@@ -50,6 +50,7 @@
 		pluginGitSource,
 		pluginVersions,
 		pluginUpdates,
+		activationInstalls,
 		activationPlugins,
 		isScanActive,
 		isInstallScanWorking,
@@ -78,6 +79,7 @@
 		pluginGitSource?: PluginSource;
 		pluginVersions: string[];
 		pluginUpdates: string[];
+		activationInstalls: HoudiniInstall[];
 		activationPlugins: PluginRecord[];
 		isScanActive: boolean;
 		isInstallScanWorking: boolean;
@@ -969,7 +971,8 @@
 				hconfigStageScanState === 'idle' &&
 				hconfigState === 'idle'
 				? (dialogHconfigOutput.raw ?? undefined)
-				: undefined
+				: undefined,
+			activationInstalls
 		)}
 		{@const warning = !!(counts.warnings || counts.errors)}
 		<section class="hconfig-summary" aria-label="hconfig scan">

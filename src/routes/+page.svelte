@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { workspace } from '#lib/houdini/workspace.ts';
+	import { loadHconfigFilters } from '#lib/settings/hconfig-settings.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -917,6 +918,7 @@
 	const runGlobalScan = scanOrchestrator.runGlobalScan;
 
 	onMount(() => {
+		loadHconfigFilters();
 		initializeLibraryViewPreference(localStorage);
 		restoreSelectedNode();
 		restorePinnedPluginUpdates();

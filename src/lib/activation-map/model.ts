@@ -1,3 +1,5 @@
+import { hconfigFilters } from '../settings/hconfig-settings.svelte';
+import { conditionMatches } from '../houdini/activation';
 import { Position } from '@xyflow/svelte';
 import {
 	activationStatusLabels,
@@ -61,18 +63,50 @@ function gridPosition(index: number, originX: number, columns: number) {
 	};
 }
 
-export function hconfigCounts(install: HoudiniInstall, output = install.hconfigOutput) {
+function ignoreWarning(
+	message: string,
+	installs: HoudiniInstall[],
+	filters: typeof hconfigFilters
+) {
+	if (filters.ocio && /ocio is already loaded/i.test(message)) return true;
+	if (filters.labs && /^SideFXLabs(?:\d+(?:\.\d+)*)? is marked as disabled\.?$/i.test(message))
+		return true;
+	if (!filters.versions || !installs.length) return false;
+	const rule =
+		/^The recommended package (.+?) for .+ is either missing, disabled or invalid\.$/.exec(
+			message
+		)?.[1];
+	if (
+		!rule ||
+		!rule.includes('houdini_version') ||
+		rule.replace(/\bhoudini_version\b|\band\b|\bor\b/g, '').match(/[a-z_]/i)
+	)
+		return false;
+	// An unknown expression or build must keep the warning visible.
+	return installs.every(
+		(i) => conditionMatches(rule, { houdini_version: i.version + '.' + i.build }) === false
+	);
+}
+export function hconfigCounts(
+	install: HoudiniInstall,
+	output = install.hconfigOutput,
+	installs: HoudiniInstall[] = [install],
+	filters = hconfigFilters
+) {
 	const raw =
 		output ??
 		install.diagnostics
 			.filter((line) => !line.startsWith('One or more package JSON files'))
 			.join('\n');
-	const warnings = raw.match(/^\s*warning\b/gim)?.length ?? 0;
+	const warnings = raw.split(/\r?\n/).filter((line) => {
+		const match = /^\s*warning\b\s*:?\s*(.*)$/i.exec(line);
+		return match && !ignoreWarning(match[1].trim(), installs, filters);
+	}).length;
 	const errors = raw.match(/^\s*(?:error|fatal)\b/gim)?.length ?? 0;
 	return { warnings, errors: Math.max(errors, install.health === 'error' ? 1 : 0) };
 }
-function hconfigWarning(install: HoudiniInstall) {
-	const counts = hconfigCounts(install);
+function hconfigWarning(install: HoudiniInstall, installs: HoudiniInstall[]) {
+	const counts = hconfigCounts(install, undefined, installs);
 	return counts.errors > 0 || counts.warnings > 0;
 }
 export function isOfficialPlugin(plugin: PluginRecord): boolean {
@@ -177,7 +211,7 @@ export function createActivationGraph(
 			).length;
 			const hasWarning =
 				install.health !== 'ready' ||
-				hconfigWarning(install) ||
+				hconfigWarning(install, installs) ||
 				targets.some(
 					(t) =>
 						t.installId === install.id &&

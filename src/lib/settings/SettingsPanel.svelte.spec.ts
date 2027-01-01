@@ -8,6 +8,7 @@ import SettingsPanel from './SettingsPanel.svelte';
 
 afterEach(() => {
 	cleanup();
+	localStorage.removeItem(HPM_STORAGE_KEYS.hconfigFilters);
 	localStorage.removeItem(HPM_STORAGE_KEYS.defaultLibraryView);
 	localStorage.removeItem('hpm:activity-history');
 	localStorage.removeItem('hpm:activity-settings');
@@ -91,4 +92,25 @@ describe('SettingsPanel HPM updates', () => {
 			.element(page.getByText(/Open the HPM version menu and choose Check for updates/))
 			.toBeInTheDocument();
 	});
+});
+
+it('defaults to excluding all three warning categories and saves or reverts changes', async () => {
+	render(SettingsPanel);
+	const ocio = page.getByRole('checkbox', { name: /OCIO/ });
+	await expect.element(ocio).toBeChecked();
+	await expect.element(page.getByRole('checkbox', { name: /SideFX Labs/ })).toBeChecked();
+	await expect.element(page.getByRole('checkbox', { name: /no installed build/ })).toBeChecked();
+	await ocio.click();
+	await page.getByRole('button', { name: 'Revert changes' }).click();
+	await expect.element(ocio).toBeChecked();
+	await ocio.click();
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	expect(JSON.parse(localStorage.getItem(HPM_STORAGE_KEYS.hconfigFilters)!)).toEqual({
+		ocio: false,
+		versions: true,
+		labs: true
+	});
+	cleanup();
+	render(SettingsPanel);
+	await expect.element(ocio).not.toBeChecked();
 });

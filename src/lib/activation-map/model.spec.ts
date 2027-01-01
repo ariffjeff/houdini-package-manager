@@ -150,3 +150,34 @@ it('counts hconfig warnings and errors once even when stderr repeats the log', (
 	});
 	expect(hconfigCounts({ ...install, health: 'error' })).toEqual({ warnings: 0, errors: 1 });
 });
+
+it('filters only known hconfig warnings and checks version rules against every build', () => {
+	const recommended = (rule: string) =>
+		'WARNING: The recommended package ' +
+		rule +
+		' for qLib-v0.2.295 is either missing, disabled or invalid.';
+	const log = [
+		'WARNING: OCIO is already loaded in Houdini.',
+		'WARNING: SideFXLabs20.5 is marked as disabled.',
+		'WARNING: MOPS is marked as disabled.',
+		recommended("houdini_version >= '22.0.501'"),
+		recommended("houdini_version >= '17.5.321'"),
+		recommended("houdini_version >= 'invalid'"),
+		recommended('MOPS'),
+		'ERROR: ocio is already loaded'
+	].join('\r\n');
+	expect(hconfigCounts(install, log)).toEqual({ warnings: 4, errors: 1 });
+	expect(
+		hconfigCounts(install, log, [install, { ...install, version: '22.0', build: '501' }])
+	).toEqual({ warnings: 5, errors: 1 });
+	expect(
+		hconfigCounts(install, log, [install], { ocio: false, versions: false, labs: false })
+	).toEqual({ warnings: 7, errors: 1 });
+	expect(
+		createActivationGraph(
+			[],
+			[{ ...install, hconfigOutput: 'WARNING: SideFXLabs20.5 is marked as disabled.' }],
+			[]
+		).nodes[0].data.hasWarning
+	).toBe(false);
+});

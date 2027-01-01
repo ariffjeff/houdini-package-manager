@@ -2,6 +2,13 @@
 	import { sections, settingsDialogState, type Section } from './settings-dialog.svelte';
 	import { workspace, type PackageSettings } from '../houdini/workspace';
 	import FolderField from '../plugin-install/FolderField.svelte';
+	import {
+		filterLabels,
+		filterKeys,
+		hconfigFilters,
+		loadHconfigFilters,
+		saveHconfigFilters
+	} from './hconfig-settings.svelte';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
@@ -82,6 +89,8 @@
 	let retentionDraft = $state(String(DEFAULT_ACTIVITY_HISTORY_RETENTION));
 	let savedLibraryView = $state<LibraryViewMode>(DEFAULT_LIBRARY_VIEW);
 	let libraryViewDraft = $state<LibraryViewMode>(DEFAULT_LIBRARY_VIEW);
+	let filters = $state({ ...hconfigFilters });
+	let filtersChanged = $derived(filterKeys.some((k) => filters[k] !== hconfigFilters[k]));
 	let changesSaved = $state(false);
 	let isClearingLocalData = $state(false);
 	let clearLocalDataError = $state('');
@@ -89,7 +98,10 @@
 		normalizeActivityHistoryRetention(Number(retentionDraft)) !== activityHistoryRetention
 	);
 	let hasUnsavedChanges = $derived(
-		storageChanged || hasUnsavedRetentionChanges || libraryViewDraft !== savedLibraryView
+		filtersChanged ||
+			storageChanged ||
+			hasUnsavedRetentionChanges ||
+			libraryViewDraft !== savedLibraryView
 	);
 	let displayedRetention = $derived(normalizeActivityHistoryRetention(Number(retentionDraft)));
 	let isRetentionNonDefault = $derived(displayedRetention !== DEFAULT_ACTIVITY_HISTORY_RETENTION);
@@ -97,6 +109,8 @@
 	onMount(() => {
 		if (section === 'Configure') void loadStorage();
 		initializeActivitySettings();
+		loadHconfigFilters();
+		filters = { ...hconfigFilters };
 		activityHistoryRetention = getActivityHistoryRetention();
 		retentionDraft = String(activityHistoryRetention);
 		savedLibraryView = readDefaultLibraryView(localStorage);
@@ -163,6 +177,10 @@
 		if (libraryViewDraft !== savedLibraryView) {
 			savedChanges.push(`Default library view set to ${libraryViewDraft}`);
 		}
+		if (filtersChanged) {
+			saveHconfigFilters(filters);
+			savedChanges.push('Updated hconfig warning counts');
+		}
 		savedLibraryView = persistDefaultLibraryView(localStorage, libraryViewDraft);
 		libraryViewDraft = savedLibraryView;
 		recordSettingsChangesSaved(savedChanges, activityHistoryRetention);
@@ -171,6 +189,7 @@
 
 	function revertChanges() {
 		if (!hasUnsavedChanges) return;
+		filters = { ...hconfigFilters };
 		if (savedStorage) syncStorage(savedStorage);
 		storageError = '';
 		retentionDraft = String(activityHistoryRetention);
@@ -215,6 +234,10 @@
 		clearLocalDataError = '';
 		try {
 			await onClearLocalData(kind);
+			if (kind === 'all') {
+				loadHconfigFilters();
+				filters = { ...hconfigFilters };
+			}
 			if (kind !== 'activity') {
 				recordSettingsChangesSaved([`Cleared ${label}`], getActivityHistoryRetention());
 			}
@@ -347,6 +370,23 @@
 									Table
 								</label>
 							</fieldset>
+						</div>
+					</section>
+					<section class="settings-section" aria-labelledby="hconfig-counts">
+						<div class="section-heading"><h2 id="hconfig-counts">hconfig warning counts</h2></div>
+						<div class="setting-control">
+							<p>
+								Exclude these warnings from Library counts. The full hconfig output stays available.
+							</p>
+							<div class="warning-options">
+								{#each filterKeys as key (key)}<label
+										><input
+											type="checkbox"
+											bind:checked={filters[key]}
+											onchange={handleLibraryViewChange}
+										/>{filterLabels[key]}</label
+									>{/each}
+							</div>
 						</div>
 					</section>
 				{:else if section === 'Updates'}<section
@@ -669,6 +709,20 @@
 		min-width: 0;
 		align-items: center;
 		gap: 8px;
+	}
+	.warning-options {
+		display: grid;
+		gap: 0.7rem;
+		font-size: 0.875rem;
+	}
+	.warning-options label {
+		display: flex;
+		gap: 0.6rem;
+		align-items: center;
+		cursor: pointer;
+	}
+	.warning-options input {
+		accent-color: var(--accent-orange);
 	}
 	.library-view-options {
 		display: flex;
