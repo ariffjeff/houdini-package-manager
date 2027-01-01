@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { sections, settingsDialogState, type Section } from './settings-dialog.svelte';
 	import { workspace, type PackageSettings } from '../houdini/workspace';
+	import HconfigFilters from './HconfigFilters.svelte';
 	import FolderField from '../plugin-install/FolderField.svelte';
 	import {
-		filterLabels,
 		filterKeys,
 		hconfigFilters,
 		loadHconfigFilters,
@@ -13,6 +13,7 @@
 	import { resolve } from '$app/paths';
 	import {
 		ArrowLeft,
+		X,
 		Check,
 		ChevronDown,
 		ChevronUp,
@@ -55,7 +56,8 @@
 
 	let query = $derived(initialFilter);
 	function filterSection(node: HTMLElement) {
-		node.hidden = !(node.textContent ?? '').toLowerCase().includes(query.trim().toLowerCase());
+		const search = query.trim().toLowerCase();
+		node.classList.toggle('dimmed', !(node.textContent ?? '').toLowerCase().includes(search));
 	}
 	let section = $derived(initialSection);
 	let savedStorage = $state<PackageSettings>(),
@@ -269,12 +271,22 @@
 				<span>Library</span>
 			</a>
 		{/if}
-		<input
-			type="search"
-			aria-label="Filter settings"
-			placeholder="Filter this section"
-			bind:value={query}
-		/>
+		<div class="settings-filter">
+			<input
+				type="search"
+				aria-label="Filter settings"
+				placeholder="Filter this section"
+				bind:value={query}
+			/>
+			{#if query}<button
+					type="button"
+					aria-label="Clear filter"
+					onclick={(event) => {
+						query = '';
+						event.currentTarget.parentElement?.querySelector('input')?.focus();
+					}}><X size={16} /></button
+				>{/if}
+		</div>
 		<div class="settings-actions">
 			<button
 				type="button"
@@ -400,23 +412,12 @@
 						</div>
 						<div class="setting-control">
 							<p>Count and highlight the selected messages. The full log includes every message.</p>
-							<div class="warning-options">
-								{#each filterKeys as key (key)}<label
-										><input
-											type="checkbox"
-											checked={!filters[key]}
-											onchange={(event) => {
-												filters[key] = !event.currentTarget.checked;
-												handleLibraryViewChange();
-											}}
-										/>{filterLabels[key]}</label
-									>{/each}
-							</div>
+							<HconfigFilters bind:filters onchange={handleLibraryViewChange} />
 						</div>
 					</section>
 				{:else if section === 'Updates'}<section
 						{@attach filterSection}
-						class="settings-section updates-section"
+						class="settings-section"
 						aria-labelledby="hpm-updates-title"
 					>
 						<div class="section-heading">
@@ -588,7 +589,7 @@
 		grid-template-columns: 155px minmax(0, 1fr);
 		gap: 18px;
 		align-items: start;
-		min-height: 310px;
+		align-content: start;
 	}
 	.settings-content {
 		display: grid;
@@ -721,16 +722,38 @@
 		background: var(--surface);
 		border: 1px solid var(--line-strong);
 		color: var(--text);
-		padding: 0.55rem 0.8rem;
+		padding: 0.55rem 2.35rem 0.55rem 0.8rem;
 		border-radius: 5px;
 		max-width: 100%;
 	}
-	.settings-content:not(:has(.settings-section:not([hidden])))::after {
-		content: 'No matching settings in this section';
-		color: var(--text-muted);
+	.settings-section:global(.dimmed):not(:focus-within) {
+		opacity: 0.48;
+		filter: grayscale(1);
 	}
-	.settings-section:global([hidden]) {
+	.settings-filter {
+		position: relative;
+		min-width: 0;
+	}
+	.settings-filter input::-webkit-search-cancel-button {
 		display: none;
+	}
+	.settings-filter button {
+		position: absolute;
+		inset: 0 0 0 auto;
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		background: transparent;
+		border: 0;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+	.settings-filter button:hover,
+	.settings-filter button:focus-visible {
+		color: var(--text);
+	}
+	.settings-filter button:active {
+		filter: brightness(0.8);
 	}
 	.settings-section {
 		padding: 24px;
@@ -740,12 +763,9 @@
 		box-shadow: 0 18px 55px rgba(0, 0, 0, 0.2);
 	}
 	.danger-section {
-		margin-top: 16px;
 		border-color: rgba(223, 109, 88, 0.42);
 	}
-	.updates-section {
-		margin-top: 16px;
-	}
+
 	.hpm-updates-control {
 		align-items: center;
 	}
@@ -765,20 +785,6 @@
 		min-width: 0;
 		align-items: center;
 		gap: 8px;
-	}
-	.warning-options {
-		display: grid;
-		gap: 0.7rem;
-		font-size: 0.875rem;
-	}
-	.warning-options label {
-		display: flex;
-		gap: 0.6rem;
-		align-items: center;
-		cursor: pointer;
-	}
-	.warning-options input {
-		accent-color: var(--accent-orange);
 	}
 	.library-view-options {
 		display: flex;
@@ -857,7 +863,6 @@
 	}
 	.setting-control {
 		margin-top: 12px;
-		align-items: end;
 	}
 	.setting-control p {
 		max-width: 610px;
@@ -922,10 +927,10 @@
 			grid-template-columns: auto 1fr;
 			gap: 12px;
 		}
-		.settings-header input {
+		.settings-filter {
 			grid-row: 2;
 			grid-column: 1/-1;
-			max-width: 24rem;
+			width: min(100%, 24rem);
 			justify-self: center;
 		}
 	}

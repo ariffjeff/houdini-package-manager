@@ -172,8 +172,7 @@
 			target.status === 'enabled' &&
 			target.enabled !== false &&
 			(!target.loadState || target.loadState === 'Loaded') &&
-			!hasTargetIssues(target) &&
-			!target.issues?.length
+			!hasTargetIssues(target)
 		);
 	}
 	let workingCount = $derived(
@@ -530,21 +529,22 @@
 									<button
 										type="button"
 										class="missing-source"
-										popovertarget={popId}
+										onclick={() => {
+											const dialog = document.getElementById(popId);
+											if (dialog instanceof HTMLDialogElement) dialog.showModal();
+										}}
 										aria-label={'Show source issues for ' + source.path}
 										title="Show source issues"><TriangleAlert size={17} /></button
 									>
-									<div
+									<dialog
 										id={popId}
-										popover="auto"
+										closedby="any"
 										class="source-issues"
-										role="dialog"
 										aria-label="Source issues"
 									>
 										<button
 											type="button"
-											popovertarget={popId}
-											popovertargetaction="hide"
+											onclick={(event) => event.currentTarget.closest('dialog')?.close()}
 											aria-label="Close source issues"><X size={16} /></button
 										>
 										<strong>Folder missing</strong>
@@ -555,7 +555,7 @@
 													{message}
 												</p>{/each}
 										{/each}
-									</div>{/if}
+									</dialog>{/if}
 								{#if source.exists}<details class="source-options">
 										<summary>Remove source…</summary>
 										<div class="source-actions">
@@ -613,7 +613,7 @@
 											>
 												{sourceTarget.installs
 													.map((i) => i.version + '.' + i.build)
-													.join(', ')}</button
+													.join(' · ')}</button
 											>
 										{/each}
 									</div>
@@ -864,7 +864,7 @@
 												<span
 													class={{ missing: variant.target.status === 'missing' }}
 													data-tooltip={`Build ${build}`}
-													>{#if variant.target.status === 'enabled'}<Check
+													>{#if working(variant)}<Check
 															size={13}
 															aria-label="Enabled"
 														/>{:else if variant.target.status === 'missing'}<X
@@ -960,20 +960,13 @@
 		</div>
 	{:else if install}
 		<div class="install-detail-heading">
-			<h3>{install.label}</h3>
-			<span class="build-number">Build {install.build}</span>
+			<h3>{install.label}<span class="build-number">.{install.build}</span></h3>
 			<span
 				class="package-count"
 				role="img"
 				aria-label={userInstallTargets.length + ' packages'}
 				title="User packages"><Package size={19} />{userInstallTargets.length}</span
 			>
-		</div>
-		<div class="path-facts">
-			{@render directoryRow('HFS', install.hfs)}{@render directoryRow(
-				'User preferences',
-				install.userPreferences
-			)}
 		</div>
 		{#if hconfigDialogOpen}
 			<HconfigDialog
@@ -1034,10 +1027,16 @@
 						>{counts.warnings}
 						{counts.warnings === 1 ? 'warning' : 'warnings'}, {counts.errors}
 						{counts.errors === 1 ? 'error' : 'errors'}</span
-					>
+					><span class="suppressed">· {counts.hidden} suppressed</span>
 				</div>
 			</div>
 		</section>
+		<div class="path-facts">
+			{@render directoryRow('HFS', install.hfs)}{@render directoryRow(
+				'User preferences',
+				install.userPreferences
+			)}
+		</div>
 		<div class="package-roots">
 			<span>Scanned package roots</span>
 			{#each install.packageRoots as root (root.path)}{@render directoryRow(
@@ -1844,6 +1843,9 @@
 	.target-section .target-builds .missing strong {
 		color: inherit;
 	}
+	.source-issues::backdrop {
+		background: rgba(9, 14, 15, 0.72);
+	}
 	.source-issues {
 		margin: auto;
 		padding: 1rem;
@@ -2244,12 +2246,9 @@
 		gap: 0.4rem;
 		color: var(--text-muted);
 	}
-	.build-number {
-		padding: 0.2rem 0.55rem;
-		border: 1px solid var(--line-strong);
-		border-radius: 999px;
+	.build-number,
+	.suppressed {
 		color: var(--text-muted);
-		font-size: 0.8rem;
 	}
 	.paired {
 		display: flex;

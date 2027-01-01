@@ -3,7 +3,9 @@
 
 	import { hconfigReport } from './model';
 
-	import { filterKeys, filterLabels, hconfigFilters } from '../settings/hconfig-settings.svelte';
+	import HconfigFilters from '../settings/HconfigFilters.svelte';
+	import { openSettingsDialog } from '../settings/settings-dialog.svelte';
+	import { hconfigFilters } from '../settings/hconfig-settings.svelte';
 	let {
 		installLabel,
 		rawOutput,
@@ -160,29 +162,30 @@
 		{/if}
 		<div class="log-layout">
 			<aside aria-label="hconfig issues">
-				<details>
-					<summary title="Diagnostic filters" aria-label="Diagnostic filters" class="summary"
-						><Settings size={16} />
+				<details open>
+					<summary title="Diagnostic filters" aria-label="Diagnostic filters" class="summary">
 						<strong
 							>{report.warnings}
 							{report.warnings === 1 ? 'warning' : 'warnings'}, {report.errors}
 							{report.errors === 1 ? 'error' : 'errors'}</strong
 						>
 						{#if report.hidden}<small>{report.hidden} filtered</small>{/if}
-					</summary><strong class="filters-title">Diagnostic filters</strong>
+					</summary>
+					<div class="filters-title">
+						<strong>Diagnostic filters</strong><button
+							type="button"
+							class="dialog-close-button"
+							aria-label="Open hconfig settings"
+							title="Open hconfig settings"
+							onclick={() => openSettingsDialog('Library', 'hconfig')}
+							><Settings size={16} /></button
+						>
+					</div>
 					<p>
 						Count and highlight these messages in this dialog only. Reopening restores your Library
 						settings.
 					</p>
-					{#each filterKeys as key (key)}
-						<label
-							><input
-								type="checkbox"
-								checked={!filters[key]}
-								onchange={(e) => (filters[key] = !e.currentTarget.checked)}
-							/>{filterLabels[key]}</label
-						>
-					{/each}
+					<HconfigFilters bind:filters local />
 				</details>
 				{#if isWorking}<p>Checking output…</p>{:else}
 					{#each report.issues as issue (issue.line)}
@@ -381,18 +384,10 @@
 		font-weight: 600;
 	}
 	.filters-title {
-		display: block;
-		margin-top: 0.75rem;
-	}
-	aside label {
 		display: flex;
-		gap: 0.5rem;
-		align-items: baseline;
-		cursor: pointer;
-		margin-top: 0.5rem;
-	}
-	aside input {
-		accent-color: var(--accent-orange);
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 0.75rem;
 	}
 	.issue {
 		display: grid;

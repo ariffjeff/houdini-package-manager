@@ -1426,7 +1426,7 @@ describe('activation workspace', () => {
 		await page.getByRole('group', { name: 'Houdini 21.0, 2 package configs' }).click();
 
 		await expect
-			.element(page.getByRole('heading', { name: 'Houdini 21.0', exact: true }))
+			.element(page.getByRole('heading', { name: 'Houdini 21.0.455', exact: true }))
 			.toBeInTheDocument();
 		await expect
 			.element(page.getByText('C:/Users/test/Documents/houdini21.0', { exact: true }))
@@ -2306,6 +2306,7 @@ it('groups repeated hconfig issues and restores the global filters on reopen', a
 		.getByRole('group', { name: /Houdini 21.0, / })
 		.first()
 		.click();
+	await expect.element(page.getByText('· 3 suppressed')).toBeVisible();
 	const open = page.getByRole('button', { name: /Show hconfig output/ });
 	await open.click();
 	const dialog = page.getByRole('dialog', { name: 'hconfig output' });
@@ -2321,7 +2322,16 @@ it('groups repeated hconfig issues and restores the global filters on reopen', a
 		.element(dialog.getByText('ERROR: invalid value'))
 		.toHaveStyle({ color: 'rgb(255, 129, 129)' });
 	expect(dialog.element().querySelector('pre')?.textContent).toBe(log);
-	await issues.getByLabelText('Diagnostic filters').click();
+	await expect
+		.element(issues.getByRole('checkbox', { name: /Variable overwritten/ }))
+		.toBeVisible();
+	await issues.getByRole('button', { name: 'Show all' }).click();
+	await expect.element(issues.getByText('4 warnings, 3 errors')).toBeVisible();
+	await issues.getByRole('button', { name: 'Clear all' }).click();
+	await expect.element(issues.getByText('2 warnings, 2 errors')).toBeVisible();
+	await issues.getByRole('button', { name: 'Show all' }).click();
+	await issues.getByRole('button', { name: 'Reset to global settings' }).click();
+	await expect.element(issues.getByText('2 warnings, 2 errors')).toBeVisible();
 	await issues.getByRole('checkbox', { name: /OCIO/ }).click();
 	await expect
 		.element(dialog.getByText('WARNING: OCIO is already loaded'))
@@ -2367,9 +2377,24 @@ it('counts healthy config files once across builds and exposes missing source de
 		.element(page.getByRole('heading', { name: /Houdini 21.0.*configs/ }))
 		.not.toHaveClass(/unhealthy/);
 	await page.getByRole('button', { name: /Show source issues for C:.*old/ }).click();
+	expect(page.getByRole('dialog', { name: 'Source issues' }).element().matches(':modal')).toBe(
+		true
+	);
 	await expect
 		.element(
 			page.getByRole('dialog', { name: 'Source issues' }).getByText('Cannot find old checkout')
 		)
 		.toBeVisible();
+});
+
+it('shows Configure diagnostics for enabled targets without a legacy issue kind', async () => {
+	const message = 'This file contains legacy HPM metadata. New configs omit it.';
+	const mops = discoveryResponse.targets[0];
+	if (!mops.sourcePaths) throw new Error('Expected a local MOPS fixture');
+	const target = { ...mops, usesLegacyPath: false, note: message, issues: [message] };
+	stubDiscovery({ ...discoveryResponse, targets: [target] });
+	await render(Page);
+	await expect.element(page.getByRole('img', { name: '0 working configs' })).toBeVisible();
+	await page.getByRole('button', { name: /Open issue list for Houdini/ }).click();
+	await expect.element(page.getByText(message, { exact: true })).toBeVisible();
 });

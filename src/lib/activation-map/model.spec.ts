@@ -146,9 +146,14 @@ it('counts hconfig warnings and errors once even when stderr repeats the log', (
 		'WARNING: path missing\n    Warning: duplicate\nERROR: invalid\nFATAL: failed\nNo errors';
 	expect(hconfigCounts({ ...install, hconfigOutput: log, diagnostics: [log] })).toEqual({
 		warnings: 2,
+		hidden: 0,
 		errors: 2
 	});
-	expect(hconfigCounts({ ...install, health: 'error' })).toEqual({ warnings: 0, errors: 1 });
+	expect(hconfigCounts({ ...install, health: 'error' })).toEqual({
+		warnings: 0,
+		errors: 1,
+		hidden: 0
+	});
 });
 
 it('filters version recommendations regardless of installed builds and preserves unrelated messages', () => {
@@ -167,11 +172,13 @@ it('filters version recommendations regardless of installed builds and preserves
 		'ERROR: ocio is already loaded',
 		'ERROR: unknown identifier hpm',
 		'WARNING: Unsupported value xyz',
+		'WARNING: var XYZ overwritten with value',
 		'FATAL: unknown identifier fatal'
 	].join('\r\n');
-	expect(hconfigCounts(install, log)).toEqual({ warnings: 3, errors: 2 });
+	expect(hconfigCounts(install, log)).toEqual({ warnings: 3, hidden: 7, errors: 2 });
 	expect(hconfigCounts({ ...install, version: '22.0', build: '501' }, log)).toEqual({
 		warnings: 3,
+		hidden: 7,
 		errors: 2
 	});
 	expect(
@@ -180,9 +187,10 @@ it('filters version recommendations regardless of installed builds and preserves
 			versions: false,
 			labs: false,
 			unknownIdentifier: false,
-			unsupportedValue: false
+			unsupportedValue: false,
+			overwritten: false
 		})
-	).toEqual({ warnings: 8, errors: 3 });
+	).toEqual({ warnings: 9, errors: 3, hidden: 0 });
 	expect(
 		createActivationGraph(
 			[],

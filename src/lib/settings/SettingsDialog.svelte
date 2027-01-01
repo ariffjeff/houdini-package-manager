@@ -43,7 +43,7 @@
 	.settings-dialog-backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 9000;
+		z-index: 9100;
 		display: grid;
 		place-items: center;
 		padding: 24px;

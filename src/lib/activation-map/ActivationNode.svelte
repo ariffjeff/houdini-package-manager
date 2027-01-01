@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Handle, Position, type NodeProps } from '@xyflow/svelte';
-	import { Package, Blocks, GitCommitHorizontal, Globe, TriangleAlert } from '@lucide/svelte';
+	import { Package, GitCommitHorizontal, Globe, TriangleAlert } from '@lucide/svelte';
 	import houdiniBadge from '#lib/assets/houdini_badge_flat.svg';
 	import type { ActivationNode } from './types';
 
@@ -67,7 +67,7 @@
 						class="node-state node-install-count official-node-count"
 						aria-label={data.statusLabel}
 					>
-						<Blocks class="node-blocks-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
+						<Package class="node-package-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
 						<span>{data.totalPluginCount}</span>
 					</span>
 				{/if}
@@ -79,7 +79,7 @@
 						aria-label={data.meta ? `${data.eyebrow}: ${data.meta}` : data.eyebrow}
 						title={data.eyebrow}
 					>
-						<Blocks class="node-blocks-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
+						<Package class="node-package-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
 						{#if data.meta}<span>{data.meta}</span>{/if}
 					</span>
 					<div class="plugin-node-actions">
@@ -139,7 +139,7 @@
 						aria-label="SideFX packages"
 						title="SideFX packages"
 					>
-						<Blocks class="node-blocks-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
+						<Package class="node-package-icon" size={14} strokeWidth={1.9} aria-hidden="true" />
 					</span>
 				{:else}
 					<span class="node-eyebrow">{data.eyebrow}</span>
@@ -194,10 +194,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.8rem;
-	}
-	.install-footer .node-install-count {
-		font-size: 14px;
-		gap: 0.3rem;
 	}
 	.node-warning-icon {
 		position: absolute;
@@ -264,7 +260,7 @@
 		white-space: nowrap;
 	}
 
-	.plugin-node-version .node-blocks-icon {
+	.plugin-node-version .node-package-icon {
 		flex: 0 0 auto;
 	}
 
@@ -298,7 +294,7 @@
 		align-items: center;
 	}
 
-	.node-eyebrow-icon .node-blocks-icon {
+	.node-eyebrow-icon .node-package-icon {
 		color: #8ca099;
 	}
 
@@ -315,13 +311,13 @@
 	.node-install-count {
 		display: inline-flex;
 		align-items: center;
-		gap: 2px;
+		gap: 0.3rem;
 		color: #9aa7a3;
-		font-size: 20px;
+		font-size: 14px;
 		line-height: 0.5;
 	}
 
-	.node-install-count .node-blocks-icon {
+	.node-install-count .node-package-icon {
 		color: #9aa7a3;
 	}
 

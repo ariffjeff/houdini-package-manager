@@ -94,7 +94,7 @@ describe('SettingsPanel HPM updates', () => {
 	});
 });
 
-it('defaults to excluding all five diagnostic categories and saves or reverts changes', async () => {
+it('defaults to excluding all diagnostic categories and saves or reverts changes', async () => {
 	render(SettingsPanel);
 	const ocio = page.getByRole('checkbox', { name: /OCIO/ });
 	await expect.element(ocio).not.toBeChecked();
@@ -116,7 +116,8 @@ it('defaults to excluding all five diagnostic categories and saves or reverts ch
 		versions: true,
 		labs: true,
 		unknownIdentifier: true,
-		unsupportedValue: true
+		unsupportedValue: true,
+		overwritten: true
 	});
 	cleanup();
 	render(SettingsPanel);
@@ -127,8 +128,12 @@ it('filters the Library section for the hconfig shortcut and allows clearing the
 	render(SettingsPanel, { initialFilter: 'hconfig' });
 	const search = page.getByRole('searchbox', { name: 'Filter settings' });
 	await expect.element(search).toHaveValue('hconfig');
-	await expect.element(page.getByText('Library view', { exact: true })).not.toBeVisible();
+	const view = page.getByText('Library view', { exact: true });
+	await expect.element(view).toBeVisible();
+	expect(view.element().closest('section')).toHaveClass('dimmed');
 	await expect.element(page.getByRole('checkbox', { name: /OCIO/ })).toBeVisible();
-	await search.fill('');
+	await page.getByRole('button', { name: 'Clear filter' }).click();
+	await expect.element(search).toHaveValue('');
+	expect(view.element().closest('section')).not.toHaveClass('dimmed');
 	await expect.element(page.getByText('Library view', { exact: true })).toBeVisible();
 });

@@ -64,6 +64,7 @@ function gridPosition(index: number, originX: number, columns: number) {
 }
 
 function ignoreWarning(message: string, filters: typeof hconfigFilters) {
+	if (filters.overwritten && /^var\s+\S+\s+overwritten with\b/i.test(message)) return true;
 	if (filters.ocio && /ocio is already loaded/i.test(message)) return true;
 	if (filters.unsupportedValue && /^unsupported value\b/i.test(message)) return true;
 	if (filters.labs && /^SideFXLabs(?:\d+(?:\.\d+)*)? is marked as disabled\.?$/i.test(message))
@@ -126,8 +127,8 @@ export function hconfigCounts(
 		install.diagnostics
 			.filter((line) => !line.startsWith('One or more package JSON files'))
 			.join('\n');
-	const { warnings, errors } = hconfigReport(raw, filters);
-	return { warnings, errors: Math.max(errors, install.health === 'error' ? 1 : 0) };
+	const { warnings, errors, hidden } = hconfigReport(raw, filters);
+	return { warnings, hidden, errors: Math.max(errors, install.health === 'error' ? 1 : 0) };
 }
 function hconfigWarning(install: HoudiniInstall) {
 	const counts = hconfigCounts(install);
