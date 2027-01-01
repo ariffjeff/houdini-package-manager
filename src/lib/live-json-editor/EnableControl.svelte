@@ -40,21 +40,28 @@
 	}}
 />
 {#if mode === 'condition'}
-	<p>Current rule <code>{JSON.stringify(value)}</code></p>
-	<p>Changes update the JSON immediately. Selected draft targets still apply.</p>
-	<HoudiniCondition
-		{versions}
-		{disabled}
-		live
-		expression={value}
-		onapply={(expr) => onchange(expr || true)}
-	/>
-{:else if mode === 'custom'}<p>
+	<details open>
+		<summary>Enable condition</summary>
+		<p>Changes update the JSON immediately. Selected draft targets still apply.</p>
+		<HoudiniCondition
+			{versions}
+			{disabled}
+			live
+			expression={value}
+			onapply={(expr) => onchange(expr || true)}
+		/>
+	</details>{:else if mode === 'custom'}<p>
 		Use Package JSON to edit this rule. Selecting a new condition will replace it.
 	</p>
 	<code>{JSON.stringify(value)}</code>{/if}
 
 <style>
+	summary {
+		cursor: pointer;
+		margin-top: 0.6rem;
+		color: var(--text);
+		font-size: 0.85rem;
+	}
 	p {
 		font-size: 0.8rem;
 		overflow-wrap: anywhere;

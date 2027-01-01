@@ -1293,16 +1293,16 @@
 		cursor: default;
 	}
 	button.primary,
-	button[aria-pressed='true'] {
+	button:not(.item)[aria-pressed='true'] {
 		background: var(--accent-orange);
 		border-color: var(--accent-orange);
 		color: var(--page);
 	}
 	button.primary:hover:not(:disabled),
-	button[aria-pressed='true']:hover:not(:disabled) {
+	button:not(.item)[aria-pressed='true']:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--accent-orange), white 15%);
 	}
-	button[aria-pressed='true'] small {
+	button:not(.item)[aria-pressed='true'] small {
 		color: inherit;
 	}
 	.columns {
@@ -1345,6 +1345,10 @@
 		padding: 3px;
 		margin: -3px;
 	}
+	.item[aria-pressed='true'] {
+		border-color: var(--accent-orange);
+		box-shadow: inset 0 0 0 1px var(--accent-orange);
+	}
 	.draft-list .item {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1358,10 +1362,10 @@
 		border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 		padding-left: 0.5rem;
 	}
-	.item[aria-pressed='false'] .card-health {
+	.item .card-health {
 		color: var(--hpm-success-text, #51c7a1);
 	}
-	.item[aria-pressed='false'] .card-health.problem {
+	.item .card-health.problem {
 		color: var(--accent-orange);
 	}
 	.item :global(.card-spinner) {

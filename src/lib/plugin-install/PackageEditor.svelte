@@ -302,6 +302,7 @@
 					{versions}
 					{packageNames}
 					config={inspection.config}
+					initialConfig={originalInspection.config ?? {}}
 					onChange={update}
 				/>
 			{/if}
@@ -360,6 +361,7 @@
 	}
 	.issues {
 		display: grid;
+		grid-auto-rows: max-content;
 		grid-template-columns: minmax(0, 1fr);
 		min-width: 0;
 		flex: 1 1 auto;

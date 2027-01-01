@@ -26,6 +26,7 @@
 
 	type Props = {
 		standalone?: boolean;
+		initialConfig?: Record<string, unknown>;
 		versions?: string[];
 		packageNames?: string[];
 		loadPaths?: Choice[];
@@ -161,6 +162,7 @@
 
 	let {
 		standalone = false,
+		initialConfig,
 		versions = [],
 		packageNames = [],
 		loadPaths = [],
@@ -201,6 +203,16 @@
 		{ value: 'HOUDINI_PATH', label: 'HOUDINI_PATH' }
 	] as const;
 	let entries = $derived(loadPathEntries(config));
+	function changed(key: string) {
+		if (!initialConfig) return false;
+		if (key === 'path') {
+			const values = (paths: typeof entries) => paths.map(({ key, value }) => [key, value]);
+			return (
+				JSON.stringify(values(entries)) !== JSON.stringify(values(loadPathEntries(initialConfig)))
+			);
+		}
+		return JSON.stringify(config[key]) !== JSON.stringify(initialConfig[key]);
+	}
 	let pathGroupVisible = $derived(hasPathConfigValue());
 	let preservedEntries = $derived(
 		Object.entries(config).filter(
@@ -732,6 +744,7 @@
 	{#if controls.length}
 		<section class="package-config-keyword-bank" aria-labelledby="package-keyword-bank-title">
 			<strong id="package-keyword-bank-title">Package keys</strong>
+			<span hidden id={dependencyId + '-modified'}>Modified</span>
 			<div class="package-config-keyword-grid">
 				<button
 					type="button"
@@ -743,6 +756,7 @@
 						? 'Add or remove the selected load path. Other environment variables are kept.'
 						: 'Choose where the plugin source is installed.'}
 					aria-label={standalone ? 'Top-level load paths' : 'Path: Choose plugin destination'}
+					aria-describedby={changed('path') ? dependencyId + '-modified' : undefined}
 					aria-pressed={pathGroupVisible}
 					{disabled}
 					onclick={togglePathControl}
@@ -756,6 +770,7 @@
 						class={['package-config-keyword', { 'is-active': present }]}
 						title={control.description}
 						aria-label={`${control.key}: ${control.description}`}
+						aria-describedby={changed(control.key) ? dependencyId + '-modified' : undefined}
 						aria-pressed={present}
 						{disabled}
 						onclick={() => toggleControl(control)}
@@ -1691,6 +1706,16 @@
 		cursor: pointer;
 	}
 
+	.package-config-keyword[aria-describedby]::before {
+		content: '';
+		display: inline-block;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--accent-orange);
+		margin-right: 5px;
+		vertical-align: middle;
+	}
 	.package-config-keyword:hover:not(:disabled),
 	.package-config-keyword:focus-visible {
 		border-color: rgba(57, 155, 130, 0.65);

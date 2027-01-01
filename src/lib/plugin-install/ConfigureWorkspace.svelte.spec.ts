@@ -385,6 +385,10 @@ it('switches Enable from a boolean to a condition and back without changing indi
 	const input = page.getByLabelText('Corrected package manifest JSON');
 	await input.fill('{"enable":true,"hpath":"$TOOLS"}');
 	await mode.getByRole('button', { name: 'Conditional' }).click();
+	const summary = page.getByText('Enable condition', { exact: true });
+	await summary.click();
+	expect(summary.element().closest('details')?.open).toBe(false);
+	await summary.click();
 	await page.getByRole('button', { name: 'Only 21.0.559' }).click();
 	await expect
 		.element(page.getByRole('button', { name: 'Set enable condition' }))
@@ -650,4 +654,20 @@ it('moves paths between aliases without expanding variables or overwriting other
 	expect(read()).toEqual({ env: [{ OTHER: 'kept' }], hpath: '' });
 	await page.getByLabelText('hpath', { exact: true }).fill('D:/tools');
 	await expect.element(page.getByText(/hpath is empty/)).not.toBeInTheDocument();
+});
+
+it('marks only modified package keys and clears markers on revert', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const input = page.getByLabelText('Corrected package manifest JSON');
+	const enable = page.getByRole('button', { name: /^enable:/ });
+	const path = page.getByRole('button', { name: 'Top-level load paths' });
+	await input.fill('{"hpath":"$TOOLS","enable":true}');
+	await expect.element(path).toHaveAccessibleDescription('Modified');
+	await expect.element(enable).not.toHaveAccessibleDescription('Modified');
+	await enable.click();
+	await expect.element(enable).toHaveAccessibleDescription('Modified');
+	await input.fill('{"enable":true}');
+	await expect.element(enable).not.toHaveAccessibleDescription('Modified');
+	await expect.element(path).not.toHaveAccessibleDescription('Modified');
 });
