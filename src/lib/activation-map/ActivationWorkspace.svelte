@@ -403,7 +403,6 @@
 				</div>
 			</div>
 			<PluginDetailPanel
-				{activationInstalls}
 				plugin={selectedPlugin}
 				officialPlugins={selectedOfficialPlugins}
 				install={selectedInstall}

@@ -2,10 +2,9 @@
 	import { Check, Copy, RefreshCw, Settings, X } from '@lucide/svelte';
 
 	import { hconfigReport } from './model';
-	import type { HoudiniInstall } from './types';
+
 	import { filterKeys, filterLabels, hconfigFilters } from '../settings/hconfig-settings.svelte';
 	let {
-		installs,
 		installLabel,
 		rawOutput,
 		expandedOutput,
@@ -15,7 +14,6 @@
 		onClose,
 		onRefresh
 	}: {
-		installs: HoudiniInstall[];
 		installLabel: string;
 		rawOutput: string | null;
 		expandedOutput: string | null;
@@ -31,7 +29,7 @@
 	let displayedOutput = $derived(isExpanded && expandedOutput ? expandedOutput : rawOutput);
 	let filters = $state({ ...hconfigFilters });
 	let formatted = $derived(formatHconfigOutput(displayedOutput));
-	let report = $derived(hconfigReport(formatted, installs, filters));
+	let report = $derived(hconfigReport(formatted, filters));
 	const uid = $props.id();
 	function reveal(line: number) {
 		document.getElementById(uid + '-line-' + line)?.scrollIntoView({ block: 'center' });
@@ -163,7 +161,7 @@
 		<div class="log-layout">
 			<aside aria-label="hconfig issues">
 				<details>
-					<summary title="Warning filters" aria-label="Warning filters" class="summary"
+					<summary title="Diagnostic filters" aria-label="Diagnostic filters" class="summary"
 						><Settings size={16} />
 						<strong
 							>{report.warnings}
@@ -171,9 +169,9 @@
 							{report.errors === 1 ? 'error' : 'errors'}</strong
 						>
 						{#if report.hidden}<small>{report.hidden} filtered</small>{/if}
-					</summary><strong class="filters-title">Warning filters</strong>
+					</summary><strong class="filters-title">Diagnostic filters</strong>
 					<p>
-						Count and highlight these warnings in this dialog only. Reopening restores your Library
+						Count and highlight these messages in this dialog only. Reopening restores your Library
 						settings.
 					</p>
 					{#each filterKeys as key (key)}
@@ -201,7 +199,7 @@
 							>
 							<span>{issue.message}</span></button
 						>
-					{:else}<p>{report.hidden ? 'All warnings filtered' : 'No issues found'}</p>{/each}{/if}
+					{:else}<p>{report.hidden ? 'All issues filtered' : 'No issues found'}</p>{/each}{/if}
 			</aside>
 			<pre
 				class="hconfig-output">{#each formatted.split('\n') as line, index (index)}{@const issue =

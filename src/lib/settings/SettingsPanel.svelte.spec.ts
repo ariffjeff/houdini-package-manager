@@ -94,14 +94,18 @@ describe('SettingsPanel HPM updates', () => {
 	});
 });
 
-it('defaults to excluding all three warning categories and saves or reverts changes', async () => {
+it('defaults to excluding all five diagnostic categories and saves or reverts changes', async () => {
 	render(SettingsPanel);
 	const ocio = page.getByRole('checkbox', { name: /OCIO/ });
 	await expect.element(ocio).not.toBeChecked();
 	await expect.element(page.getByRole('checkbox', { name: /SideFX Labs/ })).not.toBeChecked();
 	await expect
-		.element(page.getByRole('checkbox', { name: /no installed build/ }))
+		.element(page.getByRole('checkbox', { name: /Houdini version conditions/ }))
 		.not.toBeChecked();
+	await expect
+		.element(page.getByRole('checkbox', { name: /Unknown identifier/ }))
+		.not.toBeChecked();
+	await expect.element(page.getByRole('checkbox', { name: /Unsupported value/ })).not.toBeChecked();
 	await ocio.click();
 	await page.getByRole('button', { name: 'Revert changes' }).click();
 	await expect.element(ocio).not.toBeChecked();
@@ -110,7 +114,9 @@ it('defaults to excluding all three warning categories and saves or reverts chan
 	expect(JSON.parse(localStorage.getItem(HPM_STORAGE_KEYS.hconfigFilters)!)).toEqual({
 		ocio: false,
 		versions: true,
-		labs: true
+		labs: true,
+		unknownIdentifier: true,
+		unsupportedValue: true
 	});
 	cleanup();
 	render(SettingsPanel);

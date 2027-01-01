@@ -151,7 +151,7 @@ it('counts hconfig warnings and errors once even when stderr repeats the log', (
 	expect(hconfigCounts({ ...install, health: 'error' })).toEqual({ warnings: 0, errors: 1 });
 });
 
-it('filters only known hconfig warnings and checks version rules against every build', () => {
+it('filters version recommendations regardless of installed builds and preserves unrelated messages', () => {
 	const recommended = (rule: string) =>
 		'WARNING: The recommended package ' +
 		rule +
@@ -164,15 +164,25 @@ it('filters only known hconfig warnings and checks version rules against every b
 		recommended("houdini_version >= '17.5.321'"),
 		recommended("houdini_version >= 'invalid'"),
 		recommended('MOPS'),
-		'ERROR: ocio is already loaded'
+		'ERROR: ocio is already loaded',
+		'ERROR: unknown identifier hpm',
+		'WARNING: Unsupported value xyz',
+		'FATAL: unknown identifier fatal'
 	].join('\r\n');
-	expect(hconfigCounts(install, log)).toEqual({ warnings: 4, errors: 1 });
+	expect(hconfigCounts(install, log)).toEqual({ warnings: 3, errors: 2 });
+	expect(hconfigCounts({ ...install, version: '22.0', build: '501' }, log)).toEqual({
+		warnings: 3,
+		errors: 2
+	});
 	expect(
-		hconfigCounts(install, log, [install, { ...install, version: '22.0', build: '501' }])
-	).toEqual({ warnings: 5, errors: 1 });
-	expect(
-		hconfigCounts(install, log, [install], { ocio: false, versions: false, labs: false })
-	).toEqual({ warnings: 7, errors: 1 });
+		hconfigCounts(install, log, {
+			ocio: false,
+			versions: false,
+			labs: false,
+			unknownIdentifier: false,
+			unsupportedValue: false
+		})
+	).toEqual({ warnings: 8, errors: 3 });
 	expect(
 		createActivationGraph(
 			[],

@@ -53,7 +53,7 @@
 		pluginGitSource,
 		pluginVersions,
 		pluginUpdates,
-		activationInstalls,
+
 		activationPlugins,
 		isScanActive,
 		isInstallScanWorking,
@@ -82,7 +82,7 @@
 		pluginGitSource?: PluginSource;
 		pluginVersions: string[];
 		pluginUpdates: string[];
-		activationInstalls: HoudiniInstall[];
+
 		activationPlugins: PluginRecord[];
 		isScanActive: boolean;
 		isInstallScanWorking: boolean;
@@ -977,7 +977,6 @@
 		</div>
 		{#if hconfigDialogOpen}
 			<HconfigDialog
-				installs={activationInstalls}
 				installLabel={install.label}
 				rawOutput={dialogHconfigOutput?.raw ?? null}
 				expandedOutput={dialogHconfigOutput?.expanded ?? null}
@@ -996,8 +995,7 @@
 				hconfigStageScanState === 'idle' &&
 				hconfigState === 'idle'
 				? (dialogHconfigOutput.raw ?? undefined)
-				: undefined,
-			activationInstalls
+				: undefined
 		)}
 		{@const warning = !!(counts.warnings || counts.errors)}
 		{@const folder = directory(install.hconfig)}
@@ -1028,8 +1026,8 @@
 					<button
 						class="count-settings"
 						type="button"
-						title="Warning count settings"
-						aria-label="Warning count settings"
+						title="Diagnostic count settings"
+						aria-label="Diagnostic count settings"
 						onclick={() => openSettingsDialog('Library', 'hconfig')}><Settings size={15} /></button
 					>
 					{#if warning}<TriangleAlert size={14} />{:else}<CircleCheck size={14} />{/if}<span

@@ -186,7 +186,7 @@
 		}
 		if (filtersChanged) {
 			saveHconfigFilters(filters);
-			savedChanges.push('Updated hconfig warning filters');
+			savedChanges.push('Updated hconfig diagnostic filters');
 		}
 		savedLibraryView = persistDefaultLibraryView(localStorage, libraryViewDraft);
 		libraryViewDraft = savedLibraryView;
@@ -395,12 +395,11 @@
 						class="settings-section"
 						aria-labelledby="hconfig-counts"
 					>
-						<div class="section-heading"><h2 id="hconfig-counts">hconfig warning counts</h2></div>
+						<div class="section-heading">
+							<h2 id="hconfig-counts">hconfig warning and error counts</h2>
+						</div>
 						<div class="setting-control">
-							<p>
-								Count and highlight the selected warnings. Errors always count. The full log
-								includes every message.
-							</p>
+							<p>Count and highlight the selected messages. The full log includes every message.</p>
 							<div class="warning-options">
 								{#each filterKeys as key (key)}<label
 										><input

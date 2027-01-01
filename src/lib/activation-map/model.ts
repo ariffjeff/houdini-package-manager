@@ -1,5 +1,5 @@
 import { hconfigFilters } from '../settings/hconfig-settings.svelte';
-import { conditionMatches } from '../houdini/activation';
+
 import { Position } from '@xyflow/svelte';
 import {
 	activationStatusLabels,
@@ -63,28 +63,17 @@ function gridPosition(index: number, originX: number, columns: number) {
 	};
 }
 
-function ignoreWarning(
-	message: string,
-	installs: HoudiniInstall[],
-	filters: typeof hconfigFilters
-) {
+function ignoreWarning(message: string, filters: typeof hconfigFilters) {
 	if (filters.ocio && /ocio is already loaded/i.test(message)) return true;
+	if (filters.unsupportedValue && /^unsupported value\b/i.test(message)) return true;
 	if (filters.labs && /^SideFXLabs(?:\d+(?:\.\d+)*)? is marked as disabled\.?$/i.test(message))
 		return true;
-	if (!filters.versions || !installs.length) return false;
-	const rule =
-		/^The recommended package (.+?) for .+ is either missing, disabled or invalid\.$/.exec(
-			message
-		)?.[1];
-	if (
-		!rule ||
-		!rule.includes('houdini_version') ||
-		rule.replace(/\bhoudini_version\b|\band\b|\bor\b/g, '').match(/[a-z_]/i)
-	)
-		return false;
-	// An unknown expression or build must keep the warning visible.
-	return installs.every(
-		(i) => conditionMatches(rule, { houdini_version: i.version + '.' + i.build }) === false
+	// Houdini reports the recommendation as a package name even on matching builds.
+	const recommendation = /^The recommended package\s+(.+?)\s+for\s+/i.exec(message)?.[1];
+	return !!(
+		filters.versions &&
+		recommendation &&
+		/\bhoudini_version\s*(?:==|!=|>=?|<=?)\s*['"]\d+(?:\.\d+){0,2}['"]/i.test(recommendation)
 	);
 }
 export function hconfigIssue(line: string) {
@@ -93,11 +82,7 @@ export function hconfigIssue(line: string) {
 	const kind = match[1].toLowerCase() === 'warning' ? ('warning' as const) : ('error' as const);
 	return { kind, message: match[2].trim() || match[1] };
 }
-export function hconfigReport(
-	output: string,
-	installs: HoudiniInstall[],
-	filters = hconfigFilters
-) {
+export function hconfigReport(output: string, filters = hconfigFilters) {
 	const highlighted = new Map<number, string>();
 	const grouped = new Map<
 		string,
@@ -109,14 +94,19 @@ export function hconfigReport(
 	output.split(/\r?\n/).forEach((line, index) => {
 		const issue = hconfigIssue(line);
 		if (!issue) return;
-		if (issue.kind === 'warning') {
-			if (ignoreWarning(issue.message, installs, filters)) {
-				highlighted.set(index, '');
-				hidden++;
-				return;
-			}
-			warnings++;
-		} else errors++;
+		const suppressed =
+			issue.kind === 'warning'
+				? ignoreWarning(issue.message, filters)
+				: filters.unknownIdentifier &&
+					/^\s*error\b/i.test(line) &&
+					/^unknown identifier\b/i.test(issue.message);
+		if (suppressed) {
+			highlighted.set(index, '');
+			hidden++;
+			return;
+		}
+		if (issue.kind === 'warning') warnings++;
+		else errors++;
 		highlighted.set(index, issue.kind);
 		const key = issue.kind + ':' + issue.message;
 		const previous = grouped.get(key);
@@ -128,7 +118,7 @@ export function hconfigReport(
 export function hconfigCounts(
 	install: HoudiniInstall,
 	output = install.hconfigOutput,
-	installs: HoudiniInstall[] = [install],
+
 	filters = hconfigFilters
 ) {
 	const raw =
@@ -136,11 +126,11 @@ export function hconfigCounts(
 		install.diagnostics
 			.filter((line) => !line.startsWith('One or more package JSON files'))
 			.join('\n');
-	const { warnings, errors } = hconfigReport(raw, installs, filters);
+	const { warnings, errors } = hconfigReport(raw, filters);
 	return { warnings, errors: Math.max(errors, install.health === 'error' ? 1 : 0) };
 }
-function hconfigWarning(install: HoudiniInstall, installs: HoudiniInstall[]) {
-	const counts = hconfigCounts(install, undefined, installs);
+function hconfigWarning(install: HoudiniInstall) {
+	const counts = hconfigCounts(install);
 	return counts.errors > 0 || counts.warnings > 0;
 }
 export function isOfficialPlugin(plugin: PluginRecord): boolean {
@@ -245,7 +235,7 @@ export function createActivationGraph(
 			).length;
 			const hasWarning =
 				install.health !== 'ready' ||
-				hconfigWarning(install, installs) ||
+				hconfigWarning(install) ||
 				targets.some(
 					(t) =>
 						t.installId === install.id &&
