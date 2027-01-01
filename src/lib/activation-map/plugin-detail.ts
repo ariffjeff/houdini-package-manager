@@ -49,6 +49,7 @@ export function createPluginTargetGroups(
 					group.representativeInstall.version === install.version &&
 					group.target.packagePath === target.packagePath &&
 					group.target.status === target.status &&
+					JSON.stringify(group.target.issues) === JSON.stringify(target.issues) &&
 					group.target.loadState === target.loadState &&
 					JSON.stringify(group.target.effectivePaths) === JSON.stringify(target.effectivePaths) &&
 					JSON.stringify(group.target.sourcePaths) === JSON.stringify(target.sourcePaths) &&

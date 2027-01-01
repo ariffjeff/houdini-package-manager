@@ -285,7 +285,7 @@ export function isInvalidPackageJson(target: TargetIssue): boolean {
 }
 
 export function isTargetIssue(target: TargetIssue): boolean {
-	return knownIssueKinds(target).length > 0;
+	return Boolean(target.issues?.length) || knownIssueKinds(target).length > 0;
 }
 
 export function hasTargetIssues(target: TargetIssue): boolean {

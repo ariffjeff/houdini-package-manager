@@ -1,4 +1,6 @@
 import { parseGithubRepositoryUrl } from '../../plugin-discovery/repository-url.js';
+import { diagnose } from '../../houdini/package-diagnostics.js';
+import { inspectPackageConfig } from '../../houdini/package-ingester.js';
 import { evaluatePackage } from '../../houdini/package-evaluation.js';
 import { evaluateEnable } from '../../houdini/activation.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -46,6 +48,7 @@ const hconfigName = isWindows ? 'hconfig.exe' : 'hconfig';
 export const hconfigKnownVariableNames = houdiniPredefinedVariableNames;
 
 type PackageConfig = {
+	editorIssues?: string[];
 	signature?: string;
 	loadState?: PackageLoadState;
 	effectivePaths?: string[];
@@ -294,6 +297,36 @@ export async function loadHoudiniDiscoverySnapshot(): Promise<HoudiniDiscoveryRe
 	return buildDiscoveryResponse(discoveryCache, 'saved');
 }
 
+function installVariables(install: HoudiniInstall) {
+	return {
+		...install.variables,
+		houdini_version: install.version + '.' + install.build,
+		houdini_os: install.platform?.toLowerCase() || 'windows'
+	};
+}
+
+function editorIssues(
+	text: string,
+	file: string,
+	environment: Record<string, string>,
+	names: string[]
+) {
+	const variables = {
+		...environment,
+		HOUDINI_PACKAGE_PATH: path.dirname(file).replaceAll('\\', '/')
+	};
+	const inspection = inspectPackageConfig(text);
+	const config = inspection.config ?? {};
+	return diagnose(
+		text,
+		inspection,
+		evaluatePackage(config, variables),
+		evaluateEnable(config.enable, variables),
+		variables,
+		names
+	);
+}
+
 function configSignature(text: string) {
 	return createHash('sha256').update(text).digest('hex');
 }
@@ -313,6 +346,12 @@ export async function recordPackageToggle(
 		const packages = new Map(row.packages);
 		packages.set(id, {
 			...before,
+			editorIssues: editorIssues(
+				text,
+				file,
+				installVariables(row.install),
+				row.install.packageFiles ?? []
+			),
 			loadState: undefined,
 			effectivePaths: undefined,
 			enabled,
@@ -512,11 +551,7 @@ async function discoverPluginsForInstalls(
 			const discoveredPackages = await readPackageConfigs(
 				scanned.install.packageRoots.map(({ path: directory, origin }) => ({ directory, origin })),
 				scanned.install.version,
-				{
-					...scanned.install.variables,
-					houdini_version: scanned.install.version + '.' + scanned.install.build,
-					houdini_os: scanned.install.platform?.toLowerCase()
-				},
+				installVariables(scanned.install),
 				gitCache,
 				{
 					pluginIds,
@@ -656,7 +691,22 @@ async function readPersistedDiscoveryCache(): Promise<DiscoveryCache | null> {
 		return null;
 	}
 
-	return deserializeDiscoveryCache(value);
+	const cache = deserializeDiscoveryCache(value);
+	// Upgrade older snapshots only when the on-disk file still matches the scan.
+	for (const { install, packages } of cache?.scannedInstalls ?? []) {
+		for (const pkg of packages.values()) {
+			if (pkg.editorIssues || !pkg.signature) continue;
+			const text = await readFile(pkg.packagePath, 'utf8').catch(() => undefined);
+			if (text !== undefined && configSignature(text) === pkg.signature)
+				pkg.editorIssues = editorIssues(
+					text,
+					pkg.packagePath,
+					installVariables(install),
+					install.packageFiles ?? []
+				);
+		}
+	}
+	return cache;
 }
 
 function deserializeDiscoveryCache(value: unknown): DiscoveryCache | null {
@@ -840,6 +890,7 @@ export function buildDiscoveryResponse(
 						: resolvedStatus;
 				const issues = [
 					...(packageConfig ? packageConfigIssueMessages(packageConfig) : []),
+					...(packageConfig?.editorIssues ?? []),
 					...(overlap
 						? ['Multiple versions are active on this build. Resolve the conflict in Configure.']
 						: []),
@@ -896,7 +947,7 @@ export function buildDiscoveryResponse(
 					stalePaths: packageConfig?.stalePaths ?? [],
 					missingPaths: packageConfig?.missingPaths ?? [],
 					origin: packageConfig?.origin ?? null,
-					issues,
+					issues: [...new Set(issues)],
 					note: packageConfig
 						? (issues[0] ??
 							(packageConfig.enabled
@@ -1033,9 +1084,19 @@ async function scanInstall(
 	}
 	const packages = options.skipPackages
 		? new Map<string, PackageConfig>()
-		: await readPackageConfigs(packageDirectories, identity.version, variables, gitCache, {
-				hconfigVariableNames: [...hconfigVariableNames, ...hconfigKnownVariableNames]
-			});
+		: await readPackageConfigs(
+				packageDirectories,
+				identity.version,
+				{
+					...variables,
+					houdini_version: identity.version + '.' + identity.build,
+					houdini_os: platformFromValue(variables.HOUDINI_OS).toLowerCase()
+				},
+				gitCache,
+				{
+					hconfigVariableNames: [...hconfigVariableNames, ...hconfigKnownVariableNames]
+				}
+			);
 	if (packages.size && [...packages.values()].some((packageConfig) => !packageConfig.valid)) {
 		health = health === 'error' ? health : 'warning';
 		diagnostics.push('One or more package JSON files could not be parsed.');
@@ -1107,6 +1168,8 @@ export async function readPackageConfigs(
 	gitCache: Map<string, Promise<GitMetadata | null>>,
 	options: PackageScanOptions = {}
 ): Promise<Map<string, PackageConfig>> {
+	const names: string[] = [];
+	const texts = new Map<string, string>();
 	const states = packageLoadStates(options.log ?? '');
 	const nativePaths = new Set(
 		['HOUDINI_PATH', 'HOUDINI_OTLSCAN_PATH', 'HOUDINI_TOOLBAR_PATH']
@@ -1125,6 +1188,7 @@ export async function readPackageConfigs(
 			)
 				continue;
 
+			names.push(entry.name);
 			const packagePath = path.join(directory, entry.name);
 
 			let signature: string | undefined;
@@ -1141,6 +1205,7 @@ export async function readPackageConfigs(
 					!options.pluginIds.has(prior.plugin.id)
 				)
 					continue;
+				texts.set(packagePath, raw);
 				const value: unknown = JSON.parse(raw);
 				if (!isRecord(value)) throw new Error('Package JSON root must be an object.');
 				parsed = value;
@@ -1334,6 +1399,11 @@ export async function readPackageConfigs(
 
 			packages.set(key, packageConfig);
 		}
+	}
+	for (const pkg of packages.values()) {
+		const text = texts.get(pkg.packagePath);
+		if (text !== undefined)
+			pkg.editorIssues = editorIssues(text, pkg.packagePath, variables, names);
 	}
 	return packages;
 }

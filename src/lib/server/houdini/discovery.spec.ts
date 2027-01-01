@@ -596,7 +596,12 @@ CUSTOM_HOUDINI_VAR := 'custom'
 		await mkdir(packagesDirectory, { recursive: true });
 		await writeFile(
 			path.join(packagesDirectory, 'MOPS.json'),
-			JSON.stringify({ version: 'v1.10.0', hpath: pluginDirectory }),
+			JSON.stringify({
+				version: 'v1.10.0',
+				hpath: pluginDirectory,
+				hpm: {},
+				requires: ['MOPS', 'Other']
+			}),
 			'utf8'
 		);
 
@@ -647,6 +652,15 @@ CUSTOM_HOUDINI_VAR := 'custom'
 
 		const refreshed = await scanHoudiniWorkspace({ stage: 'plugins' });
 		expect(refreshed.source).toBe('live');
+		expect(refreshed.targets[0].issues).toContain(
+			'This file contains legacy HPM metadata. New configs omit it.'
+		);
+		expect(refreshed.targets[0].issues).toContain(
+			'Required package Other was not found in the scan.'
+		);
+		expect(refreshed.targets[0].issues).not.toContain(
+			'Required package MOPS was not found in the scan.'
+		);
 		expect(refreshed.plugins.map((plugin) => plugin.id)).toEqual(['package:mops']);
 		expect(refreshed.stageScannedAt.plugins).toBeTruthy();
 		expect(refreshed.persistedAt).toBeTruthy();
