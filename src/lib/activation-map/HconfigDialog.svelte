@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Check, Copy, RefreshCw, Settings, X } from '@lucide/svelte';
 
-	import { hconfigIssue, hconfigReport } from './model';
+	import { hconfigReport } from './model';
 	import type { HoudiniInstall } from './types';
 	import { filterKeys, filterLabels, hconfigFilters } from '../settings/hconfig-settings.svelte';
 	let {
@@ -172,9 +172,18 @@
 						>
 						{#if report.hidden}<small>{report.hidden} filtered</small>{/if}
 					</summary><strong class="filters-title">Warning filters</strong>
-					<p>Skip these warnings in this dialog only. Reopening restores your Library settings.</p>
+					<p>
+						Count and highlight these warnings in this dialog only. Reopening restores your Library
+						settings.
+					</p>
 					{#each filterKeys as key (key)}
-						<label><input type="checkbox" bind:checked={filters[key]} />{filterLabels[key]}</label>
+						<label
+							><input
+								type="checkbox"
+								checked={!filters[key]}
+								onchange={(e) => (filters[key] = !e.currentTarget.checked)}
+							/>{filterLabels[key]}</label
+						>
 					{/each}
 				</details>
 				{#if isWorking}<p>Checking output…</p>{:else}
@@ -196,8 +205,8 @@
 			</aside>
 			<pre
 				class="hconfig-output">{#each formatted.split('\n') as line, index (index)}{@const issue =
-						hconfigIssue(line)}{index ? '\n' : ''}{#if issue}<span
-							class={issue.kind}
+						report.highlighted.get(index)}{index ? '\n' : ''}{#if issue !== undefined}<span
+							class={issue}
 							id={uid + '-line-' + index}>{line}</span
 						>{:else}{line}{/if}{/each}</pre>
 		</div>

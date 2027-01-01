@@ -31,6 +31,7 @@
 		<dialog open class="settings-dialog" aria-labelledby="settings-dialog-title">
 			<SettingsPanel
 				initialSection={settingsDialogState.section}
+				initialFilter={settingsDialogState.filter}
 				onClose={closeSettingsDialog}
 				onClearLocalData={clearLocalData}
 			/>

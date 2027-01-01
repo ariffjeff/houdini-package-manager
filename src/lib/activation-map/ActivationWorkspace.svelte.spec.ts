@@ -2250,7 +2250,8 @@ it('shows feedback while opening the hconfig directory', async () => {
 	const button = page.getByRole('button', { name: 'Open hconfig folder' });
 	await button.click();
 	await expect.element(button).toBeDisabled();
-	await expect.element(page.getByText('Opening folder…')).toBeVisible();
+	await expect.element(button).toHaveAttribute('aria-busy', 'true');
+	await expect.element(page.getByText('Opening folder…')).not.toBeInTheDocument();
 	await expect
 		.poll(() => pluginActionRequests.at(-1))
 		.toMatchObject({ action: 'open-path', path: discoveryResponse.installs[0].hconfig });
@@ -2313,13 +2314,16 @@ it('groups repeated hconfig issues and restores the global filters on reopen', a
 		.toBeVisible();
 	await expect
 		.element(dialog.getByText('WARNING: OCIO is already loaded'))
-		.toHaveStyle({ color: 'rgb(250, 204, 21)' });
+		.not.toHaveStyle({ color: 'rgb(250, 204, 21)' });
 	await expect
 		.element(dialog.getByText('ERROR: invalid value'))
 		.toHaveStyle({ color: 'rgb(255, 129, 129)' });
 	expect(dialog.element().querySelector('pre')?.textContent).toBe(log);
 	await issues.getByLabelText('Warning filters').click();
 	await issues.getByRole('checkbox', { name: /OCIO/ }).click();
+	await expect
+		.element(dialog.getByText('WARNING: OCIO is already loaded'))
+		.toHaveStyle({ color: 'rgb(250, 204, 21)' });
 	await expect.element(issues.getByText('3 warnings, 2 errors')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Close hconfig output' }).click();
 	await expect.element(page.getByText('2 warnings, 2 errors')).toBeVisible();

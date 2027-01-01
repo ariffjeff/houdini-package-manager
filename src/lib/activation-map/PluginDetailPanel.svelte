@@ -123,7 +123,7 @@
 		return path.replace(/[\\/][^\\/]+$/, '');
 	}
 	let openingPath = $state('');
-	async function openHconfigFolder(path: string) {
+	async function openFolder(path: string) {
 		openingPath = path;
 		try {
 			await Promise.all([
@@ -319,32 +319,42 @@
 	}
 </script>
 
+{#snippet pathButtons(label: string, path: string, folder = path)}
+	<button
+		type="button"
+		class="node-action-button icon-action-button"
+		aria-label={'Open ' + label + ' folder'}
+		data-tooltip="Open folder"
+		aria-busy={openingPath === path}
+		disabled={openingPath === path}
+		onclick={() => void openFolder(path)}
+	>
+		{#if openingPath === path}<LoaderCircle
+				size={16}
+				class="animate-spin motion-reduce:animate-none"
+			/>{:else}<FolderOpen size={16} />{/if}</button
+	>
+	<button
+		type="button"
+		class="node-action-button icon-action-button"
+		aria-label={label === 'hconfig' ? 'Copy hconfig folder' : 'Copy ' + label + ' path ' + path}
+		data-tooltip={failed === folder ? 'Copy failed' : 'Copy folder path'}
+		onclick={() => void copyPath(folder)}
+	>
+		{#if copied === folder}<Check
+				size={16}
+				aria-label="Copied"
+			/>{:else if failed === folder}<TriangleAlert size={16} aria-label="Copy failed" />{:else}<Copy
+				size={16}
+			/>{/if}</button
+	>
+{/snippet}
 {#snippet directoryRow(label: string, path: string)}
 	<div class="directory-row">
-		<button
-			type="button"
-			class="node-action-button icon-action-button"
-			aria-label={'Open ' + label + ' folder'}
-			data-tooltip="Open folder"
-			onclick={() => void onOpenInstallPath(path)}><FolderOpen size={16} /></button
-		>
-		<button
-			type="button"
-			class="path-fact"
-			title="Copy path"
-			aria-label={'Copy ' + label + ' path ' + path}
-			onclick={() => void copyPath(path)}
-		>
-			<span
-				>{label}
-				<span aria-live="polite"
-					>{copied === path ? 'Copied' : failed === path ? 'Copy failed' : ''}</span
-				></span
-			><code>{path}</code></button
-		>
+		{@render pathButtons(label, path)}
+		<div class="path-fact"><span>{label}</span><code>{path}</code></div>
 	</div>
 {/snippet}
-
 {#snippet rescanPluginConfigsButton(className = '')}
 	<button
 		type="button"
@@ -862,7 +872,12 @@
 									<div class="target-builds" aria-label="Install builds">
 										{#each variants as variant (variant.representativeInstall.id)}{#each installBuildLabels(variant.installs) as build (build)}
 												<span data-tooltip={`Build ${build}`}
-													><strong>{build}</strong> · {statusLabel(variant.target.status)}</span
+													>{#if variant.target.status === 'enabled'}<Check
+															size={13}
+															aria-label="Enabled"
+														/>{/if}<strong>{build}</strong
+													>{#if !['enabled', 'warning'].includes(variant.target.status)}
+														· {statusLabel(variant.target.status)}{/if}</span
 												>{/each}{/each}
 									</div>
 								</div>
@@ -1027,40 +1042,16 @@
 						type="button"
 						title="Warning count settings"
 						aria-label="Warning count settings"
-						onclick={() => openSettingsDialog('Library')}><Settings size={15} /></button
+						onclick={() => openSettingsDialog('Library', 'hconfig')}><Settings size={15} /></button
 					>
 					{#if warning}<TriangleAlert size={14} />{:else}<CircleCheck size={14} />{/if}<span
 						>{counts.warnings}
 						{counts.warnings === 1 ? 'warning' : 'warnings'}, {counts.errors}
 						{counts.errors === 1 ? 'error' : 'errors'}</span
 					>
-					<span class="folder-feedback" aria-live="polite"
-						>{#if openingPath === install.hconfig}<LoaderCircle
-								size={13}
-								class="animate-spin motion-reduce:animate-none"
-							/>Opening folder…{:else if copied === folder}Copied{:else if failed === folder}Copy
-							failed{/if}</span
-					>
 				</div>
 			</div>
-			<div class="directory-actions">
-				<button
-					type="button"
-					class="node-action-button icon-action-button"
-					aria-label="Open hconfig folder"
-					data-tooltip="Open folder"
-					aria-busy={openingPath === install.hconfig}
-					disabled={openingPath === install.hconfig}
-					onclick={() => void openHconfigFolder(install.hconfig)}><FolderOpen size={17} /></button
-				>
-				<button
-					type="button"
-					class="node-action-button icon-action-button"
-					aria-label="Copy hconfig folder"
-					data-tooltip="Copy folder path"
-					onclick={() => void copyPath(folder)}><Copy size={16} /></button
-				>
-			</div>
+			<div class="directory-actions">{@render pathButtons('hconfig', install.hconfig, folder)}</div>
 		</section>
 		<div class="target-heading">
 			<span>Plugin targets</span>
@@ -2238,6 +2229,9 @@
 		gap: 4px;
 	}
 	.target-builds span {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
 		position: relative;
 		padding: 2px 5px;
 		border: 1px solid rgba(211, 232, 225, 0.18);
@@ -2346,7 +2340,7 @@
 
 	.directory-row {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-columns: auto auto minmax(0, 1fr);
 		align-items: center;
 		gap: 0.6rem;
 		padding-bottom: 0.45rem;
@@ -2358,15 +2352,14 @@
 		background: none;
 		border: 0;
 		text-align: left;
-		cursor: copy;
+		user-select: text;
 		padding: 0.2rem;
 		min-width: 0;
 	}
 	.directory-row button:focus-visible {
 		outline: 2px solid var(--accent-orange);
 	}
-	.directory-row button:hover,
-	.path-fact:hover code {
+	.directory-row button:hover:not(:disabled) {
 		color: var(--text);
 		background: var(--hpm-hover-bg-strong);
 	}
@@ -2393,14 +2386,6 @@
 		background: none;
 		border: 0;
 		border-radius: 4px;
-	}
-	.folder-feedback {
-		margin-left: auto;
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		color: var(--text);
-		font-size: 0.7rem;
 	}
 	.directory-actions {
 		display: grid;
@@ -2429,7 +2414,7 @@
 	.directory-actions button:last-child {
 		border-radius: 0 0 6px 0;
 	}
-	.hconfig-summary button:hover:not(:disabled) {
+	.hconfig-summary button:not(.path-fact-link):hover:not(:disabled) {
 		background: var(--hpm-hover-bg-strong);
 	}
 	.hconfig-summary button:focus-visible {

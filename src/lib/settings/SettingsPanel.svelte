@@ -40,17 +40,23 @@
 
 	let {
 		initialSection = 'Library',
+		initialFilter = '',
 		onClose = null,
 		onActivitySettingsSaved = null,
 		onClearLocalData = null
 	}: {
 		initialSection?: Section;
+		initialFilter?: string;
 		onClose?: (() => void) | null;
 		onActivitySettingsSaved?: (() => void) | null;
 		onClearLocalData?:
 			((kind: HpmLocalDataKind | 'discovery-cache') => void | Promise<void>) | null;
 	} = $props();
 
+	let query = $derived(initialFilter);
+	function filterSection(node: HTMLElement) {
+		node.hidden = !(node.textContent ?? '').toLowerCase().includes(query.trim().toLowerCase());
+	}
 	let section = $derived(initialSection);
 	let savedStorage = $state<PackageSettings>(),
 		folder = $state(''),
@@ -82,6 +88,7 @@
 	}
 	function selectSection(next: Section) {
 		section = next;
+		query = '';
 		if (next === 'Configure') void loadStorage();
 	}
 	let activityHistoryRetention = $state(DEFAULT_ACTIVITY_HISTORY_RETENTION);
@@ -296,6 +303,12 @@
 	<main class="settings-main">
 		<div class="settings-intro">
 			<h1 id="settings-dialog-title">Settings</h1>
+			<input
+				type="search"
+				aria-label="Filter settings"
+				placeholder="Filter this section"
+				bind:value={query}
+			/>
 		</div>
 
 		<div class="preferences">
@@ -308,7 +321,7 @@
 			</nav>
 			<div class="settings-content">
 				{#if section === 'Configure'}
-					<section class="settings-section">
+					<section {@attach filterSection} class="settings-section">
 						<h2>Plugin storage</h2>
 						{#if loading}<p role="status">Loading storage preferences…</p>{/if}
 						{#if storageError}<p role="alert">{storageError}</p>{/if}
@@ -333,7 +346,11 @@
 							>{/if}
 					</section>
 				{:else if section === 'Library'}
-					<section class="settings-section" aria-labelledby="library-view-title">
+					<section
+						{@attach filterSection}
+						class="settings-section"
+						aria-labelledby="library-view-title"
+					>
 						<div class="section-heading">
 							<div>
 								<h2 id="library-view-title">Library view</h2>
@@ -372,25 +389,33 @@
 							</fieldset>
 						</div>
 					</section>
-					<section class="settings-section" aria-labelledby="hconfig-counts">
+					<section
+						{@attach filterSection}
+						class="settings-section"
+						aria-labelledby="hconfig-counts"
+					>
 						<div class="section-heading"><h2 id="hconfig-counts">hconfig warning counts</h2></div>
 						<div class="setting-control">
 							<p>
-								Choose which warnings to skip in Library counts and the issue list. Errors always
-								count. The full log includes every message.
+								Count and highlight the selected warnings. Errors always count. The full log
+								includes every message.
 							</p>
 							<div class="warning-options">
 								{#each filterKeys as key (key)}<label
 										><input
 											type="checkbox"
-											bind:checked={filters[key]}
-											onchange={handleLibraryViewChange}
+											checked={!filters[key]}
+											onchange={(event) => {
+												filters[key] = !event.currentTarget.checked;
+												handleLibraryViewChange();
+											}}
 										/>{filterLabels[key]}</label
 									>{/each}
 							</div>
 						</div>
 					</section>
 				{:else if section === 'Updates'}<section
+						{@attach filterSection}
 						class="settings-section updates-section"
 						aria-labelledby="hpm-updates-title"
 					>
@@ -407,6 +432,7 @@
 						</div>
 					</section>
 				{:else if section === 'Activity'}<section
+						{@attach filterSection}
 						class="settings-section"
 						aria-labelledby="activity-settings-title"
 					>
@@ -494,7 +520,11 @@
 							</div>
 						</div>
 					</section>
-				{:else}<section class="settings-section danger-section" aria-labelledby="local-data-title">
+				{:else}<section
+						{@attach filterSection}
+						class="settings-section danger-section"
+						aria-labelledby="local-data-title"
+					>
 						<div class="section-heading">
 							<div>
 								<h2 id="local-data-title">Cache and local data</h2>
@@ -676,6 +706,21 @@
 		font-weight: 500;
 		letter-spacing: 0;
 		line-height: 1;
+	}
+	.settings-intro input {
+		background: var(--surface);
+		border: 1px solid var(--line-strong);
+		color: var(--text);
+		padding: 0.55rem 0.8rem;
+		border-radius: 5px;
+		max-width: 100%;
+	}
+	.settings-content:not(:has(.settings-section:not([hidden])))::after {
+		content: 'No matching settings in this section';
+		color: var(--text-muted);
+	}
+	.settings-section:global([hidden]) {
+		display: none;
 	}
 	.settings-section {
 		padding: 24px;

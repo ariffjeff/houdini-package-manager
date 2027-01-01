@@ -98,6 +98,7 @@ export function hconfigReport(
 	installs: HoudiniInstall[],
 	filters = hconfigFilters
 ) {
+	const highlighted = new Map<number, string>();
 	const grouped = new Map<
 		string,
 		{ kind: 'warning' | 'error'; message: string; count: number; line: number }
@@ -110,17 +111,19 @@ export function hconfigReport(
 		if (!issue) return;
 		if (issue.kind === 'warning') {
 			if (ignoreWarning(issue.message, installs, filters)) {
+				highlighted.set(index, '');
 				hidden++;
 				return;
 			}
 			warnings++;
 		} else errors++;
+		highlighted.set(index, issue.kind);
 		const key = issue.kind + ':' + issue.message;
 		const previous = grouped.get(key);
 		if (previous) previous.count++;
 		else grouped.set(key, { ...issue, count: 1, line: index });
 	});
-	return { warnings, errors, hidden, issues: [...grouped.values()] };
+	return { warnings, errors, hidden, highlighted, issues: [...grouped.values()] };
 }
 export function hconfigCounts(
 	install: HoudiniInstall,

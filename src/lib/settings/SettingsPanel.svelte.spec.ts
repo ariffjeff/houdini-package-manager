@@ -97,12 +97,14 @@ describe('SettingsPanel HPM updates', () => {
 it('defaults to excluding all three warning categories and saves or reverts changes', async () => {
 	render(SettingsPanel);
 	const ocio = page.getByRole('checkbox', { name: /OCIO/ });
-	await expect.element(ocio).toBeChecked();
-	await expect.element(page.getByRole('checkbox', { name: /SideFX Labs/ })).toBeChecked();
-	await expect.element(page.getByRole('checkbox', { name: /no installed build/ })).toBeChecked();
+	await expect.element(ocio).not.toBeChecked();
+	await expect.element(page.getByRole('checkbox', { name: /SideFX Labs/ })).not.toBeChecked();
+	await expect
+		.element(page.getByRole('checkbox', { name: /no installed build/ }))
+		.not.toBeChecked();
 	await ocio.click();
 	await page.getByRole('button', { name: 'Revert changes' }).click();
-	await expect.element(ocio).toBeChecked();
+	await expect.element(ocio).not.toBeChecked();
 	await ocio.click();
 	await page.getByRole('button', { name: 'Save changes' }).click();
 	expect(JSON.parse(localStorage.getItem(HPM_STORAGE_KEYS.hconfigFilters)!)).toEqual({
@@ -112,5 +114,15 @@ it('defaults to excluding all three warning categories and saves or reverts chan
 	});
 	cleanup();
 	render(SettingsPanel);
-	await expect.element(ocio).not.toBeChecked();
+	await expect.element(ocio).toBeChecked();
+});
+
+it('filters the Library section for the hconfig shortcut and allows clearing the search', async () => {
+	render(SettingsPanel, { initialFilter: 'hconfig' });
+	const search = page.getByRole('searchbox', { name: 'Filter settings' });
+	await expect.element(search).toHaveValue('hconfig');
+	await expect.element(page.getByText('Library view', { exact: true })).not.toBeVisible();
+	await expect.element(page.getByRole('checkbox', { name: /OCIO/ })).toBeVisible();
+	await search.fill('');
+	await expect.element(page.getByText('Library view', { exact: true })).toBeVisible();
 });
