@@ -43,11 +43,15 @@ export async function runPluginAction(
 	}
 
 	const snapshot =
-		request.action === 'get-config' || request.action === 'open-config'
+		request.action === 'get-config' || request.action.startsWith('open-')
 			? await loadHoudiniDiscoverySnapshot()
 			: null;
 	const current =
-		snapshot ?? (await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] }));
+		snapshot?.plugins.some((p) => p.id === request.pluginId) &&
+		(request.action !== 'open-package-folder' ||
+			snapshot.installs.some((i) => i.id === request.installId))
+			? snapshot
+			: await scanHoudiniWorkspace({ stage: 'plugins', pluginIds: [request.pluginId] });
 	const plugin = current.plugins.find((candidate) => candidate.id === request.pluginId);
 	if (!plugin) throw new Error(`Plugin ${request.pluginId} was not found in the discovery scan.`);
 
@@ -383,6 +387,15 @@ export function safePackageFile(packageFile: string): string {
 	return packageFile;
 }
 
+// Navigation should use the same discovered paths as the visible Library.
+async function folderDiscovery(installId: string, pluginId?: string) {
+	const saved = await loadHoudiniDiscoverySnapshot();
+	if (saved?.installs.some((i) => i.id === installId)) return saved;
+	return scanHoudiniWorkspace(
+		pluginId ? { stage: 'plugins', pluginIds: [pluginId] } : { stage: 'installs' }
+	);
+}
+
 async function openInstallPath(
 	request: Extract<HoudiniPluginAction, { action: 'open-path' }>
 ): Promise<HoudiniPluginActionResponse> {
@@ -390,7 +403,7 @@ async function openInstallPath(
 		throw new Error('An install id is required.');
 	if (typeof request.path !== 'string' || !request.path.trim())
 		throw new Error('A path is required.');
-	const current = await scanHoudiniWorkspace({ stage: 'installs' });
+	const current = await folderDiscovery(request.installId);
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 	const allowedPaths = [
@@ -440,10 +453,7 @@ async function openHpmPluginFolder(
 		throw new Error('The plugin id cannot be used as an HPM folder name.');
 	}
 
-	const current = await scanHoudiniWorkspace({
-		stage: 'plugins',
-		pluginIds: [request.pluginId]
-	});
+	const current = await folderDiscovery(request.installId, request.pluginId);
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 	if (!install.userPreferences || !path.isAbsolute(install.userPreferences)) {
@@ -484,10 +494,7 @@ async function openInstallDestination(
 		throw new Error('A valid plugin destination action mode is required.');
 	}
 
-	const current = await scanHoudiniWorkspace({
-		stage: 'plugins',
-		pluginIds: [request.pluginId]
-	});
+	const current = await folderDiscovery(request.installId, request.pluginId);
 	const install = current.installs.find((candidate) => candidate.id === request.installId);
 	if (!install) throw new Error('The Houdini install was not found.');
 

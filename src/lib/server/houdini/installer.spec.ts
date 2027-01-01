@@ -125,7 +125,7 @@ it('opens an existing discovered source folder', async () => {
 	await writeFile(packagePath, '{"path":"C:/missing/AJTools","hpath":"$AJTOOLS"}\n', 'utf8');
 
 	const pluginId = 'package:ajtools';
-	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+	discoveryMocks.loadHoudiniDiscoverySnapshot.mockResolvedValueOnce({
 		installs: [],
 		plugins: [{ id: pluginId, name: 'AJTools', sources: [{ path: sourcePath, exists: true }] }],
 		targets: []
@@ -143,6 +143,7 @@ it('opens an existing discovered source folder', async () => {
 		sourcePath
 	});
 
+	expect(discoveryMocks.scanHoudiniWorkspace).not.toHaveBeenCalled();
 	expect(result.message).toBe('Opened AJTools source folder.');
 	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
@@ -483,7 +484,7 @@ it('opens the hconfig containing folder', async () => {
 	await writeFile(hconfigPath, '', 'utf8');
 
 	const installId = 'install:19.5';
-	discoveryMocks.scanHoudiniWorkspace.mockResolvedValue({
+	discoveryMocks.loadHoudiniDiscoverySnapshot.mockResolvedValueOnce({
 		installs: [
 			{
 				id: installId,
@@ -508,6 +509,7 @@ it('opens the hconfig containing folder', async () => {
 		path: hconfigPath
 	});
 
+	expect(discoveryMocks.scanHoudiniWorkspace).not.toHaveBeenCalled();
 	expect(result.message).toBe('Opened bin.');
 	expect(childProcessMocks.spawn).toHaveBeenCalledWith(
 		process.platform === 'win32' ? 'cmd.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open',
