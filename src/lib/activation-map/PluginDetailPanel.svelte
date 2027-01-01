@@ -2,6 +2,7 @@
 	import {
 		Check,
 		CircleCheck,
+		Package,
 		CloudDownload,
 		Archive,
 		Trash2,
@@ -12,8 +13,7 @@
 		FolderCode,
 		FolderHeart,
 		GitCommitHorizontal,
-		Globe,
-		GlobeOff,
+		X,
 		HardDriveDownload,
 		LoaderCircle,
 		RefreshCw,
@@ -24,12 +24,12 @@
 		Settings,
 		TriangleAlert
 	} from '@lucide/svelte';
-	import { hasTargetIssues } from '#lib/houdini/known-issues.ts';
+	import GithubLogo from '#lib/assets/GithubLogo.svelte';
+	import { hasTargetIssues, targetIssueMessages } from '#lib/houdini/known-issues.ts';
 	import type { InstallDialogState } from '#lib/plugin-install/types.ts';
 	import type { PluginSource, PluginRecord } from '#lib/houdini/types.ts';
 	import type { ActivationTarget, HoudiniInstall } from './types';
 	import {
-		installedVersionLabel,
 		installBuildLabels,
 		targetSeries,
 		githubTagUrl,
@@ -167,6 +167,20 @@
 		{ mode: 'recycle', label: 'Delete to Recycle Bin', icon: Trash2 }
 	] as const;
 	let series = $derived(targetSeries(pluginTargetGroups));
+	function working({ target }: PluginTargetGroup) {
+		return (
+			target.status === 'enabled' &&
+			target.enabled !== false &&
+			(!target.loadState || target.loadState === 'Loaded') &&
+			!hasTargetIssues(target) &&
+			!target.issues?.length
+		);
+	}
+	let workingCount = $derived(
+		new Set(pluginTargetGroups.filter(working).map((g) => g.target.packagePath)).size
+	);
+	const panelId = $props.id();
+
 	let installTargets = $derived(
 		selectedTargets.filter(
 			(target: ActivationTarget) =>
@@ -351,7 +365,7 @@
 {/snippet}
 {#snippet directoryRow(label: string, path: string)}
 	<div class="directory-row">
-		{@render pathButtons(label, path)}
+		<div class="paired">{@render pathButtons(label, path)}</div>
 		<div class="path-fact"><span>{label}</span><code>{path}</code></div>
 	</div>
 {/snippet}
@@ -385,7 +399,67 @@
 					<span class="node-author">{plugin.author}</span>
 				{/if}
 			</div>
+			<div class="remote-source-actions">
+				{#if plugin.repositoryUrl}
+					<button
+						type="button"
+						class="sync-button"
+						aria-label="Sync Git"
+						disabled={isScanActive || gitSyncState === 'working'}
+						data-tooltip="Sync git metadata"
+						onclick={(event) => {
+							stopActionPropagation(event);
+							void onSyncGit();
+						}}
+					>
+						<CloudDownload
+							class="detail-meta-icon"
+							size={22}
+							strokeWidth={1.8}
+							aria-hidden="true"
+						/>
+					</button>
+				{/if}
+				{#if pluginVersions.length}
+					{#if pluginUpdates.length}
+						<span class="new-version-note">
+							New:
+							{#if pluginGitSource?.availableVersions?.includes(pluginUpdates[0])}
+								<Tag size={13} strokeWidth={2} aria-hidden="true" />
+							{/if}
+							<span>{pluginUpdates[0]}</span>
+						</span>
+					{/if}
+					<button
+						type="button"
+						class="install-button"
+						aria-label={`Install or update ${plugin.name} in Configure page`}
+						disabled={installState === 'working' || remoteConfigureOpening}
+						onclick={() => void openRemoteConfigure()}
+						data-tooltip="Install or update in Configure page"
+					>
+						<HardDriveDownload class="install-icon" />
+						<Cog
+							class={remoteConfigureOpening
+								? 'configure-opening-icon install-icon'
+								: 'install-icon'}
+						/>
+					</button>
+				{/if}
+			</div>
 		</div>
+		{#if gitSyncMessage}
+			<p class={['git-sync-message', `is-${gitSyncState}`]} aria-live="polite">
+				{gitSyncMessage}
+			</p>
+		{/if}
+
+		{#if installMessage}
+			<p class={['install-message', `is-${installState}`]} aria-live="polite">
+				{installMessage}
+			</p>
+		{/if}
+
 		<div class="detail-meta">
 			{@render rescanPluginConfigsButton('detail-meta-item')}
 			{#if plugin.repositoryUrl}
@@ -397,48 +471,14 @@
 					aria-label="Open remote repository"
 					data-tooltip="Open remote repository"
 				>
-					<Globe class="detail-meta-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
-				</a>
-			{:else}
-				<span
-					class="detail-meta-item is-negative"
-					role="img"
-					aria-label="No remote repository"
-					data-tooltip="No remote repository"
-				>
-					<GlobeOff class="detail-meta-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
-				</span>
-			{/if}
+					<GithubLogo width={22} height={22} color="currentColor" aria-hidden="true" /></a
+				>{/if}
 			<span
-				class={['detail-meta-item version-control-meta', { 'is-negative': !pluginGitSource }]}
+				class="detail-meta-item working-count"
 				role="img"
-				aria-label={pluginGitSource
-					? `Version controlled${pluginGitSource.gitBranch ? `, ${pluginGitSource.gitBranch}` : ''}: ${installedVersionLabel(plugin)} branch`
-					: 'No version control'}
-				data-tooltip={pluginGitSource
-					? pluginGitSource.gitBranch
-						? `Version controlled, ${pluginGitSource.gitBranch} branch`
-						: 'Version controlled'
-					: 'No version control'}
+				aria-label={workingCount + (workingCount === 1 ? ' working config' : ' working configs')}
+				data-tooltip="Working configs"><Package size={19} />{workingCount}</span
 			>
-				<GitCommitHorizontal
-					class="detail-meta-icon"
-					size={22}
-					strokeWidth={1.8}
-					aria-hidden="true"
-				/>
-				{#if pluginGitSource && plugin.installedVersions?.length}
-					<span class="detail-meta-version-box">
-						{#if pluginGitSource.gitTag}
-							<Tag size={13} strokeWidth={2} aria-hidden="true" />
-						{/if}
-						<strong class="detail-meta-version">{installedVersionLabel(plugin)}</strong>
-					</span>
-				{/if}
-				{#if pluginGitSource?.gitBranch}
-					<span class="detail-meta-branch">{pluginGitSource.gitBranch}</span>
-				{/if}
-			</span>
 		</div>
 		{@const cards = localSourceCards(plugin.sources ?? [], pluginTargetGroups)}
 		{#if cards.length}
@@ -451,7 +491,7 @@
 					<strong class="panel-section-count">{cards.length}</strong>
 				</div>
 				<div class="target-list">
-					{#each cards as { source, configs } (source.path)}
+					{#each cards as { source, configs }, index (source.path)}
 						<div class="target-item target-item-actions source-item">
 							<div class="target-actions">
 								<div
@@ -485,9 +525,37 @@
 									{/if}
 									<strong>{source.version ?? 'Unversioned source'}</strong>
 								</div>
-								<small>{source.path}</small>{#if !source.exists}<strong class="missing-source"
-										>Folder missing</strong
-									>{/if}
+								<small>{source.path}</small>{#if !source.exists}
+									{@const popId = panelId + '-source-' + index}
+									<button
+										type="button"
+										class="missing-source"
+										popovertarget={popId}
+										aria-label={'Show source issues for ' + source.path}
+										title="Show source issues"><TriangleAlert size={17} /></button
+									>
+									<div
+										id={popId}
+										popover="auto"
+										class="source-issues"
+										role="dialog"
+										aria-label="Source issues"
+									>
+										<button
+											type="button"
+											popovertarget={popId}
+											popovertargetaction="hide"
+											aria-label="Close source issues"><X size={16} /></button
+										>
+										<strong>Folder missing</strong>
+										<p>{source.path}</p>
+										{#each configs as config (config.representativeInstall.id + config.target.packagePath)}
+											<strong>{config.target.packageFile}</strong>
+											{#each targetIssueMessages(config.target) as message (message)}<p>
+													{message}
+												</p>{/each}
+										{/each}
+									</div>{/if}
 								{#if source.exists}<details class="source-options">
 										<summary>Remove source…</summary>
 										<div class="source-actions">
@@ -517,7 +585,6 @@
 										class="source-target-versions"
 										aria-label={`Houdini configs pointing to ${source.path}`}
 									>
-										<span>Configs:</span>
 										{#each configs as sourceTarget (sourceTarget.representativeInstall.id + sourceTarget.target.packagePath)}
 											<button
 												type="button"
@@ -525,7 +592,17 @@
 												data-load={sourceTarget.inSearchPath === false
 													? undefined
 													: sourceTarget.target.loadState}
-												title={sourceTarget.target.packagePath ?? ''}
+												title={[
+													sourceTarget.target.packagePath ?? sourceTarget.target.packageFile,
+													sourceTarget.target.loadState ?? 'Unverified',
+													sourceTarget.inSearchPath === undefined
+														? ''
+														: sourceTarget.inSearchPath
+															? 'In search path'
+															: 'Outside search path'
+												]
+													.filter(Boolean)
+													.join(' · ')}
 												aria-label={`Edit ${plugin.name} config for Houdini ${sourceTarget.representativeInstall.version}`}
 												disabled={isScanActive || pluginActionState === 'working'}
 												onclick={() =>
@@ -534,14 +611,10 @@
 														sourceTarget.target
 													)}
 											>
-												{sourceTarget.installs.map((i) => i.version + '.' + i.build).join(', ')} · {sourceTarget
-													.target.packageFile} · {sourceTarget.target.loadState ??
-													'Unverified'}{sourceTarget.inSearchPath === undefined
-													? ''
-													: sourceTarget.inSearchPath
-														? ' · In search path'
-														: ' · Outside search path'}
-											</button>
+												{sourceTarget.installs
+													.map((i) => i.version + '.' + i.build)
+													.join(', ')}</button
+											>
 										{/each}
 									</div>
 								{/if}
@@ -550,86 +623,6 @@
 					{/each}
 				</div>
 			</section>
-		{/if}
-		{#if plugin.repositoryUrl || pluginVersions.length || installMessage}
-			<div class="panel-section plugin-actions">
-				<div class="panel-section-heading remote-source-heading m-0">
-					<div>
-						<h4 id="remote-sources-title">Remote Source</h4>
-						<p>Derived from /.git</p>
-					</div>
-				</div>
-				<div class="remote-source-block">
-					<div class="remote-source-actions">
-						{#if plugin.repositoryUrl}
-							<button
-								type="button"
-								class="sync-button"
-								aria-label="Sync Git"
-								disabled={isScanActive || gitSyncState === 'working'}
-								data-tooltip="Sync git metadata"
-								onclick={(event) => {
-									stopActionPropagation(event);
-									void onSyncGit();
-								}}
-							>
-								<CloudDownload
-									class="detail-meta-icon"
-									size={22}
-									strokeWidth={1.8}
-									aria-hidden="true"
-								/>
-							</button>
-							<a
-								class="source-button"
-								href={plugin.repositoryUrl}
-								aria-label="Open source"
-								target="_blank"
-								rel="external noopener noreferrer"
-								data-tooltip="Open remote repository"
-							>
-								<Globe class="detail-meta-icon" size={22} strokeWidth={1.8} aria-hidden="true" />
-							</a>
-						{/if}
-						{#if pluginVersions.length}
-							{#if pluginUpdates.length}
-								<span class="new-version-note">
-									New:
-									{#if pluginGitSource?.availableVersions?.includes(pluginUpdates[0])}
-										<Tag size={13} strokeWidth={2} aria-hidden="true" />
-									{/if}
-									<span>{pluginUpdates[0]}</span>
-								</span>
-							{/if}
-							<button
-								type="button"
-								class="install-button"
-								aria-label={`Install or update ${plugin.name} in Configure page`}
-								disabled={installState === 'working' || remoteConfigureOpening}
-								onclick={() => void openRemoteConfigure()}
-								data-tooltip="Install or update in Configure page"
-							>
-								<HardDriveDownload class="install-icon" />
-								<Cog
-									class={remoteConfigureOpening
-										? 'configure-opening-icon install-icon'
-										: 'install-icon'}
-								/>
-							</button>
-						{/if}
-					</div>
-					{#if gitSyncMessage}
-						<p class={['git-sync-message', `is-${gitSyncState}`]} aria-live="polite">
-							{gitSyncMessage}
-						</p>
-					{/if}
-				</div>
-				{#if installMessage}
-					<p class={['install-message', `is-${installState}`]} aria-live="polite">
-						{installMessage}
-					</p>
-				{/if}
-			</div>
 		{/if}
 		<section class="panel-section target-section" aria-labelledby="target-installs-title">
 			<div class="panel-section-heading">
@@ -645,7 +638,7 @@
 			<div class="target-list">
 				{#each series as row (row.version)}
 					<section class="series-card" aria-label={'Houdini ' + row.version + ' configs'}>
-						<h5>
+						<h5 class={{ unhealthy: !row.configs.some((variants) => variants.some(working)) }}>
 							Houdini {row.version}<span
 								>{row.configs.length} {row.configs.length === 1 ? 'config' : 'configs'}</span
 							>
@@ -866,17 +859,19 @@
 											{target.artifactVersion ?? 'Version unresolved'}
 										</span>
 									{/if}
-									{#if !sourcePaths.length}
-										<small class="target-plugin-location">No plugin source configured</small>
-									{/if}
 									<div class="target-builds" aria-label="Install builds">
 										{#each variants as variant (variant.representativeInstall.id)}{#each installBuildLabels(variant.installs) as build (build)}
-												<span data-tooltip={`Build ${build}`}
+												<span
+													class={{ missing: variant.target.status === 'missing' }}
+													data-tooltip={`Build ${build}`}
 													>{#if variant.target.status === 'enabled'}<Check
 															size={13}
 															aria-label="Enabled"
+														/>{:else if variant.target.status === 'missing'}<X
+															size={14}
+															aria-label="Missing"
 														/>{/if}<strong>{build}</strong
-													>{#if !['enabled', 'warning'].includes(variant.target.status)}
+													>{#if !['enabled', 'warning', 'missing'].includes(variant.target.status)}
 														· {statusLabel(variant.target.status)}{/if}</span
 												>{/each}{/each}
 									</div>
@@ -965,29 +960,14 @@
 		</div>
 	{:else if install}
 		<div class="install-detail-heading">
-			<div>
-				<h3>{install.label}</h3>
-			</div>
-			<div class="detail-heading-actions">
-				<button
-					type="button"
-					class="node-action-button icon-action-button plugin-rescan-button"
-					aria-busy={isInstallScanWorking}
-					aria-label={`Rescan ${install.label}`}
-					data-tooltip={`Rescan ${install.label}`}
-					disabled={isScanActive}
-					onclick={(event) => {
-						stopActionPropagation(event);
-						void onRescanInstall();
-					}}
-				>
-					<RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />
-				</button>
-			</div>
-		</div>
-		<div class="install-facts">
-			<div><span>Build {install.build}</span></div>
-			<div><span>{userInstallTargets.length} Packages</span></div>
+			<h3>{install.label}</h3>
+			<span class="build-number">Build {install.build}</span>
+			<span
+				class="package-count"
+				role="img"
+				aria-label={userInstallTargets.length + ' packages'}
+				title="User packages"><Package size={19} />{userInstallTargets.length}</span
+			>
 		</div>
 		<div class="path-facts">
 			{@render directoryRow('HFS', install.hfs)}{@render directoryRow(
@@ -1010,13 +990,6 @@
 				onRefresh={() => void refreshHconfigFromInstallScan()}
 			/>
 		{/if}
-		<div class="package-roots">
-			<span>Scanned package roots</span>
-			{#each install.packageRoots as root (root.path)}{@render directoryRow(
-					root.origin + ' package root',
-					root.path
-				)}{/each}
-		</div>
 		{@const counts = hconfigCounts(
 			install,
 			dialogHconfigOutput?.installId === install.id &&
@@ -1029,6 +1002,21 @@
 		{@const warning = !!(counts.warnings || counts.errors)}
 		{@const folder = directory(install.hconfig)}
 		<section class="hconfig-summary" aria-label="hconfig scan">
+			<button
+				type="button"
+				class="node-action-button icon-action-button plugin-rescan-button"
+				aria-busy={isInstallScanWorking}
+				aria-label={`Rescan ${install.label}`}
+				data-tooltip={`Rescan ${install.label}`}
+				disabled={isScanActive}
+				onclick={(event) => {
+					stopActionPropagation(event);
+					void onRescanInstall();
+				}}
+			>
+				<RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />
+			</button>
+			<div class="directory-actions">{@render pathButtons('hconfig', install.hconfig, folder)}</div>
 			<div class="hconfig-main">
 				<button
 					type="button"
@@ -1051,8 +1039,14 @@
 					>
 				</div>
 			</div>
-			<div class="directory-actions">{@render pathButtons('hconfig', install.hconfig, folder)}</div>
 		</section>
+		<div class="package-roots">
+			<span>Scanned package roots</span>
+			{#each install.packageRoots as root (root.path)}{@render directoryRow(
+					root.origin + ' package root',
+					root.path
+				)}{/each}
+		</div>
 		<div class="target-heading">
 			<span>Plugin targets</span>
 			<span>{userInstallTargets.length}</span>
@@ -1132,8 +1126,12 @@
 							<small class="target-config-file">{target.packageFile}</small>
 						</div>
 					</button>
+					{#if target.status === 'missing'}<span class="status-pill status-missing">Missing</span
+						>{:else if hasTargetIssues(target) || target.status === 'warning' || target.status === 'incompatible'}<span
+							class="status-pill status-warning">Review</span
+						>{/if}
 					<div
-						class="target-plugin-actions"
+						class="target-plugin-actions paired"
 						aria-label={`${targetPlugin?.name ?? target.pluginId} target actions`}
 					>
 						<button
@@ -1179,9 +1177,6 @@
 							<FolderHeart size={18} strokeWidth={1.8} aria-hidden="true" />
 						</button>
 					</div>
-					<span class={['status-pill', `status-${target.status}`]}
-						>{statusLabel(target.status)}</span
-					>
 				</div>
 			{/each}
 		</div>
@@ -1206,9 +1201,10 @@
 								<strong>{targetPlugin?.name}</strong>
 								<small>{target.packageFile} / {target.origin}</small>
 							</div>
-							<span class={['status-pill', `status-${target.status}`]}
-								>{statusLabel(target.status)}</span
-							>
+							{#if target.status !== 'enabled'}<span
+									class={['status-pill', `status-${target.status}`]}
+									>{statusLabel(target.status)}</span
+								>{/if}
 						</button>
 					{/each}
 				</div>
@@ -1251,12 +1247,6 @@
 		justify-content: space-between;
 		gap: 12px;
 		margin-bottom: 12px;
-	}
-
-	.detail-heading-actions {
-		display: flex;
-		align-items: flex-start;
-		gap: 6px;
 	}
 
 	.node-action-button.is-active {
@@ -1329,7 +1319,7 @@
 		color: inherit;
 	}
 
-	.detail-meta .version-control-meta {
+	.detail-meta .working-count {
 		width: auto;
 		min-width: 36px;
 	}
@@ -1362,39 +1352,6 @@
 	.detail-meta-item:hover::after {
 		opacity: 1;
 		transform: translateY(0);
-	}
-
-	.detail-meta-item.is-negative {
-		border-color: rgba(223, 109, 88, 0.4);
-		color: #df6d58;
-	}
-
-	.detail-meta-icon {
-		flex: 0 0 auto;
-	}
-
-	.detail-meta-version {
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 14px;
-		font-weight: 600;
-		line-height: 1;
-	}
-
-	.detail-meta-version-box {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 4px 6px;
-		border: 1px solid rgba(57, 155, 130, 0.3);
-		border-radius: 4px;
-		background: rgba(57, 155, 130, 0.08);
-	}
-
-	.detail-meta-branch {
-		color: var(--text-dim);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 12px;
-		line-height: 1;
 	}
 
 	.panel-section {
@@ -1456,12 +1413,6 @@
 	.source-list .target-item:first-child,
 	.target-section .target-item:first-child {
 		border-top-color: rgba(211, 232, 225, 0.18);
-	}
-
-	.plugin-actions {
-		display: flex;
-		flex-direction: column;
-		margin-bottom: 18px;
 	}
 
 	.node-action-row {
@@ -1637,39 +1588,14 @@
 		flex: 0 0 34px;
 	}
 
-	.remote-source-block {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 8px 16px;
-		padding-top: 2px;
-	}
-
-	.remote-source-heading {
-		align-items: flex-start;
-		flex-direction: column;
-	}
-
 	.remote-source-actions {
 		display: flex;
-		min-width: 0;
 		align-items: center;
-		justify-content: flex-start;
+		justify-content: flex-end;
+		flex-wrap: wrap;
 		gap: 6px;
-		white-space: nowrap;
+		margin-left: auto;
 	}
-
-	.remote-source-actions .source-button,
-	.remote-source-actions .sync-button {
-		white-space: nowrap;
-	}
-
-	.remote-source-block .git-sync-message {
-		grid-column: 1 / -1;
-		margin: 0;
-	}
-
-	.source-button,
 	.sync-button,
 	.install-button,
 	.cancel-button {
@@ -1709,8 +1635,6 @@
 		line-height: 1;
 	}
 
-	.source-button:hover,
-	.source-button:focus-visible,
 	.sync-button:hover,
 	.sync-button:focus-visible,
 	.install-button:hover,
@@ -1908,7 +1832,40 @@
 		gap: 10px;
 	}
 
+	.series-card h5.unhealthy {
+		background: color-mix(in srgb, var(--hpm-warning-text) 20%, var(--surface));
+		color: #ffda91;
+	}
+	.series-card h5.unhealthy span {
+		color: inherit;
+	}
+	.target-builds span.missing {
+		color: #ff8181;
+		border-color: currentColor;
+	}
+	.target-section .target-builds .missing strong {
+		color: inherit;
+	}
+	.source-issues {
+		margin: auto;
+		padding: 1rem;
+		width: min(28rem, 90vw);
+		background: var(--surface-raised);
+		color: var(--text);
+		border: 1px solid var(--line-strong);
+		border-radius: 8px;
+		overflow-wrap: anywhere;
+	}
+	.source-issues button {
+		float: right;
+		cursor: pointer;
+	}
+	.source-issues p {
+		margin: 0.45rem 0;
+	}
 	.missing-source {
+		cursor: pointer;
+		padding: 4px;
 		font-size: 0.8rem;
 		color: var(--hpm-warning-text);
 	}
@@ -1987,13 +1944,6 @@
 		margin-top: 7px;
 	}
 
-	.source-target-versions > span {
-		color: var(--text-muted);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 12px;
-		text-transform: uppercase;
-	}
-
 	.source-version-button:not([data-load='Loaded']) {
 		color: var(--text-muted);
 		border-color: var(--line);
@@ -2049,9 +1999,7 @@
 		font-size: 13px;
 		line-height: 1.2;
 	}
-	.series-card .target-install-label small {
-		margin: 0;
-	}
+
 	.file-actions,
 	.target-section .node-action-row,
 	.target-section .target-actions {
@@ -2209,13 +2157,6 @@
 		font-size: 12px;
 	}
 
-	.target-plugin-location {
-		max-width: min(42vw, 420px);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
 	.target-config-file {
 		max-width: min(42vw, 420px);
 		overflow: hidden;
@@ -2298,19 +2239,40 @@
 		background: rgba(223, 109, 88, 0.18);
 	}
 
-	.install-facts {
-		display: flex;
-		gap: 8px;
-		margin: 8px 0;
+	.package-count {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		color: var(--text-muted);
 	}
-
+	.build-number {
+		padding: 0.2rem 0.55rem;
+		border: 1px solid var(--line-strong);
+		border-radius: 999px;
+		color: var(--text-muted);
+		font-size: 0.8rem;
+	}
+	.paired {
+		display: flex;
+		gap: 0;
+	}
+	.paired button:first-child {
+		border-radius: 5px 0 0 5px;
+	}
+	.paired button:last-child {
+		border-radius: 0 5px 5px 0;
+		margin-left: -1px;
+	}
+	.paired button:is(:hover, :focus-visible) {
+		z-index: 1;
+	}
 	.install-detail-heading {
 		position: sticky;
 		top: 0;
 		z-index: 3;
 		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
+		align-items: center;
 		gap: 12px;
 		padding: 14px 0 10px;
 		background: var(--surface);
@@ -2318,17 +2280,6 @@
 
 	.install-detail-heading h3 {
 		margin-bottom: 0;
-	}
-
-	.install-facts div {
-		padding: 6px 10px;
-		border: 1px solid var(--line);
-		border-radius: 5px;
-	}
-
-	.install-facts span,
-	.install-facts strong {
-		display: block;
 	}
 
 	.path-facts {
@@ -2340,7 +2291,7 @@
 
 	.directory-row {
 		display: grid;
-		grid-template-columns: auto auto minmax(0, 1fr);
+		grid-template-columns: auto minmax(0, 1fr);
 		align-items: center;
 		gap: 0.6rem;
 		padding-bottom: 0.45rem;
@@ -2393,7 +2344,7 @@
 	}
 	.hconfig-summary {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 2.65rem;
+		grid-template-columns: 2.65rem 2.65rem minmax(0, 1fr);
 		margin-bottom: 1.2rem;
 		border: 1px solid var(--line-strong);
 		border-radius: 6px;
@@ -2408,11 +2359,15 @@
 		border-radius: 0;
 	}
 	.directory-actions button:first-child {
-		border-radius: 0 6px 0 0;
+		border-radius: 0;
 		border-bottom: 1px solid var(--line-strong);
 	}
-	.directory-actions button:last-child {
-		border-radius: 0 0 6px 0;
+	.hconfig-summary .plugin-rescan-button {
+		border-left: 0;
+		border-radius: 6px 0 0 6px;
+	}
+	.directory-actions {
+		border-right: 1px solid var(--line-strong);
 	}
 	.hconfig-summary button:not(.path-fact-link):hover:not(:disabled) {
 		background: var(--hpm-hover-bg-strong);
@@ -2451,42 +2406,29 @@
 		cursor: pointer;
 	}
 
-	.path-facts span,
-	.path-facts code,
-	.hconfig-summary code {
+	.path-fact span,
+	.path-fact-link span,
+	.package-roots > span {
 		font-family: 'Cascadia Code', 'Courier New', monospace;
-	}
-
-	.path-facts span {
-		color: var(--text-dim);
 		font-size: 12px;
-		letter-spacing: 0.05em;
 		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--text-dim);
 	}
-
-	.path-facts code,
-	.hconfig-summary code {
+	.path-fact code,
+	.path-fact-link code {
 		overflow-wrap: anywhere;
+		font-family: 'Cascadia Code', 'Courier New', monospace;
 		color: var(--text-muted);
-		font-size: 12px;
+		font-size: 14px;
 		line-height: 1.4;
 	}
-
 	.package-roots {
 		display: flex;
 		flex-direction: column;
-		gap: 5px;
-		margin: -18px 0 24px;
+		gap: 0.5rem;
+		margin-bottom: 1.4rem;
 	}
-
-	.package-roots > span {
-		color: var(--text-dim);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 12px;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-	}
-
 	.scan-result {
 		flex-wrap: wrap;
 		display: flex;
@@ -2499,17 +2441,6 @@
 	.scan-result.warning {
 		color: #facc15;
 	}
-	.install-facts span {
-		color: var(--text-dim);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 12px;
-		text-transform: uppercase;
-	}
-
-	.install-facts strong {
-		font-size: 12px;
-	}
-
 	.detail-empty {
 		display: flex;
 		min-height: 280px;

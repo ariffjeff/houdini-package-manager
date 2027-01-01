@@ -1299,7 +1299,7 @@ it('groups plugin targets that share a Houdini minor version', async () => {
 	await expect
 		.element(page.getByRole('status', { name: 'Houdini Installs: Ready', exact: true }))
 		.toBeInTheDocument();
-	await expect.element(page.getByRole('img', { name: /2 versions installed/ })).toBeInTheDocument();
+	await expect.element(page.getByRole('img', { name: '0 working configs' })).toBeInTheDocument();
 	await expect.element(page.getByText('455', { exact: true })).toBeInTheDocument();
 	await expect.element(page.getByText('456', { exact: true })).toBeInTheDocument();
 	await expect
@@ -1406,7 +1406,7 @@ describe('activation workspace', () => {
 			.getByRole('button', { name: 'Close target issue dialog' })
 			.click();
 		await expect
-			.element(page.getByRole('link', { name: 'Open source' }))
+			.element(page.getByRole('link', { name: 'Open remote repository' }))
 			.toHaveAttribute('href', 'https://github.com/toadstorm/MOPS');
 		await expect
 			.element(page.getByRole('button', { name: 'Install or update MOPS in Configure page' }))
@@ -1431,11 +1431,13 @@ describe('activation workspace', () => {
 		await expect
 			.element(page.getByText('C:/Users/test/Documents/houdini21.0', { exact: true }))
 			.toBeInTheDocument();
-		await expect.element(page.getByText('2 Packages', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('img', { name: '2 packages', exact: true }))
+			.toBeInTheDocument();
 		await expect.element(page.getByText('Plugin targets', { exact: true })).toBeInTheDocument();
 		await expect
-			.element(page.getByRole('complementary').getByText('2', { exact: true }))
-			.toBeInTheDocument();
+			.element(page.getByText('Plugin targets', { exact: true }).element().parentElement!)
+			.toHaveTextContent('2');
 		await expect
 			.element(page.getByRole('button', { name: 'Select MOPS plugin', exact: true }))
 			.toBeInTheDocument();
@@ -2329,4 +2331,41 @@ it('groups repeated hconfig issues and restores the global filters on reopen', a
 	await expect.element(page.getByText('2 warnings, 2 errors')).toBeVisible();
 	await open.click();
 	await expect.element(issues.getByText('2 warnings, 2 errors')).toBeVisible();
+});
+
+it('counts healthy config files once across builds and exposes missing source details', async () => {
+	const target = {
+		...discoveryResponse.targets[0],
+		usesLegacyPath: false,
+		note: '',
+		status: 'enabled' as const
+	};
+	const install = { ...discoveryResponse.installs[0], id: 'build2', build: '456' };
+	stubDiscovery({
+		...discoveryResponse,
+		installs: [...discoveryResponse.installs, install],
+		targets: [
+			target,
+			{ ...target, installId: install.id },
+			{
+				...target,
+				packagePath: 'C:/packages/Old.json',
+				packageFile: 'Old.json',
+				status: 'missing',
+				stalePaths: ['C:/old/MOPS'],
+				note: 'Cannot find old checkout'
+			}
+		]
+	} as typeof discoveryResponse);
+	await render(Page);
+	await expect.element(page.getByRole('img', { name: '1 working config' })).toBeVisible();
+	await expect
+		.element(page.getByRole('heading', { name: /Houdini 21.0.*configs/ }))
+		.not.toHaveClass(/unhealthy/);
+	await page.getByRole('button', { name: /Show source issues for C:.*old/ }).click();
+	await expect
+		.element(
+			page.getByRole('dialog', { name: 'Source issues' }).getByText('Cannot find old checkout')
+		)
+		.toBeVisible();
 });
