@@ -269,10 +269,12 @@
 				<span>Library</span>
 			</a>
 		{/if}
-		<div class="settings-heading">
-			<Settings size={18} strokeWidth={1.8} aria-hidden="true" />
-			<span>HPM preferences</span>
-		</div>
+		<input
+			type="search"
+			aria-label="Filter settings"
+			placeholder="Filter this section"
+			bind:value={query}
+		/>
 		<div class="settings-actions">
 			<button
 				type="button"
@@ -302,13 +304,12 @@
 
 	<main class="settings-main">
 		<div class="settings-intro">
+			<div class="settings-heading">
+				<Settings size={18} strokeWidth={1.8} aria-hidden="true" />
+				<span>HPM preferences</span>
+			</div>
+
 			<h1 id="settings-dialog-title">Settings</h1>
-			<input
-				type="search"
-				aria-label="Filter settings"
-				placeholder="Filter this section"
-				bind:value={query}
-			/>
 		</div>
 
 		<div class="preferences">
@@ -590,6 +591,12 @@
 		align-items: start;
 		min-height: 310px;
 	}
+	.settings-content {
+		display: grid;
+		gap: 1rem;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
+	}
 	.settings-content,
 	fieldset {
 		min-width: 0;
@@ -659,11 +666,12 @@
 		margin: 0 auto;
 	}
 	.settings-header {
-		display: flex;
+		display: grid;
+		grid-template-columns: 1fr minmax(12rem, 30%) 1fr;
 		align-items: center;
 		justify-content: space-between;
-		gap: 24px;
-		padding: 24px 0;
+		gap: 12px;
+		padding: 18px 0;
 		border-bottom: 1px solid var(--line);
 	}
 	.brand-link,
@@ -677,6 +685,7 @@
 		text-transform: uppercase;
 	}
 	.brand-link {
+		justify-self: start;
 		border: 0;
 		background: transparent;
 		color: var(--text);
@@ -707,7 +716,9 @@
 		letter-spacing: 0;
 		line-height: 1;
 	}
-	.settings-intro input {
+	.settings-header input {
+		width: 100%;
+		min-width: 0;
 		background: var(--surface);
 		border: 1px solid var(--line-strong);
 		color: var(--text);
@@ -906,6 +917,18 @@
 		justify-content: flex-end;
 		gap: 8px;
 		margin: 24px 0 20px;
+	}
+	@media (max-width: 850px) {
+		.settings-header {
+			grid-template-columns: auto 1fr;
+			gap: 12px;
+		}
+		.settings-header input {
+			grid-row: 2;
+			grid-column: 1/-1;
+			max-width: 24rem;
+			justify-self: center;
+		}
 	}
 	.settings-header .settings-actions {
 		margin: 0;
