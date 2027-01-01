@@ -7,6 +7,7 @@
 	import { isObject } from '../houdini/package-evaluation';
 	const dependencyId = $props.id();
 	import {
+		ArrowDownToLine,
 		FolderOpen,
 		LoaderCircle,
 		Plus,
@@ -738,7 +739,33 @@
 	function displayValue(value: unknown): string {
 		return jsonText(value).replace(/\s+/g, ' ').trim();
 	}
+	function jump(key: string) {
+		const panel = document.getElementById(dependencyId + '-panel-' + key);
+		if (!panel) return;
+		panel.focus({ preventScroll: true });
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		panel.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+		panel.animate(
+			[
+				{ outline: '2px solid var(--accent-orange)' },
+				{ outline: '2px solid var(--accent-orange)', offset: 0.62 },
+				{ outline: '2px solid transparent' }
+			],
+			{ duration: reduced ? 500 : 1400 }
+		);
+	}
 </script>
+
+{#snippet shortcut(key: string, active: boolean)}
+	<button
+		type="button"
+		class="jump"
+		disabled={!active || disabled}
+		aria-label={'Jump to ' + key}
+		title={active ? 'Jump to ' + key : 'Enable ' + key + ' to jump to it'}
+		onclick={() => jump(key)}><ArrowDownToLine size={14} /></button
+	>
+{/snippet}
 
 <div class="package-config-controls">
 	{#if controls.length}
@@ -746,38 +773,42 @@
 			<strong id="package-keyword-bank-title">Package keys</strong>
 			<span hidden id={dependencyId + '-modified'}>Modified</span>
 			<div class="package-config-keyword-grid">
-				<button
-					type="button"
-					class={[
-						'package-config-keyword',
-						{ 'is-active': pathGroupVisible && hasPathConfigValue() }
-					]}
-					title={standalone
-						? 'Add or remove the selected load path. Other environment variables are kept.'
-						: 'Choose where the plugin source is installed.'}
-					aria-label={standalone ? 'Top-level load paths' : 'Path: Choose plugin destination'}
-					aria-describedby={changed('path') ? dependencyId + '-modified' : undefined}
-					aria-pressed={pathGroupVisible}
-					{disabled}
-					onclick={togglePathControl}
-				>
-					{#if changed('path')}<span class="modified" title="modified"></span>{/if}Path
-				</button>
-				{#each controls as control (control.key)}
-					{@const present = hasConfigValue(control.key)}
+				<div class="keyword-pair">
 					<button
 						type="button"
-						class={['package-config-keyword', { 'is-active': present }]}
-						title={control.description}
-						aria-label={`${control.key}: ${control.description}`}
-						aria-describedby={changed(control.key) ? dependencyId + '-modified' : undefined}
-						aria-pressed={present}
+						class={[
+							'package-config-keyword',
+							{ 'is-active': pathGroupVisible && hasPathConfigValue() }
+						]}
+						title={standalone
+							? 'Add or remove the selected load path. Other environment variables are kept.'
+							: 'Choose where the plugin source is installed.'}
+						aria-label={standalone ? 'Top-level load paths' : 'Path: Choose plugin destination'}
+						aria-describedby={changed('path') ? dependencyId + '-modified' : undefined}
+						aria-pressed={pathGroupVisible}
 						{disabled}
-						onclick={() => toggleControl(control)}
+						onclick={togglePathControl}
 					>
-						{#if changed(control.key)}<span class="modified" title="modified"
-							></span>{/if}{control.key}
-					</button>
+						{#if changed('path')}<span class="modified" title="modified"></span>{/if}Path
+					</button>{@render shortcut('path', pathGroupVisible)}
+				</div>
+				{#each controls as control (control.key)}
+					{@const present = hasConfigValue(control.key)}
+					<div class="keyword-pair">
+						<button
+							type="button"
+							class={['package-config-keyword', { 'is-active': present }]}
+							title={control.description}
+							aria-label={`${control.key}: ${control.description}`}
+							aria-describedby={changed(control.key) ? dependencyId + '-modified' : undefined}
+							aria-pressed={present}
+							{disabled}
+							onclick={() => toggleControl(control)}
+						>
+							{#if changed(control.key)}<span class="modified" title="modified"
+								></span>{/if}{control.key}
+						</button>{@render shortcut(control.key, present)}
+					</div>
 				{/each}
 			</div>
 		</section>
@@ -789,7 +820,7 @@
 	<div class="package-config-card-list">
 		{#if standalone && pathGroupVisible && entries.length}
 			{@const entry = entries[0]}
-			<section class="package-config-card">
+			<section tabindex="-1" id={dependencyId + '-panel-path'} class="package-config-card">
 				<strong>Load path</strong>
 				<ChoiceButtons
 					label="Path package key"
@@ -833,6 +864,8 @@
 					'package-config-card package-config-path-card',
 					{ 'hpm-controller-highlight': highlightedControllerId === 'plugin-destination' }
 				]}
+				tabindex="-1"
+				id={dependencyId + '-panel-path'}
 				aria-labelledby="package-path-control-title"
 			>
 				<div class="package-config-card-heading">
@@ -1059,6 +1092,8 @@
 								(control.kind === 'environment' && highlightedControllerId === 'package-env')
 						}
 					]}
+					tabindex="-1"
+					id={dependencyId + '-panel-' + control.key}
 					aria-labelledby={`${control.key}-control-title`}
 					onpointerdown={(event) =>
 						control.kind === 'boolean' && !(standalone && control.key === 'enable')
@@ -1254,13 +1289,25 @@
 									Limit when this dependency applies. The package name stays separate from the
 									Houdini version.
 								</p>
-								<HoudiniCondition
-									{versions}
-									{disabled}
-									ready={!!item.trim()}
-									action={'Set ' + control.key + ' condition'}
-									onapply={(expr) => commitConfigValue(control.key, { [expr]: item.trim() })}
-								/>
+								{#if control.key === 'recommends'}
+									<details open>
+										<summary>Recommendation condition</summary>
+										<HoudiniCondition
+											{versions}
+											disabled={disabled || !item.trim()}
+											expression={condition}
+											live
+											onapply={(expr) =>
+												commitConfigValue(control.key, expr ? { [expr]: item } : item)}
+										/>
+									</details>
+								{:else}<HoudiniCondition
+										{versions}
+										{disabled}
+										ready={!!item.trim()}
+										action={'Set ' + control.key + ' condition'}
+										onapply={(expr) => commitConfigValue(control.key, { [expr]: item.trim() })}
+									/>{/if}
 							{:else if isSimpleStringListValue(currentValue)}
 								{#if dependency && standalone}<p class="package-config-hint">
 										A list applies to all builds. Use one package to set a condition.
@@ -1688,10 +1735,42 @@
 
 	.package-config-keyword-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
 		gap: 6px;
 	}
 
+	.keyword-pair {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 28px;
+		gap: 2px;
+	}
+	.jump {
+		display: grid;
+		place-items: center;
+		border-radius: 4px;
+		border: 1px solid var(--line);
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+	.jump:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.jump:hover:not(:disabled),
+	.jump:focus-visible {
+		border-color: var(--accent-orange);
+		color: var(--accent-orange);
+	}
+	.jump:active:not(:disabled) {
+		background: var(--hpm-hover-bg-strong);
+	}
+	.jump:focus-visible {
+		outline: 2px solid var(--accent-orange);
+	}
+	summary {
+		cursor: pointer;
+	}
 	.package-config-keyword {
 		min-width: 0;
 		padding: 7px 8px;

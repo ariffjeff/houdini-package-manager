@@ -415,13 +415,19 @@ it('offers the range tool immediately for recommends and keeps a manually entere
 	await page.getByRole('button', { name: 'Blank config' }).click();
 	const input = page.getByLabelText('Corrected package manifest JSON');
 	await input.fill('{"recommends":"","hpath":"$OLD"}');
-	await expect
-		.element(page.getByRole('button', { name: 'Set recommends condition' }))
-		.toBeDisabled();
+	await expect.element(page.getByRole('radio', { name: 'Linux' })).toBeDisabled();
 	await page.getByRole('button', { name: 'Choose package' }).click();
 	await page.getByRole('dialog').getByText('MOPS', { exact: true }).click();
 	await page.getByRole('button', { name: 'Only 21.0', exact: true }).click();
-	await page.getByRole('button', { name: 'Set recommends condition' }).click();
+	await page.getByRole('radio', { name: 'Linux' }).click();
+	expect(JSON.parse((input.element() as HTMLTextAreaElement).value).recommends).toEqual({
+		"houdini_version == '21.0' and houdini_os == 'linux'": 'MOPS'
+	});
+	await page.getByRole('radio', { name: 'Any OS' }).click();
+	await page.getByText('Recommendation condition').click();
+	await expect.element(page.getByLabelText('From', { exact: true })).not.toBeVisible();
+	await page.getByRole('button', { name: 'Jump to recommends' }).click();
+	expect(document.activeElement?.textContent).toContain('Recommendation condition');
 	await page.getByRole('button', { name: 'Choose load path' }).click();
 	await page.getByText('C:/plugins/example/MOPS/versions/v1', { exact: true }).click();
 	await expect
