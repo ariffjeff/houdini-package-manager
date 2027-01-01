@@ -982,6 +982,7 @@
 		</div>
 		{#if hconfigDialogOpen}
 			<HconfigDialog
+				installs={activationInstalls}
 				installLabel={install.label}
 				rawOutput={dialogHconfigOutput?.raw ?? null}
 				expandedOutput={dialogHconfigOutput?.expanded ?? null}

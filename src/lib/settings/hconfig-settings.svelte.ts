@@ -1,8 +1,8 @@
 import { HPM_STORAGE_KEYS } from './local-storage';
 export const filterLabels = {
-	ocio: 'OCIO is already loaded',
-	versions: 'Recommended Houdini version rules that no installed build matches',
-	labs: 'SideFX Labs is marked as disabled'
+	ocio: 'OCIO was already loaded',
+	versions: 'Version recommendations that no installed build satisfies',
+	labs: 'SideFX Labs is disabled'
 };
 export const filterKeys = Object.keys(filterLabels) as (keyof typeof filterLabels)[];
 const defaults = { ocio: true, versions: true, labs: true };

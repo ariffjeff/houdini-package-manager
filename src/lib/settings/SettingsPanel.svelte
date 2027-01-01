@@ -179,7 +179,7 @@
 		}
 		if (filtersChanged) {
 			saveHconfigFilters(filters);
-			savedChanges.push('Updated hconfig warning counts');
+			savedChanges.push('Updated hconfig warning filters');
 		}
 		savedLibraryView = persistDefaultLibraryView(localStorage, libraryViewDraft);
 		libraryViewDraft = savedLibraryView;
@@ -376,7 +376,8 @@
 						<div class="section-heading"><h2 id="hconfig-counts">hconfig warning counts</h2></div>
 						<div class="setting-control">
 							<p>
-								Exclude these warnings from Library counts. The full hconfig output stays available.
+								Choose which warnings to skip in Library counts and the issue list. Errors always
+								count. The full log includes every message.
 							</p>
 							<div class="warning-options">
 								{#each filterKeys as key (key)}<label

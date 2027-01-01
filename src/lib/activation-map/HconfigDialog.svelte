@@ -1,7 +1,11 @@
 <script lang="ts">
-	import { Check, Copy, RefreshCw, X } from '@lucide/svelte';
+	import { Check, Copy, RefreshCw, Settings, X } from '@lucide/svelte';
 
+	import { hconfigIssue, hconfigReport } from './model';
+	import type { HoudiniInstall } from './types';
+	import { filterKeys, filterLabels, hconfigFilters } from '../settings/hconfig-settings.svelte';
 	let {
+		installs,
 		installLabel,
 		rawOutput,
 		expandedOutput,
@@ -11,6 +15,7 @@
 		onClose,
 		onRefresh
 	}: {
+		installs: HoudiniInstall[];
 		installLabel: string;
 		rawOutput: string | null;
 		expandedOutput: string | null;
@@ -24,6 +29,13 @@
 	let isExpanded = $state(true);
 	let copyState = $state<'idle' | 'formatted' | 'raw'>('idle');
 	let displayedOutput = $derived(isExpanded && expandedOutput ? expandedOutput : rawOutput);
+	let filters = $state({ ...hconfigFilters });
+	let formatted = $derived(formatHconfigOutput(displayedOutput));
+	let report = $derived(hconfigReport(formatted, installs, filters));
+	const uid = $props.id();
+	function reveal(line: number) {
+		document.getElementById(uid + '-line-' + line)?.scrollIntoView({ block: 'center' });
+	}
 	let formattedCapturedAt = $derived(capturedAt ? new Date(capturedAt).toLocaleString() : null);
 	function formatHconfigOutput(output: string | null) {
 		if (!output) return output ?? '';
@@ -95,7 +107,7 @@
 						? 'Formatted output copied'
 						: 'Copy formatted output'}
 					disabled={isWorking || displayedOutput === null}
-					onclick={() => void copyHconfigOutput(formatHconfigOutput(displayedOutput), 'formatted')}
+					onclick={() => void copyHconfigOutput(formatted, 'formatted')}
 					onmouseenter={() => (copyState = 'idle')}
 				>
 					{#if copyState === 'formatted'}
@@ -148,7 +160,47 @@
 				<time datetime={capturedAt ?? undefined}>Captured {formattedCapturedAt}</time>
 			</p>
 		{/if}
-		<pre class="hconfig-output">{formatHconfigOutput(displayedOutput)}</pre>
+		<div class="log-layout">
+			<aside aria-label="hconfig issues">
+				<details>
+					<summary title="Warning filters" aria-label="Warning filters" class="summary"
+						><Settings size={16} />
+						<strong
+							>{report.warnings}
+							{report.warnings === 1 ? 'warning' : 'warnings'}, {report.errors}
+							{report.errors === 1 ? 'error' : 'errors'}</strong
+						>
+						{#if report.hidden}<small>{report.hidden} filtered</small>{/if}
+					</summary><strong class="filters-title">Warning filters</strong>
+					<p>Skip these warnings in this dialog only. Reopening restores your Library settings.</p>
+					{#each filterKeys as key (key)}
+						<label><input type="checkbox" bind:checked={filters[key]} />{filterLabels[key]}</label>
+					{/each}
+				</details>
+				{#if isWorking}<p>Checking output…</p>{:else}
+					{#each report.issues as issue (issue.line)}
+						<button
+							class="issue"
+							type="button"
+							title="Show first occurrence"
+							onclick={() => reveal(issue.line)}
+						>
+							<strong class={issue.kind}
+								>{issue.kind === 'error' ? 'Error' : 'Warning'}{issue.count > 1
+									? ' ×' + issue.count
+									: ''}</strong
+							>
+							<span>{issue.message}</span></button
+						>
+					{:else}<p>{report.hidden ? 'All warnings filtered' : 'No issues found'}</p>{/each}{/if}
+			</aside>
+			<pre
+				class="hconfig-output">{#each formatted.split('\n') as line, index (index)}{@const issue =
+						hconfigIssue(line)}{index ? '\n' : ''}{#if issue}<span
+							class={issue.kind}
+							id={uid + '-line-' + index}>{line}</span
+						>{:else}{line}{/if}{/each}</pre>
+		</div>
 	</dialog>
 </div>
 
@@ -178,7 +230,7 @@
 		z-index: 1;
 		display: flex;
 		box-sizing: border-box;
-		width: min(1040px, calc(100vw - 48px));
+		width: min(1300px, calc(100vw - 48px));
 		height: min(1100px, calc(100dvh - 48px));
 		min-width: 0;
 		max-width: 100%;
@@ -282,12 +334,104 @@
 		opacity: 0.45;
 	}
 
+	.log-layout {
+		display: grid;
+		grid-template-columns: clamp(225px, 23vw, 305px) minmax(0, 1fr);
+		gap: 1rem;
+		margin-top: 1rem;
+		min-height: 0;
+		flex: 1;
+		grid-template-rows: minmax(0, 1fr);
+	}
+	aside {
+		overflow: auto;
+		overflow-wrap: anywhere;
+		font-size: 13px;
+		color: var(--text);
+		padding-right: 0.5rem;
+	}
+	.summary {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+	aside p,
+	small {
+		color: var(--text-muted);
+	}
+	aside p {
+		margin: 0.6rem 0;
+	}
+	details {
+		margin: 0.65rem 0;
+		padding: 0.55rem;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+	}
+	summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+	.filters-title {
+		display: block;
+		margin-top: 0.75rem;
+	}
+	aside label {
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+		cursor: pointer;
+		margin-top: 0.5rem;
+	}
+	aside input {
+		accent-color: var(--accent-orange);
+	}
+	.issue {
+		display: grid;
+		gap: 0.2rem;
+		text-align: left;
+		background: none;
+		border: 0;
+		border-top: 1px solid var(--line);
+		padding: 0.6rem 0.3rem;
+		width: 100%;
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+		overflow-wrap: anywhere;
+	}
+	.issue:hover,
+	summary:hover {
+		background: var(--hpm-hover-bg-strong);
+	}
+	.issue:focus-visible,
+	summary:focus-visible {
+		outline: 2px solid var(--accent-orange);
+		outline-offset: -2px;
+	}
+	.issue:active {
+		filter: brightness(0.8);
+	}
+	.warning {
+		color: #facc15;
+	}
+	.error {
+		color: #ff8181;
+	}
+	@media (max-width: 740px) {
+		.log-layout {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 35%) minmax(0, 1fr);
+			gap: 0.5rem;
+		}
+	}
 	.hconfig-output {
 		flex: 1;
 		min-height: 0;
 		min-width: 0;
 		overflow-wrap: anywhere;
-		margin: 20px 0 0;
+		margin: 0;
 		overflow: auto;
 		padding: 12px;
 		border: 1px solid var(--line);

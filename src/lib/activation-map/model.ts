@@ -87,6 +87,41 @@ function ignoreWarning(
 		(i) => conditionMatches(rule, { houdini_version: i.version + '.' + i.build }) === false
 	);
 }
+export function hconfigIssue(line: string) {
+	const match = /^\s*(warning|error|fatal)\b\s*:?\s*(.*)$/i.exec(line);
+	if (!match) return;
+	const kind = match[1].toLowerCase() === 'warning' ? ('warning' as const) : ('error' as const);
+	return { kind, message: match[2].trim() || match[1] };
+}
+export function hconfigReport(
+	output: string,
+	installs: HoudiniInstall[],
+	filters = hconfigFilters
+) {
+	const grouped = new Map<
+		string,
+		{ kind: 'warning' | 'error'; message: string; count: number; line: number }
+	>();
+	let warnings = 0,
+		errors = 0,
+		hidden = 0;
+	output.split(/\r?\n/).forEach((line, index) => {
+		const issue = hconfigIssue(line);
+		if (!issue) return;
+		if (issue.kind === 'warning') {
+			if (ignoreWarning(issue.message, installs, filters)) {
+				hidden++;
+				return;
+			}
+			warnings++;
+		} else errors++;
+		const key = issue.kind + ':' + issue.message;
+		const previous = grouped.get(key);
+		if (previous) previous.count++;
+		else grouped.set(key, { ...issue, count: 1, line: index });
+	});
+	return { warnings, errors, hidden, issues: [...grouped.values()] };
+}
 export function hconfigCounts(
 	install: HoudiniInstall,
 	output = install.hconfigOutput,
@@ -98,11 +133,7 @@ export function hconfigCounts(
 		install.diagnostics
 			.filter((line) => !line.startsWith('One or more package JSON files'))
 			.join('\n');
-	const warnings = raw.split(/\r?\n/).filter((line) => {
-		const match = /^\s*warning\b\s*:?\s*(.*)$/i.exec(line);
-		return match && !ignoreWarning(match[1].trim(), installs, filters);
-	}).length;
-	const errors = raw.match(/^\s*(?:error|fatal)\b/gim)?.length ?? 0;
+	const { warnings, errors } = hconfigReport(raw, installs, filters);
 	return { warnings, errors: Math.max(errors, install.health === 'error' ? 1 : 0) };
 }
 function hconfigWarning(install: HoudiniInstall, installs: HoudiniInstall[]) {

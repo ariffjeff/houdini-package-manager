@@ -2290,3 +2290,39 @@ it('copies install paths separately from opening directories and hconfig output'
 		copy.mockRestore();
 	}
 });
+
+it('groups repeated hconfig issues and restores the global filters on reopen', async () => {
+	const log =
+		'WARNING: OCIO is already loaded\nWARNING: missing folder\nWarning: missing folder\nERROR: invalid value\nFATAL: cannot load';
+	stubDiscovery({
+		...discoveryResponse,
+		installs: discoveryResponse.installs.map((i) => ({ ...i, hconfigOutput: log }))
+	});
+	await render(Page);
+	await page
+		.getByRole('group', { name: /Houdini 21.0, / })
+		.first()
+		.click();
+	const open = page.getByRole('button', { name: /Show hconfig output/ });
+	await open.click();
+	const dialog = page.getByRole('dialog', { name: 'hconfig output' });
+	const issues = dialog.getByRole('complementary', { name: 'hconfig issues' });
+	await expect.element(issues.getByText('2 warnings, 2 errors')).toBeVisible();
+	await expect
+		.element(issues.getByRole('button', { name: /Warning ×2 missing folder/ }))
+		.toBeVisible();
+	await expect
+		.element(dialog.getByText('WARNING: OCIO is already loaded'))
+		.toHaveStyle({ color: 'rgb(250, 204, 21)' });
+	await expect
+		.element(dialog.getByText('ERROR: invalid value'))
+		.toHaveStyle({ color: 'rgb(255, 129, 129)' });
+	expect(dialog.element().querySelector('pre')?.textContent).toBe(log);
+	await issues.getByLabelText('Warning filters').click();
+	await issues.getByRole('checkbox', { name: /OCIO/ }).click();
+	await expect.element(issues.getByText('3 warnings, 2 errors')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close hconfig output' }).click();
+	await expect.element(page.getByText('2 warnings, 2 errors')).toBeVisible();
+	await open.click();
+	await expect.element(issues.getByText('2 warnings, 2 errors')).toBeVisible();
+});
