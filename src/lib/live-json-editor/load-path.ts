@@ -1,4 +1,4 @@
-import { isObject } from '../houdini/package-evaluation';
+import { isObject } from '../houdini/package-evaluation.js';
 type Config = Record<string, unknown>;
 export type LoadPath = {
 	key: 'path' | 'hpath' | 'HOUDINI_PATH';

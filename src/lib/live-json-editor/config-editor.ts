@@ -1,4 +1,4 @@
-import { evaluatePackage } from '../houdini/package-evaluation';
+import { evaluatePackage } from '../houdini/package-evaluation.js';
 import {
 	applyPackageConfigFixes,
 	findPathAliasLocationIssue,

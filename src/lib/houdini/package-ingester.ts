@@ -2,9 +2,9 @@ import {
 	applyPackageConfigFixes,
 	findPathAliasLocationIssue,
 	type PackagePathAlias
-} from './package-config-fixes';
-import { packageConfigIssues } from './known-issues';
-import { houdiniPackageConfigKeys } from './package-config-schema';
+} from './package-config-fixes.js';
+import { packageConfigIssues } from './known-issues.js';
+import { houdiniPackageConfigKeys } from './package-config-schema.js';
 import { applyEdits, modify, type FormattingOptions } from 'jsonc-parser';
 import type {
 	PackageConfigIssue,

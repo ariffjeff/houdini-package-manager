@@ -1,7 +1,7 @@
-import { loadPathEntries } from '../live-json-editor/load-path';
-import { type evaluatePackage, packageDependencies } from '../houdini/package-evaluation';
-import { findConfigErrorRanges } from '../live-json-editor/config-editor';
-import { type inspectPackageConfig } from '../houdini/package-ingester';
+import { loadPathEntries } from '../live-json-editor/load-path.js';
+import { type evaluatePackage, packageDependencies } from './package-evaluation.js';
+import { findConfigErrorRanges } from '../live-json-editor/config-editor.js';
+import { type inspectPackageConfig } from './package-ingester.js';
 export const legacyMetadataIssue = 'This file contains legacy HPM metadata. New configs omit it.';
 export function diagnose(
 	text: string,
