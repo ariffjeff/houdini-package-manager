@@ -2,7 +2,7 @@
 	import { openSettingsDialog, settingsDialogState } from '../settings/settings-dialog.svelte';
 	import { slide } from 'svelte/transition';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { onMount, type Snippet } from 'svelte';
+	import { onDestroy, onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import {
@@ -81,7 +81,17 @@
 		showRepo = $state(false);
 	let applying = $state<string[]>([]);
 	let checking = $state(false);
+	const loadingVersions = new SvelteMap<string, { choice: Choice; controller: AbortController }>();
+	const versionErrors = new SvelteMap<string, string>();
+	let switching = $derived(loadingVersions.get(active)?.choice);
+	onDestroy(() => {
+		for (const request of loadingVersions.values()) request.controller.abort();
+		loadingVersions.clear();
+	});
 	function draftStatus(entry: PackageDraft) {
+		if (loadingVersions.has(entry.id))
+			return { busy: true, count: 0, label: loadingVersions.get(entry.id)?.choice.label };
+
 		if (applying.includes(entry.id))
 			return { busy: true, count: 0, label: checking ? 'Checking…' : 'Applying…' };
 		const changed =
@@ -316,7 +326,7 @@
 		error = '';
 		message = '';
 	}
-	function add(input: Partial<PackageDraft> = {}) {
+	function add(input: Partial<PackageDraft> = {}, focus = true) {
 		const next: PackageDraft = {
 			file: 'Package.json',
 			name: 'New config',
@@ -327,9 +337,14 @@
 			id: crypto.randomUUID()
 		};
 		drafts.push(next);
-		select(next.id);
+		if (focus) select(next.id);
 	}
 	function removeDrafts(ids: string[]) {
+		for (const id of ids) {
+			loadingVersions.get(id)?.controller.abort();
+			loadingVersions.delete(id);
+			versionErrors.delete(id);
+		}
 		const index = drafts.findIndex((d) => d.id === active);
 		drafts = drafts.filter((d) => !ids.includes(d.id));
 		if (ids.includes(active)) {
@@ -390,7 +405,7 @@
 			return text;
 		}
 	}
-	function prepare(r: Revision, previous?: PackageDraft) {
+	function prepare(r: Revision, previous?: PackageDraft, focus = true) {
 		const name = r.repository.split('/').at(-1) ?? 'Plugin';
 		const file = name + '-' + r.ref.replace(/[^a-z0-9_.-]/gi, '-') + '.json';
 		const change = {
@@ -406,37 +421,57 @@
 			Object.assign(previous, change, {
 				file: previous.revision?.ref === r.ref ? previous.file : change.file
 			});
-		else add(change);
+		else add(change, focus);
 	}
-	async function start(
-		manifest?: string,
-		previous?: PackageDraft,
-		local?: StoredVersion,
-		version?: Choice,
-		linkedRepo?: string
-	) {
-		if (
-			previous &&
-			previous.text !== previous.original &&
-			!window.confirm('Replace this draft’s edits with a fresh manifest?')
-		)
-			return;
-		const loaded = await workspace({
+	function canReplace(d: PackageDraft) {
+		return (
+			d.text === d.original || window.confirm('Replace this draft’s edits with a fresh manifest?')
+		);
+	}
+	async function switchVersion(d: PackageDraft, url: string, choice: Choice) {
+		const last = loadingVersions.get(d.id);
+		if (!last && !d.source && !canReplace(d)) return;
+		last?.controller.abort();
+		const controller = new AbortController();
+		loadingVersions.set(d.id, { choice, controller });
+		versionErrors.delete(d.id);
+		pending = undefined;
+		try {
+			const { revision } = await workspace(
+				{
+					action: 'revision',
+					repository: url,
+					ref: choice.value,
+					commit: choice.hash,
+					root: d.revision?.root
+				},
+				controller.signal
+			);
+			if (controller.signal.aborted) return;
+			if (!revision) throw Error('No manifest was returned for this version.');
+			prepare(revision, d.source ? undefined : d, active === d.id && !storage && !showRepo);
+		} catch (e) {
+			if (!controller.signal.aborted)
+				versionErrors.set(d.id, e instanceof Error ? e.message : String(e));
+		} finally {
+			if (loadingVersions.get(d.id)?.controller === controller) loadingVersions.delete(d.id);
+		}
+	}
+	async function start(manifest?: string, previous?: PackageDraft, local?: StoredVersion) {
+		if (previous && !canReplace(previous)) return;
+		const { revision } = await workspace({
 			action: 'revision',
-			repository: linkedRepo ?? previous?.revision?.repository ?? local?.repository ?? repository,
-			ref: version?.value ?? previous?.revision?.ref ?? ref,
-			root: previous?.revision?.root ?? (linkedRepo ? undefined : destination.trim() || undefined),
+			repository: previous?.revision?.repository ?? local?.repository ?? repository,
+			ref: previous?.revision?.ref ?? ref,
+			root: previous?.revision?.root ?? (destination.trim() || undefined),
 			manifest,
-			commit: version
-				? version.hash
-				: (previous?.revision?.commit ?? (!local ? repoHash || undefined : undefined)),
+			commit: previous?.revision?.commit ?? (!local ? repoHash || undefined : undefined),
 			local:
-				local?.directory ??
-				(previous?.revision?.local && !version ? previous.revision.directory : undefined)
+				local?.directory ?? (previous?.revision?.local ? previous.revision.directory : undefined)
 		});
-		if (loaded.revision) {
-			prepare(loaded.revision, previous);
-			if (!previous && !local && !linkedRepo && queuedId) unstage(queuedId);
+		if (revision) {
+			prepare(revision, previous);
+			if (!previous && !local && queuedId) unstage(queuedId);
 		}
 	}
 	async function chooseStarter(d: PackageDraft, file?: string) {
@@ -453,7 +488,7 @@
 		d.starterPath = file;
 	}
 	async function apply(list: PackageDraft[], checkedDigest?: string) {
-		if (writing || busy || !list.length) return;
+		if (writing || busy || !list.length || list.some((d) => loadingVersions.has(d.id))) return;
 		const batch = $state.snapshot(list);
 		applying = batch.map((d) => d.id);
 		pending = undefined;
@@ -673,12 +708,12 @@
 				><Settings />Configure settings</button
 			>
 			{#if drafts.length > 1 && !confirmation && !storage && !showRepo}<button
-					disabled={!!busy || writing}
+					disabled={!!busy || writing || loadingVersions.size > 0}
 					onclick={() => apply(drafts)}>Apply all ({drafts.length})</button
 				>{/if}
 			{#if draft && !storage && !confirmation}<button
 					class="primary"
-					disabled={!!busy || writing}
+					disabled={!!busy || writing || !!switching}
 					onclick={() => apply([draft!])}
 					>{#if readStatus?.().messages.length}<CircleAlert
 							aria-label="Config has issues"
@@ -686,7 +721,7 @@
 				>{/if}
 		</div>
 	</header>
-	{#if healthPanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render healthPanel()}{/if}
+	{#if !switching && healthPanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render healthPanel()}{/if}
 	{#if confirmation && !storage}
 		{@const checked = confirmation}
 		{#if checked.issues.length}
@@ -793,7 +828,7 @@
 							</div>
 						{/each}
 					{/if}
-					{#if issuePanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render issuePanel()}{/if}
+					{#if !switching && issuePanel && draft && !storage && !draft.remove && !draft.downloadOnly}{@render issuePanel()}{/if}
 				</aside>
 				<fieldset class="main" disabled={locked} aria-busy={locked}>
 					{#if storage}
@@ -917,22 +952,27 @@
 							<section class="panel">
 								<div class="heading">
 									<h2>
-										{d.remove
-											? 'Remove'
-											: d.source
-												? 'Edit config'
-												: d.revision
-													? d.name +
-														' · ' +
-														(/^[0-9a-f]{40}$/i.test(d.revision.ref)
-															? d.revision.ref.slice(0, 12)
-															: d.revision.ref)
-													: 'Create config'}
+										{switching
+											? d.name + ' · ' + switching.label
+											: d.remove
+												? 'Remove'
+												: d.source
+													? 'Edit config'
+													: d.revision
+														? d.name +
+															' · ' +
+															(/^[0-9a-f]{40}$/i.test(d.revision.ref)
+																? d.revision.ref.slice(0, 12)
+																: d.revision.ref)
+														: 'Create config'}
 									</h2>
 									<div class="actions">
 										{#if !d.remove}
-											<button aria-label="Duplicate" title="Duplicate" onclick={() => duplicate(d)}
-												><Copy /></button
+											<button
+												disabled={!!switching}
+												aria-label="Duplicate"
+												title="Duplicate"
+												onclick={() => duplicate(d)}><Copy /></button
 											>
 										{/if}
 										<button
@@ -949,7 +989,11 @@
 								</div>
 								<div class="setup">
 									<div class="setup-fields">
-										{#if d.source}
+										{#if switching}<div class="loading-details">
+												<LoaderCircle class="animate-spin motion-reduce:animate-none" /><strong
+													>{switching.label}</strong
+												>
+											</div>{:else if d.source}
 											<code>{d.source}</code>
 											{#if url}<a class="repo" href={url} target="_blank" rel="noopener noreferrer"
 													>Open GitHub ↗</a
@@ -1042,22 +1086,16 @@
 											title="GitHub versions"
 											inline
 											manual
-											selected={d.revision?.ref ?? source?.resolvedVersion ?? ''}
+											selected={switching?.value ??
+												d.revision?.ref ??
+												source?.resolvedVersion ??
+												''}
 											items={options([
 												...(d.revision ? [d.revision.ref] : []),
 												...(linked?.availableVersions ?? [])
 											])}
 											load={() => refs(url)}
-											onchoose={(item) =>
-												job('Loading ' + item.value, () =>
-													start(
-														undefined,
-														d.source ? undefined : d,
-														undefined,
-														item,
-														d.source ? url : undefined
-													)
-												)}
+											onchoose={(item) => void switchVersion(d, url, item)}
 										/>
 									{/if}
 									{#if !d.downloadOnly && !d.remove}
@@ -1121,9 +1159,16 @@
 									><button onclick={() => add()}>Create config</button>
 								</div>
 							</section>{/each}{/if}
+					{#if switching && !storage && !showRepo}
+						<div class="loading-editor" role="status" aria-label="Loading version config">
+							<LoaderCircle class="animate-spin motion-reduce:animate-none" />
+						</div>
+					{:else if !storage && !showRepo && versionErrors.has(active)}<p role="alert" class="warn">
+							{versionErrors.get(active)}
+						</p>{/if}
 					{#each drafts as d (d.id)}{#if !d.remove && !d.downloadOnly}
 							{@const builds = affected(d)}<PackageEditor
-								visible={d.id === active && !storage && !showRepo}
+								visible={!switching && d.id === active && !storage && !showRepo}
 								draftId={d.id}
 								activation={d.activation}
 								scopes={d.scopes}
@@ -1153,6 +1198,24 @@
 </div>
 
 <style>
+	.loading-editor,
+	.loading-details {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.6rem;
+		color: var(--text-muted);
+		overflow-wrap: anywhere;
+	}
+	.loading-editor {
+		min-height: 16rem;
+	}
+	.loading-editor :global(svg) {
+		color: var(--accent-orange);
+		width: 4.5rem;
+		height: 4.5rem;
+		stroke-width: 1.3;
+	}
 	.workspace {
 		width: 100%;
 		max-width: 1750px;

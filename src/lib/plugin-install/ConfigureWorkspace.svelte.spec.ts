@@ -278,7 +278,8 @@ it('opens the recommended pinned draft from Discover, links its repository and s
 		.element(page.getByRole('button', { name: /Fix shelves/ }))
 		.toHaveAttribute('aria-pressed', 'true');
 	expect(api).toHaveBeenCalledWith(
-		expect.objectContaining({ action: 'revision', ref: '4'.repeat(40), commit: '4'.repeat(40) })
+		expect.objectContaining({ action: 'revision', ref: '4'.repeat(40), commit: '4'.repeat(40) }),
+		expect.any(AbortSignal)
 	);
 	await expect.element(page.getByRole('button', { name: 'Use existing config' })).toBeVisible();
 	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
@@ -742,4 +743,41 @@ it('selects the newest installed series numerically on a blank draft', async () 
 	await expect
 		.element(page.getByRole('button', { name: '21.0', exact: true }))
 		.toHaveAttribute('aria-pressed', 'false');
+});
+
+it('keeps version choices and targets interactive while ignoring late responses', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: /Open config/ }).click();
+	await page.getByRole('button', { name: /MOPS\.json/ }).click();
+	const tag = page.getByRole('button', { name: /Tag v2/ });
+	await tag.click();
+	const branch = page.getByRole('button', { name: /Branch main/ });
+	await expect.element(branch).toBeVisible();
+	let finish!: (result: unknown) => void;
+	api.mockImplementationOnce(
+		() =>
+			new Promise((resolve) => {
+				finish = resolve;
+			})
+	);
+	await branch.click();
+	await expect.element(branch).toHaveAttribute('aria-pressed', 'true');
+	await expect.element(page.getByRole('status', { name: 'Loading version config' })).toBeVisible();
+	await expect.element(page.getByRole('button', { name: 'Apply changes' })).toBeDisabled();
+	await expect.element(page.getByRole('button', { name: 'Blank config' })).toBeEnabled();
+	await page.getByRole('button', { name: '21.0.559', exact: true }).click();
+	await page.getByRole('button', { name: /Fix shelves/ }).click();
+	await expect
+		.element(page.getByLabelText('Corrected package manifest JSON'))
+		.toHaveValue('{"hpath":"$MOPS"}');
+	finish({ revision: { text: '{}', ref: 'main' } });
+	await expect
+		.element(page.getByRole('button', { name: /Fix shelves/ }))
+		.toHaveAttribute('aria-pressed', 'true');
+	await expect
+		.element(page.getByRole('button', { name: '21.0.559', exact: true }))
+		.toHaveAttribute('aria-pressed', 'true');
+	await expect
+		.element(page.getByLabelText('Corrected package manifest JSON'))
+		.toHaveValue('{"hpath":"$MOPS"}');
 });

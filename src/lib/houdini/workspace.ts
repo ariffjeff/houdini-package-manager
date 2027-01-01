@@ -92,9 +92,13 @@ export type WorkspaceResponse = {
 	discovery?: HoudiniDiscoveryResponse;
 	message?: string;
 };
-export async function workspace(request: WorkspaceRequest): Promise<WorkspaceResponse> {
+export async function workspace(
+	request: WorkspaceRequest,
+	signal?: AbortSignal
+): Promise<WorkspaceResponse> {
 	const response = await fetch('/__hpm/houdini/workspace', {
 		method: 'POST',
+		signal,
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(request)
 	});
