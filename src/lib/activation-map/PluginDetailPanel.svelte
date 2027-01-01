@@ -19,7 +19,9 @@
 		RefreshCw,
 		Square,
 		Tag,
-		Terminal,
+		FolderOpen,
+		Copy,
+		Settings,
 		TriangleAlert
 	} from '@lucide/svelte';
 	import { hasTargetIssues } from '#lib/houdini/known-issues.ts';
@@ -39,6 +41,7 @@
 	} from './plugin-detail';
 	import { hconfigCounts, isOfficialPlugin, statusLabel } from './model';
 	import { runHoudiniPluginAction } from '#lib/houdini/client.ts';
+	import { openSettingsDialog } from '../settings/settings-dialog.svelte';
 	import HconfigDialog from './HconfigDialog.svelte';
 
 	let {
@@ -101,6 +104,24 @@
 		onHconfigEvent: (event: { status: 'success' | 'error' | 'cancelled'; detail: string }) => void;
 	} = $props();
 
+	let copied = $state(''),
+		failed = $state('');
+	async function copyPath(path: string) {
+		copied = failed = '';
+		try {
+			await navigator.clipboard.writeText(path);
+			copied = path;
+		} catch {
+			failed = path;
+		}
+		setTimeout(() => {
+			if (copied === path) copied = '';
+			if (failed === path) failed = '';
+		}, 1800);
+	}
+	function directory(path: string) {
+		return path.replace(/[\\/][^\\/]+$/, '');
+	}
 	let openingPath = $state('');
 	async function openHconfigFolder(path: string) {
 		openingPath = path;
@@ -297,6 +318,32 @@
 		hconfigFreshForOpen = false;
 	}
 </script>
+
+{#snippet directoryRow(label: string, path: string)}
+	<div class="directory-row">
+		<button
+			type="button"
+			class="node-action-button icon-action-button"
+			aria-label={'Open ' + label + ' folder'}
+			data-tooltip="Open folder"
+			onclick={() => void onOpenInstallPath(path)}><FolderOpen size={16} /></button
+		>
+		<button
+			type="button"
+			class="path-fact"
+			title="Copy path"
+			aria-label={'Copy ' + label + ' path ' + path}
+			onclick={() => void copyPath(path)}
+		>
+			<span
+				>{label}
+				<span aria-live="polite"
+					>{copied === path ? 'Copied' : failed === path ? 'Copy failed' : ''}</span
+				></span
+			><code>{path}</code></button
+		>
+	</div>
+{/snippet}
 
 {#snippet rescanPluginConfigsButton(className = '')}
 	<button
@@ -928,16 +975,10 @@
 			<div><span>{userInstallTargets.length} Packages</span></div>
 		</div>
 		<div class="path-facts">
-			<button type="button" class="path-fact" onclick={() => void onOpenInstallPath(install.hfs)}>
-				<span>HFS</span><code>{install.hfs}</code>
-			</button>
-			<button
-				type="button"
-				class="path-fact"
-				onclick={() => void onOpenInstallPath(install.userPreferences)}
-			>
-				<span>User preferences</span><code>{install.userPreferences}</code>
-			</button>
+			{@render directoryRow('HFS', install.hfs)}{@render directoryRow(
+				'User preferences',
+				install.userPreferences
+			)}
 		</div>
 		{#if hconfigDialogOpen}
 			<HconfigDialog
@@ -955,15 +996,10 @@
 		{/if}
 		<div class="package-roots">
 			<span>Scanned package roots</span>
-			{#each install.packageRoots as root (root.path)}
-				<button
-					type="button"
-					class="package-root-path"
-					onclick={() => void onOpenInstallPath(root.path)}
-				>
-					{root.origin}: {root.path}
-				</button>
-			{/each}
+			{#each install.packageRoots as root (root.path)}{@render directoryRow(
+					root.origin + ' package root',
+					root.path
+				)}{/each}
 		</div>
 		{@const counts = hconfigCounts(
 			install,
@@ -975,37 +1011,55 @@
 			activationInstalls
 		)}
 		{@const warning = !!(counts.warnings || counts.errors)}
+		{@const folder = directory(install.hconfig)}
 		<section class="hconfig-summary" aria-label="hconfig scan">
-			<button
-				type="button"
-				class="path-fact-link"
-				aria-busy={openingPath === install.hconfig}
-				disabled={openingPath === install.hconfig}
-				onclick={() => void openHconfigFolder(install.hconfig)}
-			>
-				<span aria-live="polite"
-					>{#if openingPath === install.hconfig}<LoaderCircle
-							size={14}
-							class="animate-spin motion-reduce:animate-none"
-						/> Opening folder…{:else}hconfig{/if}</span
-				><code>{install.hconfig}</code>
-				<span class={['scan-result', { warning }]}
-					>{#if warning}<TriangleAlert size={14} />{:else}<CircleCheck
-							size={14}
-						/>{/if}{counts.warnings}
-					{counts.warnings === 1 ? 'warning' : 'warnings'}, {counts.errors}
-					{counts.errors === 1 ? 'error' : 'errors'}</span
+			<div class="hconfig-main">
+				<button
+					type="button"
+					class="path-fact-link"
+					aria-label={'Show hconfig output for ' + install.label}
+					onclick={openHconfigDialog}><span>hconfig</span><code>{install.hconfig}</code></button
 				>
-			</button>
-			<button
-				type="button"
-				class="node-action-button icon-action-button"
-				aria-label={`Run hconfig for ${install.label}`}
-				data-tooltip="Run hconfig"
-				onclick={openHconfigDialog}
-			>
-				<Terminal size={16} strokeWidth={1.8} aria-hidden="true" />
-			</button>
+				<div class={['scan-result', { warning }]}>
+					<button
+						class="count-settings"
+						type="button"
+						title="Warning count settings"
+						aria-label="Warning count settings"
+						onclick={() => openSettingsDialog('Library')}><Settings size={15} /></button
+					>
+					{#if warning}<TriangleAlert size={14} />{:else}<CircleCheck size={14} />{/if}<span
+						>{counts.warnings}
+						{counts.warnings === 1 ? 'warning' : 'warnings'}, {counts.errors}
+						{counts.errors === 1 ? 'error' : 'errors'}</span
+					>
+					<span class="folder-feedback" aria-live="polite"
+						>{#if openingPath === install.hconfig}<LoaderCircle
+								size={13}
+								class="animate-spin motion-reduce:animate-none"
+							/>Opening folder…{:else if copied === folder}Copied{:else if failed === folder}Copy
+							failed{/if}</span
+					>
+				</div>
+			</div>
+			<div class="directory-actions">
+				<button
+					type="button"
+					class="node-action-button icon-action-button"
+					aria-label="Open hconfig folder"
+					data-tooltip="Open folder"
+					aria-busy={openingPath === install.hconfig}
+					disabled={openingPath === install.hconfig}
+					onclick={() => void openHconfigFolder(install.hconfig)}><FolderOpen size={17} /></button
+				>
+				<button
+					type="button"
+					class="node-action-button icon-action-button"
+					aria-label="Copy hconfig folder"
+					data-tooltip="Copy folder path"
+					onclick={() => void copyPath(folder)}><Copy size={16} /></button
+				>
+			</div>
 		</section>
 		<div class="target-heading">
 			<span>Plugin targets</span>
@@ -1825,7 +1879,7 @@
 		font-size: 0.8rem;
 	}
 	.series-card .target-item {
-		padding: 0.7rem;
+		padding: 0.34rem 0.6rem;
 	}
 	.target-install-label strong {
 		overflow-wrap: anywhere;
@@ -1984,40 +2038,58 @@
 	}
 
 	.target-section .target-item-actions {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 0.55rem;
-		align-items: center;
-	}
-	.target-primary-actions {
-		grid-column: 1/-1;
-		grid-row: 2;
-	}
-	.file-actions {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.target-status-actions {
-		grid-column: 2;
-		grid-row: 1;
-	}
-	.target-section .node-action-row {
-		gap: 6px;
+		flex-flow: row wrap;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 5px;
 	}
 	.target-install-label {
+		order: -1;
+		flex: 1 1 17rem;
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
 		min-width: 0;
-		flex: 1 1 auto;
-		overflow: hidden;
+		gap: 4px 7px;
 	}
-
+	.series-card .target-install-label strong {
+		font-size: 13px;
+		line-height: 1.2;
+	}
+	.series-card .target-install-label small {
+		margin: 0;
+	}
+	.file-actions,
+	.target-section .node-action-row,
+	.target-section .target-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		align-items: center;
+	}
+	.target-section .target-primary-actions {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.target-section .node-action-button {
+		height: 29px;
+		min-height: 29px;
+		width: 29px;
+		flex: 0 0 29px;
+	}
+	.target-section .node-action-button :global(svg) {
+		width: 17px;
+		height: 17px;
+	}
 	.target-plugin-version {
 		display: inline-flex;
 		position: relative;
 		align-items: center;
 		gap: 5px;
-		margin-top: 7px;
-		padding: 4px 7px;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		padding: 2px 5px;
 		border: 1px solid rgba(211, 155, 56, 0.4);
 		border-radius: 4px;
 		background: rgba(211, 155, 56, 0.09);
@@ -2162,13 +2234,11 @@
 	.target-builds {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 5px;
-		margin-top: 5px;
+		gap: 4px;
 	}
-
 	.target-builds span {
 		position: relative;
-		padding: 4px 7px;
+		padding: 2px 5px;
 		border: 1px solid rgba(211, 232, 225, 0.18);
 		border-radius: 999px;
 		background: rgba(211, 232, 225, 0.08);
@@ -2273,32 +2343,71 @@
 		margin-bottom: 28px;
 	}
 
-	.path-facts div,
-	.path-fact {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding-bottom: 8px;
+	.directory-row {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 0.6rem;
+		padding-bottom: 0.45rem;
 		border-bottom: 1px solid var(--line);
 	}
-
 	.path-fact {
-		width: 100%;
-		align-items: flex-start;
-		padding: 0 0 8px;
-		border-top: 0;
-		border-right: 0;
-		border-left: 0;
-		background: transparent;
-		color: inherit;
-		font: inherit;
+		display: grid;
+		gap: 0.15rem;
+		background: none;
+		border: 0;
 		text-align: left;
-		cursor: pointer;
+		cursor: copy;
+		padding: 0.2rem;
+		min-width: 0;
 	}
-
+	.directory-row button:focus-visible {
+		outline: 2px solid var(--accent-orange);
+	}
+	.directory-row button:hover,
+	.path-fact:hover code {
+		color: var(--text);
+		background: var(--hpm-hover-bg-strong);
+	}
+	.hconfig-main {
+		position: relative;
+		min-width: 0;
+		padding: 0.65rem;
+	}
+	.path-fact-link::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.hconfig-main:has(.path-fact-link:hover) {
+		background: var(--hpm-hover-bg-strong);
+	}
+	.count-settings {
+		position: relative;
+		display: grid;
+		place-items: center;
+		color: var(--text-muted);
+		padding: 0.2rem;
+		cursor: pointer;
+		background: none;
+		border: 0;
+		border-radius: 4px;
+	}
+	.folder-feedback {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--text);
+		font-size: 0.7rem;
+	}
+	.directory-actions {
+		display: grid;
+		grid-template-rows: 1fr 1fr;
+	}
 	.hconfig-summary {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 3.25rem;
+		grid-template-columns: minmax(0, 1fr) 2.65rem;
 		margin-bottom: 1.2rem;
 		border: 1px solid var(--line-strong);
 		border-radius: 6px;
@@ -2310,13 +2419,16 @@
 		place-items: center;
 		border: 0;
 		border-left: 1px solid var(--line-strong);
-		border-radius: 0 6px 6px 0;
+		border-radius: 0;
 	}
-	.hconfig-summary .path-fact-link {
-		padding: 0.7rem;
-		border-radius: 6px 0 0 6px;
+	.directory-actions button:first-child {
+		border-radius: 0 6px 0 0;
+		border-bottom: 1px solid var(--line-strong);
 	}
-	.hconfig-summary button:hover {
+	.directory-actions button:last-child {
+		border-radius: 0 0 6px 0;
+	}
+	.hconfig-summary button:hover:not(:disabled) {
 		background: var(--hpm-hover-bg-strong);
 	}
 	.hconfig-summary button:focus-visible {
@@ -2351,36 +2463,6 @@
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
-	}
-
-	.path-fact-link:hover,
-	.path-fact-link:focus-visible {
-		color: var(--text);
-		outline: none;
-	}
-
-	.path-fact:hover,
-	.path-fact:focus-visible,
-	.package-root-path:hover,
-	.package-root-path:focus-visible {
-		border-color: #399b82;
-		background: rgba(57, 155, 130, 0.1);
-		color: var(--text);
-		outline: none;
-	}
-
-	.path-fact:hover code,
-	.path-fact:focus-visible code,
-	.path-fact-link:hover code,
-	.path-fact-link:focus-visible code,
-	.package-root-path:hover,
-	.package-root-path:focus-visible {
-		color: #8de0c5;
-	}
-
-	.path-fact:active code,
-	.package-root-path:active {
-		color: #2f7a61;
 	}
 
 	.path-facts span,
@@ -2419,23 +2501,8 @@
 		text-transform: uppercase;
 	}
 
-	.package-root-path {
-		overflow-wrap: anywhere;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--text-dim);
-		font-family: 'Cascadia Code', 'Courier New', monospace;
-		font-size: 12px;
-		line-height: 1.4;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background-color 120ms ease,
-			color 120ms ease;
-	}
-
 	.scan-result {
+		flex-wrap: wrap;
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;

@@ -2247,7 +2247,7 @@ it('shows feedback while opening the hconfig directory', async () => {
 		.first()
 		.click();
 	holdPluginAction = true;
-	const button = page.getByRole('button', { name: /hconfig.exe/ });
+	const button = page.getByRole('button', { name: 'Open hconfig folder' });
 	await button.click();
 	await expect.element(button).toBeDisabled();
 	await expect.element(page.getByText('Opening folder…')).toBeVisible();
@@ -2256,4 +2256,37 @@ it('shows feedback while opening the hconfig directory', async () => {
 		.toMatchObject({ action: 'open-path', path: discoveryResponse.installs[0].hconfig });
 	releasePluginAction?.();
 	await expect.element(button).toBeEnabled();
+});
+
+it('copies install paths separately from opening directories and hconfig output', async () => {
+	stubDiscovery({
+		...discoveryResponse,
+		installs: discoveryResponse.installs.map((i) => ({ ...i, hconfigOutput: 'Test log' }))
+	});
+	const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+	try {
+		await render(Page);
+		await page
+			.getByRole('group', { name: /Houdini 21.0, / })
+			.first()
+			.click();
+		for (const [label, path] of [
+			['HFS', 'C:/Program Files/Side Effects Software/Houdini 21.0.455'],
+			['User preferences', 'C:/Users/test/Documents/houdini21.0'],
+			['user package root', 'C:/Users/test/Documents/houdini21.0/packages'],
+			['hconfig folder', 'C:/Program Files/Side Effects Software/Houdini 21.0.455/bin']
+		]) {
+			await page.getByRole('button', { name: 'Copy ' + label }).click();
+			expect(copy).toHaveBeenLastCalledWith(path);
+		}
+		expect(pluginActionRequests).toEqual([]);
+		await page.getByRole('button', { name: 'Open HFS folder' }).click();
+		await expect
+			.poll(() => pluginActionRequests.at(-1))
+			.toMatchObject({ action: 'open-path', path: discoveryResponse.installs[0].hfs });
+		await page.getByRole('button', { name: /Show hconfig output/ }).click();
+		await expect.element(page.getByRole('dialog', { name: 'hconfig output' })).toBeVisible();
+	} finally {
+		copy.mockRestore();
+	}
 });
