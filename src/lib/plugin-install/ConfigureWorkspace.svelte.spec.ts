@@ -107,7 +107,7 @@ it('warns before changing another config and invalidates confirmation on further
 	await page.getByRole('button', { name: /Browse/ }).click();
 	await expect.element(page.getByLabelText('Custom plugin folder')).toHaveValue('D:/Plugins');
 	await page.getByRole('button', { name: 'Configure revision' }).click();
-	await expect.element(page.getByText('Choose your starting config')).toBeVisible();
+	await expect.element(page.getByRole('button', { name: 'Use existing config' })).toBeVisible();
 	expect(api).toHaveBeenCalledWith(
 		expect.objectContaining({
 			action: 'revision',
@@ -116,8 +116,9 @@ it('warns before changing another config and invalidates confirmation on further
 			root: 'D:/Plugins'
 		})
 	);
-	await page.getByRole('button', { name: 'Version manifest' }).click();
-	await page.getByRole('button', { name: '21.0', exact: true }).click();
+	await expect
+		.element(page.getByRole('button', { name: '21.0', exact: true }))
+		.toHaveAttribute('aria-pressed', 'true');
 	await page.getByRole('button', { name: '21.0.559', exact: true }).click();
 	await expect
 		.element(page.getByRole('button', { name: '21.0', exact: true }))
@@ -258,7 +259,7 @@ it('opens the recommended pinned draft from Discover, links its repository and s
 	pluginDiscoveryState.installQueue = [candidate];
 	pluginDiscoveryState.installCandidate = candidate;
 	render(ConfigureWorkspace);
-	await expect.element(page.getByRole('button', { name: 'Change version · v2' })).toBeVisible();
+	await expect.element(page.getByRole('heading', { name: 'GitHub versions' })).toBeVisible();
 	expect(api).toHaveBeenCalledWith(
 		expect.objectContaining({ action: 'revision', ref: 'v2', commit: '2'.repeat(40) })
 	);
@@ -267,15 +268,19 @@ it('opens the recommended pinned draft from Discover, links its repository and s
 	await expect
 		.element(page.getByRole('link', { name: /Open GitHub/ }))
 		.toHaveAttribute('href', repo);
-	await page.getByRole('button', { name: /Change version/ }).click();
+	await expect
+		.element(page.getByRole('button', { name: /Tag v2/ }))
+		.toHaveAttribute('aria-pressed', 'true');
 	await page.getByRole('button', { name: 'Commit', exact: true }).click();
 	await page.getByRole('searchbox').fill('shelves');
 	await page.getByText('Fix shelves').click();
-	await expect.element(page.getByRole('button', { name: /Change version · 444444/ })).toBeVisible();
+	await expect
+		.element(page.getByRole('button', { name: /Fix shelves/ }))
+		.toHaveAttribute('aria-pressed', 'true');
 	expect(api).toHaveBeenCalledWith(
 		expect.objectContaining({ action: 'revision', ref: '4'.repeat(40), commit: '4'.repeat(40) })
 	);
-	await expect.element(page.getByText('Choose your starting config')).toBeVisible();
+	await expect.element(page.getByRole('button', { name: 'Use existing config' })).toBeVisible();
 	expect(api.mock.calls.some(([r]) => r.action === 'apply')).toBe(false);
 });
 it('retains issue counts on inactive drafts and explains a version string in recommends', async () => {
@@ -697,4 +702,44 @@ it('keeps Conditional open when Any OS removes the last restriction', async () =
 	).toEqual({ enable: true });
 	await mode.getByRole('button', { name: 'Enabled' }).click();
 	await expect.element(conditional).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('starts a separate version from a linked config and optionally carries local edits into its manifest', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: /Open config/ }).click();
+	await page.getByRole('button', { name: /MOPS\.json/ }).click();
+	const editor = page.getByLabelText('Corrected package manifest JSON');
+	await editor.fill('{"enable":false,"hpath":"$CUSTOM"}');
+	await page.getByRole('button', { name: /Tag v2/ }).click();
+	await expect.element(editor).toHaveValue('{"hpath":"$MOPS"}');
+	await page.getByRole('button', { name: 'Use existing config' }).click();
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: /MOPS\.json/ })
+		.click();
+	await expect
+		.poll(() => JSON.parse((editor.element() as HTMLTextAreaElement).value).enable)
+		.toBe(false);
+	await page.getByRole('button', { name: /MOPS\.json/ }).click();
+	await expect.element(editor).toHaveValue('{"enable":false,"hpath":"$CUSTOM"}');
+});
+it('selects the newest installed series numerically on a blank draft', async () => {
+	api.mockResolvedValueOnce({
+		discovery: {
+			...data,
+			installs: [
+				{ ...installs[0], id: 'old', version: '9.5' },
+				...installs,
+				{ ...installs[1], id: 'new', version: '21.5' }
+			]
+		}
+	});
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	await expect
+		.element(page.getByRole('button', { name: '21.5', exact: true }))
+		.toHaveAttribute('aria-pressed', 'true');
+	await expect
+		.element(page.getByRole('button', { name: '21.0', exact: true }))
+		.toHaveAttribute('aria-pressed', 'false');
 });

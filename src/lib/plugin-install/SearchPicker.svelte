@@ -10,20 +10,22 @@
 
 <script lang="ts">
 	import { Search, FolderOpen, ChevronDown, X, Check } from '@lucide/svelte';
-	import { tick } from 'svelte';
+	import { tick, onMount } from 'svelte';
 	let {
 		title,
-		trigger,
+		trigger = title,
 		items = [],
 		selected = '',
 		disabled = false,
 		load,
+		inline = false,
 		manual = false,
 		compact = false,
 		onchoose
 	}: {
 		title: string;
-		trigger: string;
+		inline?: boolean;
+		trigger?: string;
 		items?: Choice[];
 		selected?: string;
 		disabled?: boolean;
@@ -33,7 +35,7 @@
 		onchoose: (item: Choice) => void;
 	} = $props();
 	const id = $props.id();
-	let dialog: HTMLDialogElement, input: HTMLInputElement;
+	let dialog: HTMLDialogElement | undefined, input: HTMLInputElement;
 	let search = $state(''),
 		group = $state(''),
 		loading = $state(false),
@@ -51,6 +53,9 @@
 	});
 	let opened = $state(false);
 	let request = 0;
+	onMount(() => {
+		if (inline) void open();
+	});
 	async function open() {
 		const key = ++request;
 		opened = true;
@@ -58,8 +63,10 @@
 		remote = [];
 		loading = !!load;
 		await tick();
-		dialog.showModal();
-		input.focus();
+		if (!inline) {
+			dialog?.showModal();
+			input.focus();
+		}
 		if (!load) return;
 		try {
 			const next = await load();
@@ -71,7 +78,7 @@
 		}
 	}
 	function choose(choice: Choice) {
-		dialog.close();
+		dialog?.close();
 		onchoose(choice);
 	}
 	function keydown(event: KeyboardEvent) {
@@ -81,40 +88,17 @@
 		}
 		if (event.key === 'ArrowDown') {
 			event.preventDefault();
-			dialog.querySelector<HTMLButtonElement>('.results button')?.focus();
+			input.closest('section,dialog')?.querySelector<HTMLButtonElement>('.results button')?.focus();
 		}
 	}
 </script>
 
-<button
-	class={['trigger', { compact }]}
-	aria-label={compact ? trigger : undefined}
-	title={compact ? trigger : undefined}
-	type="button"
-	aria-haspopup="dialog"
-	{disabled}
-	onclick={open}
-	>{#if compact}<FolderOpen size={16} />{:else}<span>{trigger}</span><ChevronDown
-			size={15}
-		/>{/if}</button
->
-<dialog
-	closedby="any"
-	class={{ versions: manual }}
-	{@attach (node) => {
-		dialog = node;
-	}}
-	aria-labelledby={id}
-	onclose={() => {
-		request++;
-		opened = false;
-	}}
->
-	<header>
+{#snippet picker()}<header>
 		<h2 {id}>{title}</h2>
-		<button type="button" aria-label="Close picker" onclick={() => dialog.close()}
-			><X size={18} /></button
-		>
+		{#if !inline}<button type="button" aria-label="Close picker" onclick={() => dialog?.close()}
+				><X size={18} /></button
+			>
+		{/if}
 	</header>
 	<label class="query"
 		><Search size={17} /><input
@@ -170,9 +154,67 @@
 			>
 		{/if}
 	{/if}
-</dialog>
+{/snippet}
+{#if inline}<section class="inline" aria-labelledby={id}>{@render picker()}</section>{:else}<button
+		class={['trigger', { compact }]}
+		aria-label={compact ? trigger : undefined}
+		title={compact ? trigger : undefined}
+		type="button"
+		aria-haspopup="dialog"
+		{disabled}
+		onclick={open}
+		>{#if compact}<FolderOpen size={16} />{:else}<span>{trigger}</span><ChevronDown
+				size={15}
+			/>{/if}</button
+	>
+	<dialog
+		closedby="any"
+		class={{ versions: manual }}
+		{@attach (node) => {
+			dialog = node;
+		}}
+		aria-labelledby={id}
+		onclose={() => {
+			request++;
+			opened = false;
+		}}
+	>
+		{@render picker()}
+	</dialog>{/if}
 
 <style>
+	.inline {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		min-width: 0;
+		height: clamp(18rem, 38dvh, 26rem);
+	}
+	.inline .results {
+		grid-auto-rows: max-content;
+	}
+	.inline .results button {
+		grid-template-columns: minmax(0, 1fr) auto;
+		padding: 0.45rem;
+	}
+	.inline .type {
+		grid-column: 1/-1;
+		font-size: 0.7rem;
+	}
+	.inline .filters button {
+		padding: 0.25rem 0.4rem;
+	}
+	.inline small {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.inline .query {
+		padding: 0.45rem;
+	}
+	.inline h2 {
+		font-size: 0.92rem;
+	}
 	dialog {
 		box-sizing: border-box;
 		width: min(650px, 94vw);

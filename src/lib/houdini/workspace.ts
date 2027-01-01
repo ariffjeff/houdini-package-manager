@@ -27,7 +27,6 @@ export type PackageDraft = {
 	remove?: boolean;
 	removeVersion?: string;
 	starter?: 'upstream' | 'local';
-	needsChoice?: boolean;
 	starterPath?: string;
 };
 export type FileChange = { path: string; before: string | null; after: string | null };

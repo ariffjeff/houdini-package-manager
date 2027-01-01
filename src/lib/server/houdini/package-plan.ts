@@ -91,8 +91,6 @@ export async function reviewPackages(
 			if (!revision) throw Error('Select a version to download.');
 			continue;
 		}
-		if (draft.needsChoice && !draft.starter)
-			throw Error('Choose an upstream or local starting config for ' + draft.name);
 		const source = targets.find((t) => t.packagePath === draft.source);
 		if (draft.source) {
 			if (!source) throw Error('Rescan to find the original config.');

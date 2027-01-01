@@ -12,14 +12,16 @@ Library groups known Git sources by repository and shows the version for each de
 
 1. Run a Library scan. In **Configure**, use **Open config** to search by file, folder or Houdini build.
 2. For a new version, stage a repository in **Discover** or choose **From GitHub** in Configure.
-   Discover opens the recommended version as a draft. **Change version** lets you search tags, branches
+   Discover opens the recommended version as a draft. The **GitHub versions** column lets you search tags, branches
    and recent commits or enter an older Git ref. HPM pins the commit before reading the manifest.
-3. Choose the version's manifest or copy settings from an existing file when prompted.
+   Selecting a version while editing a GitHub-linked file opens a separate draft.
+3. New versions start with the version manifest. **Use existing config** copies settings from a saved file.
    If the repository has no recognized manifest, check the generated load path against the plugin's instructions.
    **Blank config** opens the same editor for a package you write yourself.
 4. Use **Enable** for whole-package conditions. Edit rules for individual paths and environment
    values in Package JSON. The sidebar marks repaired issues with a check and strikethrough.
-5. Select target builds. **Quick setup** preselects a whole series. **Apply changes** validates and writes
+5. New drafts default to the latest installed Houdini series, including future builds. Select specific
+   builds to narrow the target. **Apply changes** validates and writes
    the current draft. **Apply all** submits the drafts together. Confirm warnings, removals and changes to
    other configs before HPM writes them. Invalid JSON blocks the entire batch. For valid JSON with
    warnings, review the affected drafts and choose **Apply anyway** or **Cancel**. You can edit other
