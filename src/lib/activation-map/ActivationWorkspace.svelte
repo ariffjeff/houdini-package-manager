@@ -189,8 +189,8 @@
 				onclick={() => (isScanActive ? onCancelScan() : void onGlobalScan())}
 				data-tooltip={isScanActive ? 'Cancel active scan' : 'Run all discovery stages'}
 			>
-				{#if isScanActive}<LoaderCircle class="animate-spin motion-reduce:animate-none" /><X
-						size={14}
+				{#if isScanActive}<LoaderCircle
+						class="animate-spin motion-reduce:animate-none"
 					/>{:else}<Play />{/if}
 			</button>
 			<div class="flex gap-1.5">

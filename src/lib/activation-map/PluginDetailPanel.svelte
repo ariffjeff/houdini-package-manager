@@ -15,6 +15,7 @@
 		Globe,
 		GlobeOff,
 		HardDriveDownload,
+		LoaderCircle,
 		RefreshCw,
 		Square,
 		Tag,
@@ -98,6 +99,18 @@
 		onHconfigEvent: (event: { status: 'success' | 'error' | 'cancelled'; detail: string }) => void;
 	} = $props();
 
+	let openingPath = $state('');
+	async function openHconfigFolder(path: string) {
+		openingPath = path;
+		try {
+			await Promise.all([
+				onOpenInstallPath(path),
+				new Promise((resolve) => setTimeout(resolve, 550))
+			]);
+		} finally {
+			if (openingPath === path) openingPath = '';
+		}
+	}
 	let toggling = $state<string | null>(null);
 	function pending(target: ActivationTarget) {
 		return (
@@ -963,9 +976,16 @@
 			<button
 				type="button"
 				class="path-fact-link"
-				onclick={() => void onOpenInstallPath(install.hconfig)}
+				aria-busy={openingPath === install.hconfig}
+				disabled={openingPath === install.hconfig}
+				onclick={() => void openHconfigFolder(install.hconfig)}
 			>
-				<span>hconfig</span><code>{install.hconfig}</code>
+				<span aria-live="polite"
+					>{#if openingPath === install.hconfig}<LoaderCircle
+							size={14}
+							class="animate-spin motion-reduce:animate-none"
+						/> Opening folder…{:else}hconfig{/if}</span
+				><code>{install.hconfig}</code>
 				<span class={['scan-result', { warning }]}
 					>{#if warning}<TriangleAlert size={14} />{:else}<CircleCheck
 							size={14}
@@ -1811,7 +1831,7 @@
 	.target-section
 		.target-item:is(.target-item-warning, .target-item-missing, .target-item-incompatible) {
 		background: color-mix(in srgb, var(--hpm-warning-text) 14%, var(--surface));
-		border-left: 4px solid var(--hpm-warning-text);
+
 		padding-inline: 0.65rem;
 	}
 	.target-item.target-problem .target-summary,

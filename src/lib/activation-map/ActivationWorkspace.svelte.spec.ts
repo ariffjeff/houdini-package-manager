@@ -2238,3 +2238,22 @@ it('keeps hconfig diagnostics compact and prevents opening a missing config', as
 	await expect.element(page.getByText(/verbose output from hconfig/)).not.toBeInTheDocument();
 	await expect.element(page.getByRole('button', { name: /Open config file MOPS/ })).toBeDisabled();
 });
+
+it('shows feedback while opening the hconfig directory', async () => {
+	stubDiscovery();
+	await render(Page);
+	await page
+		.getByRole('group', { name: /Houdini 21.0, / })
+		.first()
+		.click();
+	holdPluginAction = true;
+	const button = page.getByRole('button', { name: /hconfig.exe/ });
+	await button.click();
+	await expect.element(button).toBeDisabled();
+	await expect.element(page.getByText('Opening folder…')).toBeVisible();
+	await expect
+		.poll(() => pluginActionRequests.at(-1))
+		.toMatchObject({ action: 'open-path', path: discoveryResponse.installs[0].hconfig });
+	releasePluginAction?.();
+	await expect.element(button).toBeEnabled();
+});
