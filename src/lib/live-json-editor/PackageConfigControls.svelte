@@ -761,7 +761,7 @@
 					{disabled}
 					onclick={togglePathControl}
 				>
-					Path
+					{#if changed('path')}<span class="modified" title="modified"></span>{/if}Path
 				</button>
 				{#each controls as control (control.key)}
 					{@const present = hasConfigValue(control.key)}
@@ -775,7 +775,8 @@
 						{disabled}
 						onclick={() => toggleControl(control)}
 					>
-						{control.key}
+						{#if changed(control.key)}<span class="modified" title="modified"
+							></span>{/if}{control.key}
 					</button>
 				{/each}
 			</div>
@@ -1706,8 +1707,7 @@
 		cursor: pointer;
 	}
 
-	.package-config-keyword[aria-describedby]::before {
-		content: '';
+	.modified {
 		display: inline-block;
 		width: 6px;
 		height: 6px;

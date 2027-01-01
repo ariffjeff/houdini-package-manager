@@ -664,10 +664,31 @@ it('marks only modified package keys and clears markers on revert', async () => 
 	const path = page.getByRole('button', { name: 'Top-level load paths' });
 	await input.fill('{"hpath":"$TOOLS","enable":true}');
 	await expect.element(path).toHaveAccessibleDescription('Modified');
+	await expect.element(path.getByTitle('modified')).toBeVisible();
 	await expect.element(enable).not.toHaveAccessibleDescription('Modified');
 	await enable.click();
 	await expect.element(enable).toHaveAccessibleDescription('Modified');
 	await input.fill('{"enable":true}');
 	await expect.element(enable).not.toHaveAccessibleDescription('Modified');
 	await expect.element(path).not.toHaveAccessibleDescription('Modified');
+});
+
+it('keeps Conditional open when Any OS removes the last restriction', async () => {
+	render(ConfigureWorkspace);
+	await page.getByRole('button', { name: 'Blank config' }).click();
+	const mode = page.getByRole('group', { name: 'Load package' });
+	const conditional = mode.getByRole('button', { name: 'Conditional' });
+	await conditional.click();
+	await page.getByRole('radio', { name: 'Linux' }).click();
+	await page.getByRole('radio', { name: 'Any OS' }).click();
+	await expect.element(conditional).toHaveAttribute('aria-pressed', 'true');
+	await expect.element(page.getByLabelText('From', { exact: true })).toBeVisible();
+	expect(
+		JSON.parse(
+			(page.getByLabelText('Corrected package manifest JSON').element() as HTMLTextAreaElement)
+				.value
+		)
+	).toEqual({ enable: true });
+	await mode.getByRole('button', { name: 'Enabled' }).click();
+	await expect.element(conditional).toHaveAttribute('aria-pressed', 'false');
 });

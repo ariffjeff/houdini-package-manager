@@ -13,10 +13,14 @@
 		disabled: boolean;
 		onchange: (value: boolean | string) => void;
 	} = $props();
+	// An unrestricted condition serializes to true while the builder stays open.
+	let emptyCondition = $state(false);
 	let mode = $derived(
 		typeof value === 'boolean'
 			? value
-				? 'on'
+				? emptyCondition
+					? 'condition'
+					: 'on'
 				: 'off'
 			: readTargetRule(value)
 				? 'condition'
@@ -35,6 +39,7 @@
 	selected={mode}
 	{disabled}
 	onchoose={(choice) => {
+		emptyCondition = choice === 'condition' && value === true;
 		mode = choice;
 		if (choice !== 'condition') onchange(choice === 'on');
 	}}
@@ -48,7 +53,10 @@
 			{disabled}
 			live
 			expression={value}
-			onapply={(expr) => onchange(expr || true)}
+			onapply={(expr) => {
+				emptyCondition = !expr;
+				onchange(expr || true);
+			}}
 		/>
 	</details>{:else if mode === 'custom'}<p>
 		Use Package JSON to edit this rule. Selecting a new condition will replace it.
